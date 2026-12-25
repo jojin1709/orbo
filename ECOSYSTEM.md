@@ -1,0 +1,395 @@
+# Orbo Ecosystem
+
+Status: **proposal document (2026-12-25). No code was written or moved to
+create it.** The shipping code today is only the Launcher (Steps A–C done).
+Everything below is the target shape, in dependency order.
+
+Orbo is a full ecosystem, not only a launcher: a phone home screen, a set of
+core apps, a design system shared by all of them, a store for updates, a
+website, a PC installer, a local-only PC link, and eventually an OS image
+(LineageOS GSI) with Orbo built in.
+
+## Non-negotiables (every component)
+
+- **Zero tracking:** no analytics, ads, crash-telemetry beacons, fingerprinting,
+  accounts, or cloud relay. Diagnostics stay on-device and are exported only
+  manually by the user.
+- **No Google Play services dependency** in any Orbo component.
+- **Permissions only when needed**, and every app must keep working when a
+  permission is denied (degraded, not broken).
+- **Internet only where declared below**, only ever user-initiated, and only
+  to the declared endpoint. Anything needing internet must say why — see the
+  register under [Internet register](#internet-register).
+- **Offline signing keys never enter any repo.** Release artifacts are
+  checksummed (SHA-256 at minimum) and signed; the Store/Installer verify
+  before installing anything.
+- Small steps: propose → build → fix → commit → show output. (Same rule as
+  `AGENTS.md`, applied ecosystem-wide.)
+
+## This laptop — measured 2026-12-25
+
+| Spec | Value |
+| :--- | :--- |
+| CPU | Intel i5-12500H — 12 physical / 16 logical cores |
+| RAM | 15.6 GB |
+| OS | Windows 11 Home 64-bit (`wsl.exe` present; no Linux distro assumed) |
+| Disk free | `E:` 235.1 GB · `C:` 43.3 GB |
+
+Verdicts below ("buildable here") mean *compile and package* on this machine.
+Device testing always needs the phone over USB — compilation is never claimed
+as proof something works on hardware.
+
+## Ecosystem map
+
+```mermaid
+flowchart TD
+    DK["Design Kit<br/>(shared tokens + components)"] --> L["Launcher"]
+    DK --> CORE["Core apps<br/>Files · Gallery · Notes · Dialer · Messages"]
+    DK --> STORE["Store (client)"]
+    L --> OS["Orbo OS<br/>(LineageOS GSI + preinstalled Orbo)"]
+    CORE --> OS
+    STORE --> OS
+    CAT["Signed catalog + APKs<br/>(static hosting)"] --> STORE
+    CAT --> WEB["Website<br/>(downloads, docs, releases)"]
+    WEB --> INST["Installer (PC tool)"]
+    CAT --> INST
+    OS --> INST
+    LINK["PC Link (local-only)"] -. "USB / LAN, no cloud" .-> L
+    LINK -.-> CORE
+```
+
+## Summary
+
+| # | Component | Tech (proposed) | Internet at runtime? | Buildable on this laptop? |
+| :--- | :--- | :--- | :--- | :--- |
+| 1 | Launcher | Kotlin + Jetpack Compose (exists) | **No** | ✅ Yes — already building |
+| 2 | Design Kit | Android library module + tokens | **No** | ✅ Yes |
+| 3 | Core apps | Kotlin + Compose, separate APKs | **No** (see per-app notes) | ✅ Yes (compile); role/device tests need phone |
+| 4 | Store | Android client + static signed catalog | **Yes — declared below** | ✅ Yes (client + catalog tooling) |
+| 5 | Website | Static HTML/CSS (GitHub Pages) | **Yes — it is a website** | ✅ Yes (trivial) |
+| 6 | Installer | Rust CLI for Windows (later: Linux/macOS) | **Optional, user-initiated only** | ✅ Yes |
+| 7 | OS (LineageOS GSI) | AOSP/LineageOS tree, Linux build | No (build sync needs internet) | ❌ Not a full build — see §7 |
+| 8 | PC Link | Android app + Windows desktop app, USB/LAN | **No external internet** | ✅ Yes (needs phone + same LAN to test) |
+
+**Build order:** Design Kit extraction → Launcher v1 finish (Steps D–H) →
+core apps → Store (catalog format first) → Website → PC Link → Installer →
+OS (prebuilt-GSI validation first, full source build last, on a Linux builder).
+
+Why this order: every user-facing app shares the Design Kit, so it comes
+first; the Launcher is the proof of the kit and the default-home entry point
+everything else hangs off; the Store needs signed release artifacts to exist
+before it has anything to distribute; the Installer needs artifacts (Store
+packages / OS images) before flashing them means anything; the OS is last
+because it only packages and hardens what already works as standalone APKs.
+
+---
+
+## 1. Launcher
+
+- **Purpose:** the default Home app. Greeting/date, most-used apps at the
+  bottom, swipe-up search, half-circle app dial from a coral corner handle,
+  basic settings. Current state: Steps A–C done (scaffold, theme, HOME
+  role + real app list/launch, root-Back guard, phone-Settings shortcut);
+  Steps D–H in `PLAN.md`.
+- **Tech:** Kotlin + Jetpack Compose, `minSdk 26`, `compile/targetSdk 36`,
+  AGP 9.0.1 / Gradle 9.1.0 / Kotlin 2.3.20 (pinned in
+  `gradle/libs.versions.toml`), Manrope variable font bundled (OFL).
+- **Dependencies:** Android SDK + JDK 17 (on `E:\dev`); narrow `<queries>`
+  visibility (MAIN/LAUNCHER) — never the broad package-query permission.
+- **Build order:** first app; in progress. Steps D–H complete v1.
+- **Internet:** none. No `INTERNET` permission (verified in merged manifest).
+- **Buildable here:** ✅ Proven — `assembleDebug` + previews + unit tests run
+  on this laptop today.
+
+## 2. Design Kit
+
+- **Purpose:** the single source of Orbo's look — color/shape/type tokens,
+  `OrboTheme` (light/dark), the bundled Manrope font, and shared components
+  (8dp search bar, app tiles/rows, section headers, empty states, coral
+  circle decorations). Every Orbo app and the OS preinstalled apps must look
+  like one family; today those tokens live only inside the Launcher.
+- **Tech:** Android library module (`:design-kit`, proposed below) +
+  token/design documentation. Compose UI only; no app logic, no navigation,
+  no data layer.
+- **Dependencies:** Compose BOM + Material 3 primitives (re-tokenized, never
+  stock-looking), the Manrope TTF + OFL text.
+- **Build order:** **0 — before any second app.** Extracted from the Launcher
+  once, then all apps consume it.
+- **Internet:** none at runtime. (Build-time dependency downloads on the dev
+  machine are a build input, not app behavior.)
+- **Buildable here:** ✅ Yes — an Android library is lighter than an app.
+
+### Proposal: moving theme/components into a shared module
+
+*Proposal only — nothing has been moved.*
+
+```text
+:design-kit                    (new Android library, namespace org.orbo.designkit)
+├── ui/theme/                  Color.kt · Type.kt (Manrope) · Theme.kt · Shapes
+├── ui/components/             OrboSearchBar · AppTile/AppRow · SectionHeader
+│                              EmptyState · CoralCircleBackground (added when
+│                              a second app actually needs them — rule of two)
+├── res/font/                  manrope_variable.ttf (moved from launcher)
+└── res/raw/                   manrope_ofl.txt (moved from launcher)
+
+:app (launcher)  ── implementation(project(":design-kit"))
+:files :gallery :notes :dialer :messages :store ── implementation(project(":design-kit"))
+```
+
+Migration steps (each its own commit, build + preview-render compare after
+each, exactly like Step B):
+
+1. Create empty `:design-kit` library; `settings.gradle.kts` gains
+   `include(":design-kit")`; no behavior change.
+2. Move `Color.kt`, `Type.kt`, `Theme.kt`, the font and OFL file *verbatim*;
+   launcher depends on the module. Build + light/dark previews must match
+   Step B/C renders pixel-for-pixel in structure (same tokens, same text).
+3. Extract shared components into the kit only when the Launcher (Step E/F)
+   and a core app both need them — search bar, app row/tile, section header
+   are the expected first three. One-off screen code stays in its app.
+4. Core apps are scaffolded against the kit from day one; nothing app-specific
+   (package lists, usage counters, navigation graphs) enters the kit.
+5. OS phase: the same module is built inside the LineageOS tree (source
+   inclusion or prebuilt AAR — decision at OS time), so preinstalled apps use
+   identical tokens. Kit versioning starts as "in-repo, version = app
+   version"; a published versioned artifact is only introduced if/when apps
+   live in separate repos.
+
+Kit guardrails: public API = tokens + theme + components (stable, reviewed by
+the `reviewer` agent for design match); internal implementations may change
+freely. No AndroidX version may be pinned inside the kit that conflicts with
+an app's catalog — versions stay in the shared `libs.versions.toml`.
+
+## 3. Core apps
+
+Five separate Android apps (separate packages, separately installable,
+separately removable — the OS image preinstalls them, the Store can update
+them). All: Kotlin + Compose, `minSdk 26`, consuming the Design Kit,
+**no internet permission** unless declared, permissions asked at the moment
+of need with a working denied-state.
+
+### 3a. Files
+
+- **Purpose:** browse local storage (internal + SD), copy/move, share-out via
+  system intents.
+- **Tech:** Compose + Storage Access Framework/MediaStore; no storage
+  permission blanket — user picks folders (SAF), so it works with zero
+  permissions granted.
+- **Dependencies:** Design Kit. Build order: first core app (no sensitive
+  roles).
+- **Internet:** none.
+- **Buildable here:** ✅ compile yes; SAF flows need the phone to test.
+
+### 3b. Gallery
+
+- **Purpose:** local photos/videos timeline, albums by folder, viewer.
+- **Tech:** Compose + MediaStore queries, sampled thumbnails (Coil-style
+  loading hand-rolled or a core-safe image loader — decision at build time;
+  no analytics regardless).
+- **Dependencies:** Design Kit. Build order: with Files.
+- **Internet:** none — no cloud albums, no photo backup.
+- **Buildable here:** ✅ compile yes; media permission flows need the phone.
+
+### 3c. Notes
+
+- **Purpose:** plain local notes (list, edit, search, pin), export/import as
+  plain files.
+- **Tech:** Compose + Room (SQLite) or DataStore; text-only v1.
+- **Dependencies:** Design Kit. Build order: with Files (self-contained).
+- **Internet:** none — no sync, no accounts. Sync is explicitly *not* v1;
+  if ever added it needs a new internet declaration + user opt-in design.
+- **Buildable here:** ✅ yes, fully testable with unit tests off-device.
+
+### 3d. Dialer
+
+- **Purpose:** place/receive calls, contacts, call log, emergency dialing.
+- **Tech:** Compose + Telecom/RoleManager (`ROLE_DIALER` request flow),
+  `TelecomManager`/in-call service APIs.
+- **Dependencies:** Design Kit, phone app state permissions. Build order:
+  after Files/Gallery/Notes — role-gated, needs careful permission design.
+- **Internet:** none (cellular telephony is the carrier network, not the
+  internet; no VoIP in v1).
+- **Permissions:** phone/contacts/call-log asked by the system role flow,
+  only when the user chooses Orbo as default dialer; granting nothing still
+  leaves emergency dialing via intent fallback where the platform allows.
+- **Buildable here:** ✅ compiles; role flows and call audio can only be
+  verified on the phone.
+
+### 3e. Messages
+
+- **Purpose:** SMS/MMS conversations, send/receive, notifications.
+- **Tech:** Compose + Telephony APIs + RoleManager (`ROLE_SMS` request flow).
+  Becoming the default SMS app carries platform obligations (respond to
+  deliveries, handle MMS APN config) — that's the main cost.
+- **Dependencies:** Design Kit, default-SMS role. Build order: last core app,
+  after Dialer patterns exist.
+- **Internet:** **none for SMS/MMS** (carrier network). RCS is explicitly
+  out of v1: RCS needs internet endpoints and a Google/Jibe-stack dependency
+  that conflicts with the no-GMS/no-tracking rules. If RCS is ever proposed,
+  it must be a separate, declared, opt-in component with its own review.
+- **Buildable here:** ✅ compiles; role/SMS behavior needs a real SIM/phone.
+
+## 4. Store
+
+- **Purpose:** distributes and updates Orbo core apps (and later, curated
+  third-party FOSS apps) without Google Play.
+- **Tech:** Android client (Kotlin + Compose, Design Kit) over a **static
+  signed catalog**: one JSON (or successor format) listing packages, versions,
+  SHA-256 hashes, permission notes, and download URLs, plus the APK/AAB
+  artifacts themselves. No accounts, no server database, no recommendation
+  engine in v1. A small signed-catalog *generator* (repo tooling/CI step)
+  produces the catalog from release artifacts; the signing key stays offline.
+- **Dependencies:** signed releases of §1/§3 (and §7 images), catalog format
+  spec, hosting (Website/releases). Build order: **after** the Launcher and
+  at least the first core apps have signed releases; catalog format is
+  designed before the client.
+- **Internet: YES — declared.** Why: fetching the catalog and APK updates is
+  the Store's entire job; those bytes don't exist on the phone. Rules that
+  keep it zero-tracking: downloads go only to the catalog's declared URLs,
+  only when the user taps update/install, no analytics/beacons, no account,
+  hash + signature verified before the system installer is invoked, and the
+  catalog itself is signed so a compromised mirror can't push malware.
+- **Buildable here:** ✅ client and catalog tooling are ordinary Gradle/Rust
+  work. Hosting the catalog needs a public channel (see Website) — a
+  decision gate, not a compile problem.
+
+## 5. Website
+
+- **Purpose:** project home — downloads, release notes, design/ecosystem
+  docs, install guides (including “switch back to your old launcher”),
+  sponsor/support links.
+- **Tech:** static HTML/CSS with at most tiny dependency-free JS, hosted on
+  GitHub Pages (same pattern as the author's other project sites).
+- **Dependencies:** release artifacts + catalog (§4). Build order: a minimal
+  site can exist early; download pages only once releases exist.
+- **Internet: YES by definition** — it is a website. Zero-tracking rules for
+  the site itself: no analytics, no cookies, no third-party fonts/scripts
+  (self-host everything, Manrope included), no social-media trackers.
+- **Buildable here:** ✅ trivially (static files). ⚠️ Hosting note: GitHub
+  Pages does not serve from *private* repos on free plans, so the site needs
+  either a small public Pages repo (recommended: `orbo-site`, website-only)
+  or a public release channel decision — flag before promising URLs.
+
+## 6. Installer
+
+- **Purpose:** the PC-side tool a user runs once: verify and flash the Orbo
+  OS image (GSI) via fastboot, or sideload Store packages, with plain-language
+  warnings and checks at every destructive step.
+- **Tech (proposed):** Rust CLI for Windows first (single static binary, no
+  runtime to install; shells out to `adb`/`fastboot` which the user/tool
+  provides), SHA-256 + signature verification built in. A GUI is a later
+  phase only if the CLI proves insufficient.
+- **Dependencies:** Store release artifacts + OS images (§4, §7), `adb`/
+  `fastboot` binaries. Build order: after Store/OS artifacts exist to install.
+- **Internet: OPTIONAL — declared.** Why: only to *download* an image/catalog
+  the user explicitly asked for. Flashing/verifying a local file works fully
+  offline; the tool must never phone home, auto-update silently, or check
+  anything without being asked.
+- **Buildable here:** ✅ Yes — a Rust CLI is light on this machine. Flashing
+  can only be tested with a device + unlocked bootloader, never claimed
+  otherwise.
+
+## 7. OS — LineageOS GSI
+
+- **Purpose:** the end state — a LineageOS-based system image with Orbo
+  preinstalled (Launcher as default Home, core apps present), updatable
+  through the Store/Installer path.
+- **Tech:** AOSP/LineageOS build system on Linux (repo sync + `brunch`/GSI
+  targets, Treble `arm64` dynamically-partitioned variants as applicable),
+  Orbo components integrated as (priv-)apps built from source or
+  prebuilt-signed, platform signing keys kept offline in the build
+  environment — never in git.
+- **Dependencies:** everything above (apps must exist and be stable as
+  standalone APKs first), a chosen target device/GSI variant, vendor/DTBO
+  blobs per device.
+- **Build order:** **last, in two phases.**
+  1. *Validate with a prebuilt GSI:* flash a stock prebuilt LineageOS GSI on
+     a test device, sideload Orbo APKs, verify roles/permissions/defaults.
+     No source build — proves device compatibility cheaply.
+  2. *Full source build:* only once phase 1 passes and a proper Linux
+     builder exists (below).
+- **Internet:** none at runtime (updates flow through §4/§6). The *build*
+  needs internet (repo sync) — that's a dev-machine input, not app behavior.
+  No GMS in the image; MicroG or similar is a separate, user-installed,
+  explicitly-declared choice, never bundled silently.
+- **Buildable here:** ❌ **Not a full build on this laptop.** A LineageOS
+  sync + out tree + ccache typically needs ~250–400 GB (this laptop has
+  235 GB free on `E:` and 43 GB on `C:`), builds are designed for a Linux
+  host (WSL2 on Windows 11 Home adds its own disk/RAM overhead), and image
+  linking prefers 32 GB RAM (16 GB is marginal and swap-thrashing-prone).
+  The 12-core CPU is fine; disk and RAM are the walls. Editing/patching
+  Orbo's product integration and building individual Orbo modules is fine
+  here; the full image build belongs on a Linux machine/CI-class builder
+  with ≥32 GB RAM and ≥400 GB free disk, or a cloud builder whose cost is
+  accepted explicitly. Never claim a GSI works without flashing it.
+
+## 8. PC Link (local-only)
+
+- **Purpose:** phone ↔ user's own PC, with no cloud in the middle: send
+  files over USB/Wi-Fi, push text/links to the phone, see phone notifications
+  on the PC (scope decision when built; files first).
+- **Tech (proposed):** small Android companion app (Kotlin, Design Kit for
+  any UI) + Windows desktop companion (Rust — same toolchain as Installer;
+  tray app + CLI). Discovery: USB via `adb` forwarding (phase 1) and LAN via
+  mDNS (phase 2). Pairing by QR/short code, traffic encrypted (TLS with
+  pinned pairing key), devices remember each other locally only.
+- **Dependencies:** Design Kit for the phone UI; a versioned, documented
+  local protocol shared by both sides. Build order: after core apps; USB
+  phase can precede the Store/Installer.
+- **Internet: NO external internet.** The LAN phase talks only to the paired
+  PC on the user's own network. ⚠️ Android nuance: *any* socket — even
+  LAN-only — requires the `INTERNET` permission on Android. If the LAN phase
+  is built, the companion app must declare that permission with this exact
+  justification (“LAN/USB peer link only; no external endpoints, no relay,
+  no analytics”) and the merged-manifest check for PC Link will whitelist
+  only that one declaration. The USB-only phase needs no internet permission
+  at all and should ship first for exactly that reason.
+- **Buildable here:** ✅ both sides compile here; end-to-end tests need the
+  phone and the same LAN/USB cable — stated, never assumed.
+
+---
+
+## Internet register
+
+Every component, its runtime internet use, and why. Anything not listed here
+must not touch the network.
+
+| Component | Uses internet at runtime? | Why / hard limit |
+| :--- | :--- | :--- |
+| Launcher | **No** — no `INTERNET` permission | — |
+| Design Kit | **No** | Library; apps decide |
+| Files / Gallery / Notes | **No** — no `INTERNET` permission | Local storage only |
+| Dialer | **No** | Cellular calls; no VoIP in v1 |
+| Messages | **No** for SMS/MMS | RCS excluded from v1 (would need declared internet + endpoints) |
+| Store | **Yes** | Fetch signed catalog + APK updates, user-initiated, declared URLs only, verified before install |
+| Website | **Yes** | It is hosted publicly; site itself: no analytics/cookies/trackers |
+| Installer | **Optional** | Only to download an image/catalog the user asked for; fully offline otherwise |
+| OS (GSI) | **No** | Updates via Store/Installer; no GMS bundled |
+| PC Link | **No external internet** | USB first (no permission); LAN phase declares `INTERNET` solely for the paired-PC socket, no relay/cloud |
+
+## Build order (dependency-driven)
+
+| Phase | Ships | Needs |
+| :--- | :--- | :--- |
+| 0 | Design Kit extraction from Launcher | Launcher tokens (Step B) |
+| 1 | Launcher v1 (Steps D–H) | Phase 0 |
+| 2 | Core apps: Notes + Files + Gallery, then Dialer, then Messages | Phase 0 (+ device for role apps) |
+| 3 | Store: catalog format → generator → client | Signed releases from phases 1–2 |
+| 4 | Website (public Pages repo decision) | Release artifacts from phase 3 |
+| 5 | PC Link: USB phase, then LAN phase | Phase 0 (phone UI), protocol spec |
+| 6 | Installer (verify/flash/sideload) | Phase 3 artifacts, phase 7 images |
+| 7 | OS: prebuilt-GSI validation → full source build on a Linux builder | Phases 0–3 stable; §7 hardware gate |
+
+## Open decisions (gate each before building that component)
+
+1. Store/Website public channel: separate public `orbo-site` Pages repo +
+   public release-artifact hosting (recommended) vs. any other mirror —
+   private-repo Pages/releases cannot serve anonymous downloads.
+2. PC Link notification scope (files-only v1 recommended) and pairing crypto
+   choice.
+3. Dialer/Messages role obligations review (default-app responsibilities)
+   before those apps are declared default-capable.
+4. GSI target device(s), variant, and builder machine (≥32 GB RAM, ≥400 GB
+   disk, Linux) for phase 7; until then, prebuilt-GSI validation only.
+5. Orbo source licence (still unchosen — see README) before any public repo
+   or store listing.
