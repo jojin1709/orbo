@@ -7,4 +7,13 @@
     <string name="open_phone_settings">Phone Settings — switch launcher</string>
     <string name="could_not_open_app">Could not open %1$s</string>
     <string name="could_not_open_settings">Could not open Settings</string>
+    <string name="most_used">Most Used</string>
+    <string name="most_used_empty">Apps you open most will appear here.</string>
+    <string name="greeting_name_hint">Tap the greeting to add your name</string>
+    <string name="greeting_name_title">Your name</string>
+    <string name="greeting_name_label">Name for the greeting (optional)</string>
+    <string name="greeting_name_save">Save</string>
+    <string name="greeting_name_cancel">Cancel</string>
+    <string name="set_greeting_name">Set greeting name</string>
+    <string name="edit_greeting_name">Edit greeting name</string>
 </resources>

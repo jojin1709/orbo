@@ -1,6 +1,15 @@
 # Orbo — PLAN (v1)
 
-Status: **Steps A–C done (2026-12-25) — waiting for "go" for Step D.**
+Status: **Steps A–D done (2026-12-25) — waiting for "go" for Step E.**
+Step D: most-used row at the bottom (local on-device launch counting, no
+permissions; ordering unit-tested), large cropped coral circles behind the
+home content (text readable in light + dark), optional on-device greeting
+name set via a tap-the-greeting dialog (stored locally, never hardcoded),
+Phone Settings reduced to a small text button. Verified on the `orbo-test`
+emulator (API 36): launches counted, tiles launch apps, name persists across
+reinstall, light/dark screenshots in `test-shots/` (gitignored), logcat
+free of Orbo crashes. Emulator System UI ANRs occurred during first boot;
+none were Orbo crashes.
 Step C: HOME/DEFAULT intent-filter + singleTask, narrow `<queries>`
 (MAIN/LAUNCHER, no broad package-query permission), real installed-app
 list (PackageManager, self filtered) with launch intents, greeting+date,

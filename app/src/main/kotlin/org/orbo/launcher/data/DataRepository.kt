@@ -67,3 +67,52 @@ fun loadLauncherApps(context: Context): List<InstalledApp> {
         .distinctBy { "${it.packageName}/${it.className}" }
         .sortedBy { it.label.lowercase(Locale.ROOT) }
 }
+
+// --- Local-only preferences: greeting name + launch counts (no permissions,
+// no network; everything stays in this app's private storage on-device) ---
+
+private const val ORBO_PREFS = "orbo_prefs"
+private const val KEY_USER_NAME = "user_name"
+private const val KEY_LAUNCH_COUNT_PREFIX = "launch_count_"
+
+private fun InstalledApp.countKey(): String = "$packageName/$className"
+
+fun loadUserName(context: Context): String =
+    context.getSharedPreferences(ORBO_PREFS, Context.MODE_PRIVATE)
+        .getString(KEY_USER_NAME, "")
+        .orEmpty()
+
+fun saveUserName(context: Context, name: String) {
+    context.getSharedPreferences(ORBO_PREFS, Context.MODE_PRIVATE).edit()
+        .putString(KEY_USER_NAME, name.trim())
+        .apply()
+}
+
+fun recordLaunch(context: Context, app: InstalledApp) {
+    val prefs = context.getSharedPreferences(ORBO_PREFS, Context.MODE_PRIVATE)
+    val key = KEY_LAUNCH_COUNT_PREFIX + app.countKey()
+    prefs.edit().putInt(key, prefs.getInt(key, 0) + 1).apply()
+}
+
+fun loadLaunchCounts(context: Context): Map<String, Int> {
+    val prefs = context.getSharedPreferences(ORBO_PREFS, Context.MODE_PRIVATE)
+    return prefs.all.entries
+        .filter { it.key.startsWith(KEY_LAUNCH_COUNT_PREFIX) }
+        .mapNotNull { (key, value) ->
+            (value as? Int)?.let { key.removePrefix(KEY_LAUNCH_COUNT_PREFIX) to it }
+        }
+        .toMap()
+}
+
+/** Pure ordering used by the Most Used row: count desc, then label A–Z. */
+fun mostUsedApps(
+    apps: List<InstalledApp>,
+    counts: Map<String, Int>,
+    limit: Int = 4,
+): List<InstalledApp> =
+    apps.filter { (counts[it.countKey()] ?: 0) > 0 }
+        .sortedWith(
+            compareByDescending<InstalledApp> { counts[it.countKey()] ?: 0 }
+                .thenBy { it.label.lowercase(Locale.ROOT) },
+        )
+        .take(limit)
