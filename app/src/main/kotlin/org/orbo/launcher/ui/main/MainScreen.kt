@@ -1,5 +1,6 @@
 package org.orbo.launcher.ui.main
 
+import android.content.res.Configuration
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -62,7 +63,7 @@ internal fun MainScreen(data: List<String>, modifier: Modifier = Modifier) {
         title = { Text(stringResource(R.string.app_name)) },
         colors = TopAppBarDefaults.topAppBarColors(
           containerColor = MaterialTheme.colorScheme.primaryContainer,
-          titleContentColor = MaterialTheme.colorScheme.primary
+          titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer
         )
       )
     }
@@ -97,9 +98,20 @@ fun Greeting(name: String, modifier: Modifier = Modifier) {
   )
 }
 
-@Preview(showBackground = true, showSystemUi = true)
+@Preview(name = "Light", showBackground = true, showSystemUi = true)
 @Composable
-fun MainScreenPreview() {
-  OrboTheme { MainScreen(listOf("Android")) }
+fun MainScreenLightPreview() {
+  OrboTheme(darkTheme = false) { MainScreen(listOf("Android")) }
+}
+
+@Preview(
+    name = "Dark",
+    showBackground = true,
+    showSystemUi = true,
+    uiMode = Configuration.UI_MODE_NIGHT_YES,
+)
+@Composable
+fun MainScreenDarkPreview() {
+  OrboTheme(darkTheme = true) { MainScreen(listOf("Android")) }
 }
 

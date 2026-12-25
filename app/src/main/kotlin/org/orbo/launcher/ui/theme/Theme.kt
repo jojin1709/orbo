@@ -1,65 +1,113 @@
-/*
- * Copyright 2026 The Android Open Source Project
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *     https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
- */
-
 package org.orbo.launcher.ui.theme
 
-import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 
-private val DarkColorScheme = darkColorScheme(
-    primary = primaryDark,
-    primaryContainer = primaryContainerDark,
-    secondary = secondaryDark,
-    tertiary = tertiaryDark
-)
+// Orbo design: fixed brand palette (no dynamic color), 8dp corners everywhere
+// (no pill search bar/cards), coral for shapes/handles — never for body text
+// on off-white. See .opencode/skills/orbo-design/SKILL.md.
+private val OrboShapes =
+    Shapes(
+        extraSmall = RoundedCornerShape(8.dp),
+        small = RoundedCornerShape(8.dp),
+        medium = RoundedCornerShape(8.dp),
+        large = RoundedCornerShape(8.dp),
+        extraLarge = RoundedCornerShape(8.dp),
+    )
 
-private val LightColorScheme = lightColorScheme(
-    primary = primaryLight,
-    primaryContainer = primaryContainerLight,
-    secondary = secondaryLight,
-    tertiary = tertiaryLight
-)
+private val LightColorScheme =
+    lightColorScheme(
+        primary = OrboCoral,
+        onPrimary = OrboBlack,
+        primaryContainer = OrboCoral,
+        onPrimaryContainer = OrboBlack,
+        secondary = OrboBlack,
+        onSecondary = OrboOffWhite,
+        secondaryContainer = OrboLightCard,
+        onSecondaryContainer = OrboBlack,
+        tertiary = OrboCoral,
+        onTertiary = OrboBlack,
+        tertiaryContainer = OrboLightCard,
+        onTertiaryContainer = OrboBlack,
+        error = OrboErrorLight,
+        onError = OrboOnErrorLight,
+        errorContainer = OrboErrorContainerLight,
+        onErrorContainer = OrboOnErrorContainerLight,
+        background = OrboOffWhite,
+        onBackground = OrboBlack,
+        surface = OrboOffWhite,
+        onSurface = OrboBlack,
+        surfaceVariant = OrboLightCard,
+        onSurfaceVariant = OrboOnSurfaceVariantLight,
+        outline = OrboOutlineLight,
+        outlineVariant = OrboOutlineVariantLight,
+        scrim = OrboBlack,
+        inverseSurface = OrboBlack,
+        inverseOnSurface = OrboOffWhite,
+        inversePrimary = OrboCoral,
+        surfaceDim = OrboLightSurfaceDim,
+        surfaceBright = OrboOffWhite,
+        surfaceContainerLowest = OrboOffWhite,
+        surfaceContainerLow = OrboLightCard,
+        surfaceContainer = OrboLightCard,
+        surfaceContainerHigh = OrboLightSurfaceHigh,
+        surfaceContainerHighest = OrboLightSurfaceHighest,
+    )
+
+private val DarkColorScheme =
+    darkColorScheme(
+        primary = OrboCoral,
+        onPrimary = OrboBlack,
+        primaryContainer = OrboCoral,
+        onPrimaryContainer = OrboBlack,
+        secondary = OrboOffWhite,
+        onSecondary = OrboBlack,
+        secondaryContainer = OrboDarkCard,
+        onSecondaryContainer = OrboOffWhite,
+        tertiary = OrboCoral,
+        onTertiary = OrboBlack,
+        tertiaryContainer = OrboDarkCard,
+        onTertiaryContainer = OrboOffWhite,
+        error = OrboErrorDark,
+        onError = OrboOnErrorDark,
+        errorContainer = OrboErrorContainerDark,
+        onErrorContainer = OrboOnErrorContainerDark,
+        background = OrboBlack,
+        onBackground = OrboOffWhite,
+        surface = OrboBlack,
+        onSurface = OrboOffWhite,
+        surfaceVariant = OrboDarkCard,
+        onSurfaceVariant = OrboOnSurfaceVariantDark,
+        outline = OrboOutlineDark,
+        outlineVariant = OrboOutlineVariantDark,
+        scrim = OrboBlack,
+        inverseSurface = OrboOffWhite,
+        inverseOnSurface = OrboBlack,
+        inversePrimary = OrboCoral,
+        surfaceDim = OrboDarkSurfaceDim,
+        surfaceBright = OrboDarkSurfaceBright,
+        surfaceContainerLowest = OrboBlack,
+        surfaceContainerLow = OrboDarkSurfaceLow,
+        surfaceContainer = OrboDarkCard,
+        surfaceContainerHigh = OrboDarkSurfaceHigh,
+        surfaceContainerHighest = OrboDarkSurfaceHighest,
+    )
 
 @Composable
 fun OrboTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    // Dynamic color is available on Android 12+
-    dynamicColor: Boolean = false,
-    content: @Composable () -> Unit
+    content: @Composable () -> Unit,
 ) {
-    val colorScheme = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-            val context = LocalContext.current
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        }
-        darkTheme -> DarkColorScheme
-        else -> LightColorScheme
-    }
-
     MaterialTheme(
-        colorScheme = colorScheme,
+        colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme,
         typography = Typography,
-        content = content
+        shapes = OrboShapes,
+        content = content,
     )
 }
-

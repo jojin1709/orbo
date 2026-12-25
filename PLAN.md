@@ -1,6 +1,11 @@
 # Orbo — PLAN (v1)
 
-Status: **user said "go" (2026-12-25) — running Step A only this run, then stopping to report.**
+Status: **Step A done; Step B done (2026-12-25) — waiting for "go" for Step C.**
+Step B: Orbo tokens (off-white/black/coral, 8dp shapes), Manrope variable
+font bundled (`res/font/manrope_variable.ttf`, OFL in `res/raw/manrope_ofl.txt`),
+light/dark schemes, edge-to-edge (already in template; Scaffold/top-bar
+insets audited), light+dark previews rendered and viewed. Merged manifest
+verified: no INTERNET permission. Not device-tested (no phone connected).
 Step 1 (setup) is done and committed separately; this file is the plan for the app.
 
 Confirmed by user: package `org.orbo.launcher`; font **Manrope** bundled in
