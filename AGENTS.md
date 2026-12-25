@@ -46,7 +46,8 @@ Subagents live in `.opencode/agents/`: `ui-designer`, `compose-dev`, `reviewer`.
 
 - Colors: off-white `#F5F3EE`, black `#000000`, coral `#FF6B57`.
 - Flat design, large coral circle shapes, 8dp corner radius.
-- One open-licence font only (name to be confirmed in PLAN.md before bundling).
+- One open-licence font only: **Manrope** — bundled in the app, with its
+  OFL licence file included in the repo/app.
 - Original icons only — no stock/Android/iOS icon sets.
 - No gradients, glow, blur, or stock Material look.
 - Light and dark mode.

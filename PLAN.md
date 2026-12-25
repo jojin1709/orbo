@@ -1,7 +1,16 @@
 # Orbo — PLAN (v1)
 
-Status: **waiting for user's "go" — no app code yet.**
+Status: **user said "go" (2026-12-25) — running Step A only this run, then stopping to report.**
 Step 1 (setup) is done and committed separately; this file is the plan for the app.
+
+Confirmed by user: package `org.orbo.launcher`; font **Manrope** bundled in
+the app with its OFL licence; most-used counted locally on-device, no extra
+permissions; testing on the user's real phone over USB (no emulator); git
+local name `Jojin John` (email unchanged).
+Design rechecked before Step A: `design/` still has no images (only
+README) — agent cannot view images that aren't there. Text wins over any
+future images: 8dp search bar/cards (no pill), no YouTube branding, no fake
+status bar, lock screen is a later OS phase (not this app).
 
 ## Goal
 
@@ -13,19 +22,19 @@ Google Play services. All work in `E:\orbo`, tooling/caches in `E:\dev`
 
 ## Proposed defaults (confirm or change when you say "go")
 
-- Package id: `org.orbo.launcher` (placeholder — say if you want another)
-- `targetSdk`/`compileSdk`: 35+ (required by the `edge-to-edge` skill;
-  `minSdk` stays 26)
+- Package id: `org.orbo.launcher` (confirmed by user)
+- `targetSdk`/`compileSdk`: 36 (≥35 required by the `edge-to-edge` skill;
+  `minSdk` stays 26). Step A note: template defaulted to 37, but the SDK
+  repo ships that platform as `android-37.0` while AGP 9.0.1 looks up hash
+  `android-37` (and is tested only to 36.1) — build failed on exactly that,
+  so compile/target were set to 36. Revisit when AGP/platform naming settles.
 - Toolchain versions (AGP / Kotlin / Compose): pinned from the
   `android create` template + version catalog at scaffold time, recorded here
   after Step A is built — not guessed in advance
-- Font: one OFL-licensed font, name TBD by user (e.g. Inter) — bundled only
-  after confirmation
+- Font: **Manrope** — bundled in the app, OFL licence included (confirmed)
 - "Most-used apps": counted locally by Orbo itself (launch counter stored
-  on-device). Deliberately avoids `PACKAGE_USAGE_STATS` special access.
-  Works with zero permissions; if counting is off, fall back to a
-  user-pinned order in Settings. (Alternative requiring usage-access
-  permission can be discussed — privacy-first default is local counting.)
+  on-device, no extra permissions — confirmed). Deliberately avoids
+  `PACKAGE_USAGE_STATS` special access. Works with zero permissions.
 
 ## Steps (small; after each: build, fix, commit, show output)
 
@@ -82,11 +91,13 @@ Google Play services. All work in `E:\orbo`, tooling/caches in `E:\dev`
 - Final build output shown; install + set-as-default verified on a real
   emulator/device if one is connected (state honestly if none is).
 
-## Open questions for the "go"
+## Resolved by user's "go"
 
-1. Package id `org.orbo.launcher` OK?
-2. Font choice (one open-licence font)?
-3. Design images: `E:\orbo\design\` was empty at setup — drop images there
-   and the `orbo-design` skill will be updated from them.
-4. Most-used via local counting (proposed) OK?
-5. Any connected device/emulator for Step C/H testing, or build-only for v1?
+1. Package id `org.orbo.launcher` — confirmed.
+2. Font: Manrope, bundled with OFL licence.
+3. Most-used: local on-device counting, no extra permissions.
+4. Testing: real phone over USB, no emulator.
+5. Design images: rechecked `design/` before Step A — still no images
+   present (agent cannot view missing images). Text-over-image precedence
+   rules are recorded in the `orbo-design` skill. Drop images into
+   `design/` later and the skill will be updated from them.

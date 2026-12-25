@@ -8,14 +8,55 @@ description: Orbo launcher visual design system. Use for any Orbo UI work — co
 Source of truth for Orbo's look. Created in Step 1 setup from the DESIGN
 brief in `AGENTS.md`.
 
-## Images — not available at creation
+## Images — viewed 2026-12-25 (now in `design/`)
 
-`E:\orbo\design\` did not exist / contained no images when this skill was
-created (2026-12-25). The agent **cannot see any design images**.
-When the user drops images into `E:\orbo\design\`, read them and update
-this skill with what they show (layout, spacing, dial geometry, handle
-placement) before implementing those screens. Until then, build only from
-the tokens/rules below and state that images were missing.
+Copied into `E:\orbo\design\`:
+- `Orbo Launcher Light and Dark Themes.png` — light + dark window mockups.
+- `Minimalist Coral Smartphone UI Duo.png` — phone lock screen + home screen.
+
+What they show (apply only where DESIGN text below doesn't override):
+
+- **Brand**: small filled coral circle + bold "Orbo" wordmark, top-left.
+- **Greeting**: very large bold greeting ("Good morning, Jojin" /
+  "Good afternoon!"), smaller muted subtitle beneath ("Find anything,
+  launch faster." / date line). Name "Jojin" appears in the phone mockup.
+- **Large coral semicircles cropped at screen edges** are the signature
+  shape: bottom-left on the lock screen, top-right on home, plus a pale
+  beige/greige secondary semicircle overlapping it. A tiny coral
+  quarter-circle peeks at the bottom-right corner of the light/dark
+  window mockups — consistent with the coral corner handle for the dial.
+  NOTE: the secondary pale circle has no token in the brief; don't invent
+  a 4th brand color without user approval — flag it.
+- **Cards/tiles**: flat filled rounded squares/rectangles, light grey on
+  off-white (light mode) / dark grey on black (dark mode), single-color
+  icons (black in light, white in dark), label under each tile.
+  Section headers ("Quick Access", "Most Used") bold at left with a
+  muted "See all →" at right.
+- **Most-used row**: black rounded-square tiles with white icons and
+  labels under them (phone mockup). These are *real dynamically installed
+  apps* in the real app — never hard-coded fake tiles.
+- **Dark mode**: true black background, white text/icons, coral unchanged.
+
+Mockup artifacts — **do not implement**:
+- Desktop window chrome in the light/dark image (minimize/maximize/close
+  buttons, ⌘K chip) — it's a desktop mockup, not phone UI.
+- Weather ("24°C") on the phone home mockup — v1 has no location/weather
+  (and no INTERNET permission); out of scope.
+- Notification counts, torch/camera shortcuts, huge stacked clock and
+  lock icon/"Swipe up to unlock" on the phone left image — that's the
+  **lock screen, a later OS phase, not this app**.
+- Phone frames, drawn status bars, battery % and the drawn gesture bar —
+  never draw a fake status bar; use real system bars/insets.
+
+### Where images and DESIGN text differ, the text wins
+
+- Search bar and cards: **8dp corners, no pill shape** (even if a reference
+  image shows a pill).
+- **No YouTube branding** (no logo, red/white player chrome, or look-alike).
+- **Don't draw a fake status bar** — use the real system bars (edge-to-edge
+  insets), never a drawn imitation in the app UI.
+- The lock screen in any reference is for the **later OS phase, not this
+  app** — do not implement a lock screen in Orbo v1.
 
 ## Tokens
 
@@ -28,8 +69,8 @@ the tokens/rules below and state that images were missing.
 - Corner radius: 8dp.
 - Flat only: large coral circle shapes. No gradients, glow, blur, shadows
   used as decoration, or stock Material look/components styling.
-- Typography: one open-licence font only (name confirmed in `PLAN.md`
-  before bundling). No font switching per screen.
+- Typography: **Manrope** (open licence) — bundled in the app with its OFL
+  licence file included. No font switching per screen.
 - Icons: original Orbo icons only. Never use stock Android / LineageOS /
   iOS icon sets or look-alikes.
 - Light and dark mode both required, driven by the same three tokens.
@@ -39,6 +80,8 @@ the tokens/rules below and state that images were missing.
 ## Layout rules (v1)
 
 - Home: greeting + date prominent; most-used apps pinned at the bottom.
+- Search bar: flat field with **8dp corners — never a pill** (the phone
+  mockup's pill search is overridden by DESIGN text). Cards likewise 8dp.
 - Swipe up on home opens search.
 - Coral corner handle (minimum 48dp touch target) opens the half-circle
   app dial.
