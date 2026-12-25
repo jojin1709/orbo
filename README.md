@@ -52,7 +52,7 @@
 
 ## Screenshots
 
-Current template screen rendered with Orbo's Step&nbsp;B theme tokens — the final home screen is being built next.
+Current home screen (Step&nbsp;C) rendered off-device — greeting, date, launchable-app list, and the phone-Settings shortcut in Orbo light/dark. Preview tiles use fallback letters; on a phone, real app icons load.
 
 | Light | Dark |
 | :---: | :---: |
@@ -127,8 +127,8 @@ On the author's machine everything lives on `E:` — SDK in `E:\dev\android-sdk`
 | 1 | Setup: rules, skills, subagents, SDK on `E:\dev` | ✅ Done |
 | A | Scaffold `org.orbo.launcher` (minSdk 26), first debug build | ✅ Done |
 | B | Theme tokens, bundled Manrope + OFL, light/dark, edge-to-edge, previews | ✅ Done |
-| C | Home-app basics: greeting/date, real app list, launch intents | 🚧 Next |
-| D | Most-used row (local counting, bottom of home) | ⏳ Planned |
+| C | Home-app basics: greeting/date, real app list, launch intents | ✅ Done |
+| D | Most-used row (local counting, bottom of home) | 🚧 Next |
 | E | Swipe up → search | ⏳ Planned |
 | F | Half-circle dial from the coral corner handle | ⏳ Planned |
 | G | Basic settings (theme, set as default Home app, about) | ⏳ Planned |

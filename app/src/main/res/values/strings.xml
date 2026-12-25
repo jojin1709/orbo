@@ -1,3 +1,10 @@
 <resources>
     <string name="app_name">Orbo</string>
+    <string name="greeting_morning">Good morning</string>
+    <string name="greeting_afternoon">Good afternoon</string>
+    <string name="greeting_evening">Good evening</string>
+    <string name="no_apps_found">No launchable apps found on this phone.</string>
+    <string name="open_phone_settings">Phone Settings — switch launcher</string>
+    <string name="could_not_open_app">Could not open %1$s</string>
+    <string name="could_not_open_settings">Could not open Settings</string>
 </resources>

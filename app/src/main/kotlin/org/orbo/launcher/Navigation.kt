@@ -16,11 +16,17 @@ fun MainNavigation() {
 
   NavDisplay(
     backStack = backStack,
-    onBack = { backStack.removeLastOrNull() },
+    // Back at the root (home) is consumed and does nothing: pressing Back
+    // must never close the launcher. Only pop when a destination was pushed.
+    onBack = {
+      if (backStack.size > 1) {
+        backStack.removeLastOrNull()
+      }
+    },
     entryProvider =
       entryProvider {
         entry<Main> {
-          MainScreen(onItemClick = { navKey -> backStack.add(navKey) })
+          MainScreen()
         }
       },
   )

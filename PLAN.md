@@ -1,6 +1,14 @@
 # Orbo — PLAN (v1)
 
-Status: **Step A done; Step B done (2026-12-25) — waiting for "go" for Step C.**
+Status: **Steps A–C done (2026-12-25) — waiting for "go" for Step D.**
+Step C: HOME/DEFAULT intent-filter + singleTask, narrow `<queries>`
+(MAIN/LAUNCHER, no broad package-query permission), real installed-app
+list (PackageManager, self filtered) with launch intents, greeting+date,
+empty state, “Phone Settings — switch launcher” button, root Back
+consumed so Back never closes the launcher. Verified by build, unit
+test, merged-manifest checks, and light/dark preview renders.
+Not device-tested (no phone connected): actual HOME role choice,
+app launching, icon loading, and Back behavior on hardware.
 Step B: Orbo tokens (off-white/black/coral, 8dp shapes), Manrope variable
 font bundled (`res/font/manrope_variable.ttf`, OFL in `res/raw/manrope_ofl.txt`),
 light/dark schemes, edge-to-edge (already in template; Scaffold/top-bar
