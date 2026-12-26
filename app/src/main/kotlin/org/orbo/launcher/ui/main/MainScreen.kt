@@ -199,6 +199,11 @@ internal fun HomeScreenContent(
   }
   val dialApps = remember(apps, mostUsedApps) { (mostUsedApps.ifEmpty { apps }).take(6) }
   val navigationBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+  // Keep the whole handle (and the dial's west tile) clear of the navigation
+  // bar even in gesture-nav mode, where the reported inset undershoots the
+  // visible gesture strip height.
+  val handleBottomPadding = maxOf(navigationBottom + 12.dp, 72.dp)
+  val dialFocalBottomInset = maxOf(navigationBottom + 56.dp, 104.dp)
 
   Scaffold(
     modifier = modifier,
@@ -307,7 +312,7 @@ internal fun HomeScreenContent(
           apps = dialApps,
           onAppClick = { app -> if (onAppClick(app)) dialOpen = false },
           onClose = { dialOpen = false },
-          focalBottomInset = navigationBottom + 56.dp,
+          focalBottomInset = dialFocalBottomInset,
         )
       }
       DialHandle(
@@ -316,7 +321,7 @@ internal fun HomeScreenContent(
         onDragOpen = { dialOpen = true },
         modifier = Modifier
           .align(Alignment.BottomEnd)
-          .padding(bottom = navigationBottom + 12.dp),
+          .padding(bottom = handleBottomPadding),
       )
     }
     } else {

@@ -126,20 +126,25 @@ fun SettingsScreen(
       Spacer(modifier = Modifier.height(20.dp))
       SectionTitle(stringResource(R.string.greeting_name_title))
       Spacer(modifier = Modifier.height(8.dp))
-      OutlinedTextField(
-        value = nameDraft,
-        onValueChange = { nameDraft = it },
-        label = { Text(stringResource(R.string.greeting_name_label)) },
-        singleLine = true,
+      Row(
         modifier = Modifier.fillMaxWidth(),
-      )
-      Spacer(modifier = Modifier.height(8.dp))
-      Button(
-        onClick = { onSaveUserName(nameDraft.trim()) },
-        modifier = Modifier.heightIn(min = 48.dp),
-        shape = RoundedCornerShape(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
       ) {
-        Text(stringResource(R.string.greeting_name_save))
+        OutlinedTextField(
+          value = nameDraft,
+          onValueChange = { nameDraft = it },
+          label = { Text(stringResource(R.string.greeting_name_label)) },
+          singleLine = true,
+          modifier = Modifier.weight(1f),
+        )
+        Spacer(modifier = Modifier.size(8.dp))
+        Button(
+          onClick = { onSaveUserName(nameDraft.trim()) },
+          modifier = Modifier.heightIn(min = 48.dp),
+          shape = RoundedCornerShape(8.dp),
+        ) {
+          Text(stringResource(R.string.greeting_name_save))
+        }
       }
 
       Spacer(modifier = Modifier.height(20.dp))
