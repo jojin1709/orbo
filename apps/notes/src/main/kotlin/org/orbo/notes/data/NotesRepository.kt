@@ -65,8 +65,19 @@ class NotesRepository(context: Context) {
             .toString(2)
     }
 
+    companion object {
+        /** Import safety limits: files/entries beyond these are rejected
+         *  before anything is inserted, so a huge or hostile file cannot
+         *  crash the app or damage existing notes. */
+        const val MAX_IMPORT_BYTES = 10 * 1024 * 1024
+        const val MAX_IMPORT_NOTES = 10_000
+        const val MAX_TITLE_CHARS = 10_000
+        const val MAX_BODY_CHARS = 250_000
+    }
+
     /** Parses an export file (object with "notes" array, or a bare array).
-     *  Blank entries are skipped; ids are regenerated on import. */
+     *  Blank entries are skipped; ids are regenerated on import.
+     *  Throws IllegalArgumentException when over the note-count limit. */
     fun parseImportJson(text: String): List<Note> {
         val trimmed = text.trim()
         val array =
@@ -75,6 +86,9 @@ class NotesRepository(context: Context) {
             } else {
                 org.json.JSONObject(trimmed).getJSONArray("notes")
             }
+        if (array.length() > MAX_IMPORT_NOTES) {
+            throw IllegalArgumentException("too many notes: ${array.length()}")
+        }
         val now = System.currentTimeMillis()
         val result = mutableListOf<Note>()
         for (i in 0 until array.length()) {
@@ -82,6 +96,7 @@ class NotesRepository(context: Context) {
             val title = item.optString("title", "")
             val body = item.optString("body", "")
             if (title.isBlank() && body.isBlank()) continue
+            if (title.length > MAX_TITLE_CHARS || body.length > MAX_BODY_CHARS) continue
             result += Note(
                 title = title,
                 body = body,

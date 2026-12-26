@@ -104,8 +104,24 @@ fun NotesListScreen(
           try {
             val text =
               withContext(Dispatchers.IO) {
-                context.contentResolver.openInputStream(uri)?.bufferedReader(java.nio.charset.StandardCharsets.UTF_8)?.use { it.readText() }
-                  ?: throw IllegalStateException("no input stream")
+                val input =
+                  context.contentResolver.openInputStream(uri)
+                    ?: throw IllegalStateException("no input stream")
+                input.use { stream ->
+                  val buffer = ByteArray(8192)
+                  val out = java.io.ByteArrayOutputStream()
+                  var total = 0L
+                  while (true) {
+                    val read = stream.read(buffer)
+                    if (read <= 0) break
+                    total += read
+                    if (total > org.orbo.notes.data.NotesRepository.MAX_IMPORT_BYTES) {
+                      throw IllegalArgumentException("import file too large")
+                    }
+                    out.write(buffer, 0, read)
+                  }
+                  String(out.toByteArray(), java.nio.charset.StandardCharsets.UTF_8)
+                }
               }
             val count = viewModel.importFromJson(text)
             onShowMessage(context.getString(R.string.imported_msg, count))
