@@ -104,6 +104,19 @@ fun loadLaunchCounts(context: Context): Map<String, Int> {
         .toMap()
 }
 
+/**
+ * Pure search filter: blank query returns every app in its existing
+ * (A–Z) order; otherwise matches label or package name, case-insensitive.
+ */
+fun filterApps(apps: List<InstalledApp>, query: String): List<InstalledApp> {
+    val q = query.trim().lowercase(Locale.ROOT)
+    if (q.isEmpty()) return apps
+    return apps.filter { app ->
+        app.label.lowercase(Locale.ROOT).contains(q) ||
+            app.packageName.lowercase(Locale.ROOT).contains(q)
+    }
+}
+
 /** Pure ordering used by the Most Used row: count desc, then label A–Z. */
 fun mostUsedApps(
     apps: List<InstalledApp>,

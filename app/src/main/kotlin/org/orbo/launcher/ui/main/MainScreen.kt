@@ -11,7 +11,9 @@ import android.widget.Toast
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,14 +25,21 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -38,6 +47,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -48,8 +58,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -64,6 +80,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import org.orbo.launcher.R
 import org.orbo.launcher.data.DefaultLauncherAppRepository
 import org.orbo.launcher.data.InstalledApp
+import org.orbo.launcher.data.filterApps
 import org.orbo.launcher.data.loadLaunchCounts
 import org.orbo.launcher.data.loadUserName
 import org.orbo.launcher.data.mostUsedApps
@@ -107,10 +124,12 @@ fun MainScreen(modifier: Modifier = Modifier) {
         userName = userName,
         mostUsedApps = mostUsed,
         onAppClick = { app ->
-          if (launchApp(context, app)) {
+          val launched = launchApp(context, app)
+          if (launched) {
             recordLaunch(context, app)
             launchRefresh++
           }
+          launched
         },
         onOpenSettings = { openPhoneSettings(context) },
         onSaveUserName = { name ->
@@ -140,25 +159,50 @@ internal fun HomeScreenContent(
   apps: List<InstalledApp>,
   userName: String = "",
   mostUsedApps: List<InstalledApp> = emptyList(),
-  onAppClick: (InstalledApp) -> Unit,
+  onAppClick: (InstalledApp) -> Boolean,
   onOpenSettings: () -> Unit,
   onSaveUserName: (String) -> Unit = {},
   modifier: Modifier = Modifier,
 ) {
   var showNameDialog by rememberSaveable { mutableStateOf(false) }
   var nameDraft by rememberSaveable(userName, showNameDialog) { mutableStateOf(userName) }
+  var searchOpen by rememberSaveable { mutableStateOf(false) }
+  var query by rememberSaveable { mutableStateOf("") }
+  val closeSearch = {
+    searchOpen = false
+    query = ""
+  }
+  BackHandler(enabled = searchOpen) { closeSearch() }
 
   Scaffold(
     modifier = modifier,
     containerColor = MaterialTheme.colorScheme.background,
   ) { innerPadding ->
+    if (!searchOpen) {
     Box(modifier = Modifier.fillMaxSize()) {
       OrboCircleBackground()
       Column(
         modifier = Modifier
           .fillMaxSize()
           .padding(innerPadding)
-          .padding(horizontal = 20.dp),
+          .padding(horizontal = 20.dp)
+          .pointerInput(Unit) {
+            var totalDrag = 0f
+            val threshold = 96.dp.toPx()
+            detectVerticalDragGestures(
+              onVerticalDrag = { change, amount ->
+                totalDrag += amount
+                change.consume()
+              },
+              onDragEnd = {
+                // Open only as the gesture ends, so the rest of the swipe
+                // cannot momentum-scroll the freshly opened results list.
+                if (totalDrag < -threshold) searchOpen = true
+                totalDrag = 0f
+              },
+              onDragCancel = { totalDrag = 0f },
+            )
+          },
       ) {
         Spacer(modifier = Modifier.height(24.dp))
         val now = remember { LocalDateTime.now() }
@@ -170,19 +214,28 @@ internal fun HomeScreenContent(
               else -> R.string.greeting_evening
             },
           )
-        val greeting =
-          if (userName.isBlank()) greetingBase else "$greetingBase, $userName"
+        val greetingTitle =
+          if (userName.isBlank()) greetingBase else "$greetingBase,"
         val editNameDescription =
           stringResource(
             if (userName.isBlank()) R.string.set_greeting_name else R.string.edit_greeting_name,
           )
-        Text(
-          text = greeting,
-          style = MaterialTheme.typography.headlineLarge,
+        Column(
           modifier = Modifier
-            .semantics { contentDescription = editNameDescription }
+            .semantics(mergeDescendants = true) { contentDescription = editNameDescription }
             .clickable { showNameDialog = true },
-        )
+        ) {
+          Text(
+            text = greetingTitle,
+            style = MaterialTheme.typography.headlineLarge,
+          )
+          if (userName.isNotBlank()) {
+            Text(
+              text = userName,
+              style = MaterialTheme.typography.headlineLarge,
+            )
+          }
+        }
         Text(
           text = remember(now) {
             now.format(DateTimeFormatter.ofPattern("EEE, MMM d", Locale.getDefault()))
@@ -203,30 +256,24 @@ internal fun HomeScreenContent(
         }
         Spacer(modifier = Modifier.height(16.dp))
 
-        if (apps.isEmpty()) {
-          Text(
-            text = stringResource(R.string.no_apps_found),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-          )
-        } else {
-          LazyColumn(
-            modifier = Modifier
-              .fillMaxWidth()
-              .weight(1f),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-          ) {
-            items(apps, key = { "${it.packageName}/${it.className}" }) { app ->
-              AppRow(app = app, onClick = { onAppClick(app) })
-            }
-          }
-        }
+        CollapsedSearchBar(onClick = { searchOpen = true })
+        Spacer(modifier = Modifier.weight(1f))
 
         Spacer(modifier = Modifier.height(8.dp))
         MostUsedRow(mostUsedApps = mostUsedApps, onAppClick = onAppClick)
         SettingsButton(onOpenSettings = onOpenSettings)
         Spacer(modifier = Modifier.height(12.dp))
+      }
+    }
+    } else {
+      Column(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
+        SearchContent(
+          apps = apps,
+          query = query,
+          onQueryChange = { query = it },
+          onClose = closeSearch,
+          onAppClick = { app -> if (onAppClick(app)) closeSearch() },
+        )
       }
     }
   }
@@ -282,9 +329,222 @@ private fun OrboCircleBackground() {
 }
 
 @Composable
+private fun CollapsedSearchBar(onClick: () -> Unit) {
+  Row(
+    modifier = Modifier
+      .fillMaxWidth()
+      .height(56.dp)
+      .clip(RoundedCornerShape(8.dp))
+      .background(MaterialTheme.colorScheme.surfaceVariant)
+      .clickable(onClick = onClick)
+      .padding(horizontal = 16.dp),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    SearchGlyph(modifier = Modifier.size(20.dp))
+    Spacer(modifier = Modifier.width(12.dp))
+    Text(
+      text = stringResource(R.string.search_hint),
+      style = MaterialTheme.typography.bodyLarge,
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
+      modifier = Modifier.weight(1f),
+    )
+    ChevronUpGlyph(modifier = Modifier.size(20.dp))
+  }
+}
+
+@Composable
+private fun SearchContent(
+  apps: List<InstalledApp>,
+  query: String,
+  onQueryChange: (String) -> Unit,
+  onClose: () -> Unit,
+  onAppClick: (InstalledApp) -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  val filtered = remember(apps, query) { filterApps(apps, query) }
+  val focusRequester = remember { FocusRequester() }
+  val listState = rememberLazyListState()
+  LaunchedEffect(Unit) {
+    // The opening swipe can momentum-scroll the fresh list; start at the top
+    // once that gesture has ended.
+    kotlinx.coroutines.delay(350)
+    listState.scrollToItem(0)
+  }
+  LaunchedEffect(Unit) { focusRequester.requestFocus() }
+  val launchFirst = { filtered.firstOrNull()?.let(onAppClick) }
+
+  Column(
+    modifier = modifier
+      .fillMaxSize()
+      .imePadding()
+      .padding(horizontal = 20.dp),
+  ) {
+    Spacer(modifier = Modifier.height(16.dp))
+    Box(
+      modifier = Modifier.pointerInput(Unit) {
+        var totalDrag = 0f
+        val threshold = 96.dp.toPx()
+        detectVerticalDragGestures(
+          onVerticalDrag = { change, amount ->
+            totalDrag += amount
+            change.consume()
+          },
+          onDragEnd = {
+            if (totalDrag > threshold) onClose()
+            totalDrag = 0f
+          },
+          onDragCancel = { totalDrag = 0f },
+        )
+      },
+    ) {
+      OutlinedTextField(
+        value = query,
+        onValueChange = onQueryChange,
+        modifier = Modifier
+          .fillMaxWidth()
+          .focusRequester(focusRequester),
+        placeholder = { Text(stringResource(R.string.search_hint)) },
+        leadingIcon = { SearchGlyph(modifier = Modifier.size(20.dp)) },
+        trailingIcon = {
+          val description =
+            stringResource(if (query.isEmpty()) R.string.search_close else R.string.search_clear)
+          IconButton(
+            onClick = { if (query.isEmpty()) onClose() else onQueryChange("") },
+            modifier = Modifier.semantics { contentDescription = description },
+          ) {
+            CloseGlyph(modifier = Modifier.size(20.dp))
+          }
+        },
+        singleLine = true,
+        shape = RoundedCornerShape(8.dp),
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions =
+          KeyboardActions(onSearch = { launchFirst() }, onDone = { launchFirst() }),
+        colors =
+          OutlinedTextFieldDefaults.colors(
+            focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+            focusedBorderColor = MaterialTheme.colorScheme.primary,
+            unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+          ),
+      )
+    }
+    Spacer(modifier = Modifier.height(12.dp))
+
+    if (filtered.isEmpty()) {
+      if (query.isBlank()) {
+        Text(
+          text = stringResource(R.string.no_apps_found),
+          style = MaterialTheme.typography.bodyLarge,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+      } else {
+        Box(
+          modifier = Modifier
+            .fillMaxWidth()
+            .weight(1f),
+          contentAlignment = Alignment.Center,
+        ) {
+          Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+              text = stringResource(R.string.search_no_results, query),
+              style = MaterialTheme.typography.titleMedium,
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+              text = stringResource(R.string.search_no_results_hint),
+              style = MaterialTheme.typography.bodyMedium,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+          }
+        }
+      }
+    } else {
+      LazyColumn(
+        state = listState,
+        modifier = Modifier
+          .fillMaxWidth()
+          .weight(1f),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+      ) {
+        items(filtered, key = { "${it.packageName}/${it.className}" }) { app ->
+          AppRow(app = app, onClick = { onAppClick(app) })
+        }
+      }
+    }
+  }
+}
+
+@Composable
+private fun SearchGlyph(modifier: Modifier = Modifier) {
+  val color = MaterialTheme.colorScheme.onSurfaceVariant
+  Canvas(modifier = modifier) {
+    val stroke = 2.dp.toPx()
+    drawCircle(
+      color = color,
+      radius = size.minDimension * 0.30f,
+      center = Offset(size.width * 0.42f, size.height * 0.42f),
+      style = Stroke(stroke),
+    )
+    drawLine(
+      color = color,
+      start = Offset(size.width * 0.62f, size.height * 0.62f),
+      end = Offset(size.width * 0.88f, size.height * 0.88f),
+      strokeWidth = stroke,
+      cap = StrokeCap.Round,
+    )
+  }
+}
+
+@Composable
+private fun ChevronUpGlyph(modifier: Modifier = Modifier) {
+  val color = MaterialTheme.colorScheme.onSurfaceVariant
+  Canvas(modifier = modifier) {
+    val stroke = 2.dp.toPx()
+    drawLine(
+      color = color,
+      start = Offset(size.width * 0.18f, size.height * 0.68f),
+      end = Offset(size.width * 0.50f, size.height * 0.32f),
+      strokeWidth = stroke,
+      cap = StrokeCap.Round,
+    )
+    drawLine(
+      color = color,
+      start = Offset(size.width * 0.50f, size.height * 0.32f),
+      end = Offset(size.width * 0.82f, size.height * 0.68f),
+      strokeWidth = stroke,
+      cap = StrokeCap.Round,
+    )
+  }
+}
+
+@Composable
+private fun CloseGlyph(modifier: Modifier = Modifier) {
+  val color = MaterialTheme.colorScheme.onSurfaceVariant
+  Canvas(modifier = modifier) {
+    val stroke = 2.dp.toPx()
+    drawLine(
+      color = color,
+      start = Offset(size.width * 0.22f, size.height * 0.22f),
+      end = Offset(size.width * 0.78f, size.height * 0.78f),
+      strokeWidth = stroke,
+      cap = StrokeCap.Round,
+    )
+    drawLine(
+      color = color,
+      start = Offset(size.width * 0.78f, size.height * 0.22f),
+      end = Offset(size.width * 0.22f, size.height * 0.78f),
+      strokeWidth = stroke,
+      cap = StrokeCap.Round,
+    )
+  }
+}
+
+@Composable
 private fun MostUsedRow(
   mostUsedApps: List<InstalledApp>,
-  onAppClick: (InstalledApp) -> Unit,
+  onAppClick: (InstalledApp) -> Boolean,
 ) {
   Column(modifier = Modifier.fillMaxWidth()) {
     Text(
@@ -359,7 +619,10 @@ private fun SettingsButton(onOpenSettings: () -> Unit) {
       onClick = onOpenSettings,
       modifier = Modifier.heightIn(min = 48.dp),
     ) {
-      Text(stringResource(R.string.open_phone_settings))
+      Text(
+        stringResource(R.string.open_phone_settings),
+        color = MaterialTheme.colorScheme.onBackground,
+      )
     }
   }
 }
@@ -476,7 +739,7 @@ fun MainScreenLightPreview() {
       apps = previewApps,
       userName = "Jojin",
       mostUsedApps = previewApps,
-      onAppClick = {},
+      onAppClick = { false },
       onOpenSettings = {},
     )
   }
@@ -495,7 +758,7 @@ fun MainScreenDarkPreview() {
       apps = previewApps,
       userName = "Jojin",
       mostUsedApps = previewApps,
-      onAppClick = {},
+      onAppClick = { false },
       onOpenSettings = {},
     )
   }

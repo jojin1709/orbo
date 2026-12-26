@@ -8,7 +8,12 @@
     <string name="could_not_open_app">Could not open %1$s</string>
     <string name="could_not_open_settings">Could not open Settings</string>
     <string name="most_used">Most Used</string>
-    <string name="most_used_empty">Apps you open most will appear here.</string>
+    <string name="most_used_empty">Open apps from search — your most used will appear here.</string>
+    <string name="search_hint">Search apps...</string>
+    <string name="search_no_results">No apps match “%1$s”</string>
+    <string name="search_no_results_hint">Try a different search.</string>
+    <string name="search_close">Close search</string>
+    <string name="search_clear">Clear search</string>
     <string name="greeting_name_hint">Tap the greeting to add your name</string>
     <string name="greeting_name_title">Your name</string>
     <string name="greeting_name_label">Name for the greeting (optional)</string>

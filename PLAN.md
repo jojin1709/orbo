@@ -1,6 +1,18 @@
 # Orbo — PLAN (v1)
 
-Status: **Steps A–D done (2026-12-25) — waiting for "go" for Step E.**
+Status: **Steps A–E done (2026-12-26) — waiting for "go" for Step F.**
+Step E: swipe up (or tap the 8dp search bar) opens search with keyboard
+auto-focused; results filter as you type (label/package, case-insensitive),
+empty query shows all apps A–Z, no-results state, tap or keyboard Enter
+(launches first result) opens an app, Back closes search (first Back hides
+the keyboard, second closes), swipe down from the search bar closes too.
+The long all-apps list was removed from Home — greeting/date, coral
+circles, search bar, Most Used and the small Phone Settings text button
+(black on light / off-white on dark) remain; with no launch history, all
+apps are one tap/swipe away in search. Greeting name now sits on its own
+line so long names wrap cleanly. Verified on `orbo-test` (see test-shots);
+logcat free of Orbo crashes. Note: `pm query-activities` on this image
+does not return Android Keyboard (AOSP), so Calendar is the first result.
 Step D: most-used row at the bottom (local on-device launch counting, no
 permissions; ordering unit-tested), large cropped coral circles behind the
 home content (text readable in light + dark), optional on-device greeting

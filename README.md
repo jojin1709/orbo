@@ -52,7 +52,7 @@
 
 ## Screenshots
 
-Current home screen (Step&nbsp;D) on the `orbo-test` emulator — cropped coral circles, greeting with on-device user name, launchable-app list, Most Used tiles at the bottom, and the small Phone Settings shortcut, in light and dark.
+Current home screen (Step&nbsp;E) on the `orbo-test` emulator — cropped coral circles, greeting with on-device user name, the 8dp search bar (swipe up or tap for the full A–Z app search), Most Used tiles at the bottom, and the small Phone Settings shortcut, in light and dark.
 
 | Light | Dark |
 | :---: | :---: |
@@ -129,8 +129,8 @@ On the author's machine everything lives on `E:` — SDK in `E:\dev\android-sdk`
 | B | Theme tokens, bundled Manrope + OFL, light/dark, edge-to-edge, previews | ✅ Done |
 | C | Home-app basics: greeting/date, real app list, launch intents | ✅ Done |
 | D | Most-used row (local counting, bottom of home) | ✅ Done |
-| E | Swipe up → search | 🚧 Next |
-| F | Half-circle dial from the coral corner handle | ⏳ Planned |
+| E | Swipe up → search | ✅ Done |
+| F | Half-circle dial from the coral corner handle | 🚧 Next |
 | G | Basic settings (theme, set as default Home app, about) | ⏳ Planned |
 | H | Review (UI match, accessibility, privacy), tests, on-device verification | ⏳ Planned |
 
