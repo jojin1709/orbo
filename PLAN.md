@@ -1,6 +1,13 @@
 # Orbo — PLAN (v1)
 
-Status: **Steps A–E done (2026-12-26) — waiting for "go" for Step F.**
+Status: **Steps A–F done (2026-12-26) — waiting for "go" for Step G.**
+Step F: half-circle app dial from a coral corner handle (88dp target,
+inset above the navigation bar). Tap toggles it; dragging up-left from the
+handle also opens it (a horizontal edge swipe has no upward component, so
+system Back gestures don't trigger it). Tiles sit on a 190dp arc from the
+handle focal point, 56dp targets, most-used apps (fallback: first apps
+A–Z); outside-tap, Back, or launching a tile closes it. Verified on
+`orbo-test` light + dark; screenshots in `test-shots/`; logcat clean.
 Step E: swipe up (or tap the 8dp search bar) opens search with keyboard
 auto-focused; results filter as you type (label/package, case-insensitive),
 empty query shows all apps A–Z, no-results state, tap or keyboard Enter

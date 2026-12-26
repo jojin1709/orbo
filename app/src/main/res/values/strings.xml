@@ -21,4 +21,6 @@
     <string name="greeting_name_cancel">Cancel</string>
     <string name="set_greeting_name">Set greeting name</string>
     <string name="edit_greeting_name">Edit greeting name</string>
+    <string name="app_dial_open_desc">Open app dial</string>
+    <string name="app_dial_close_desc">Close app dial</string>
 </resources>

@@ -13,7 +13,9 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,8 +26,12 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -60,6 +66,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -74,6 +81,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -173,6 +181,10 @@ internal fun HomeScreenContent(
     query = ""
   }
   BackHandler(enabled = searchOpen) { closeSearch() }
+  var dialOpen by rememberSaveable { mutableStateOf(false) }
+  BackHandler(enabled = dialOpen) { dialOpen = false }
+  val dialApps = remember(apps, mostUsedApps) { (mostUsedApps.ifEmpty { apps }).take(6) }
+  val navigationBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
   Scaffold(
     modifier = modifier,
@@ -261,9 +273,25 @@ internal fun HomeScreenContent(
 
         Spacer(modifier = Modifier.height(8.dp))
         MostUsedRow(mostUsedApps = mostUsedApps, onAppClick = onAppClick)
-        SettingsButton(onOpenSettings = onOpenSettings)
+        SettingsButton(onOpenSettings = onOpenSettings, endPadding = 88.dp)
         Spacer(modifier = Modifier.height(12.dp))
       }
+      if (dialOpen) {
+        DialOverlay(
+          apps = dialApps,
+          onAppClick = { app -> if (onAppClick(app)) dialOpen = false },
+          onClose = { dialOpen = false },
+          focalBottomInset = navigationBottom + 56.dp,
+        )
+      }
+      DialHandle(
+        open = dialOpen,
+        onToggle = { dialOpen = !dialOpen },
+        onDragOpen = { dialOpen = true },
+        modifier = Modifier
+          .align(Alignment.BottomEnd)
+          .padding(bottom = navigationBottom + 12.dp),
+      )
     }
     } else {
       Column(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
@@ -542,6 +570,110 @@ private fun CloseGlyph(modifier: Modifier = Modifier) {
 }
 
 @Composable
+private fun DialOverlay(
+  apps: List<InstalledApp>,
+  onAppClick: (InstalledApp) -> Unit,
+  onClose: () -> Unit,
+  focalBottomInset: Dp = 56.dp,
+) {
+  val dark = isSystemInDarkTheme()
+  Box(modifier = Modifier.fillMaxSize()) {
+    Box(
+      modifier = Modifier
+        .fillMaxSize()
+        .background(Color.Black.copy(alpha = 0.35f))
+        .clickable(
+          interactionSource = remember { MutableInteractionSource() },
+          indication = null,
+          onClick = onClose,
+        ),
+    )
+    apps.forEachIndexed { index, app ->
+      val fraction = if (apps.size == 1) 0.5f else index.toFloat() / (apps.size - 1)
+      val angleRad = Math.toRadians(180.0 + 90.0 * fraction.toDouble())
+      val radiusDp = 190f
+      val dxDp = radiusDp * kotlin.math.cos(angleRad).toFloat() - 16f
+      val dyDp = radiusDp * kotlin.math.sin(angleRad).toFloat() - focalBottomInset.value + 28f
+      Box(
+        modifier = Modifier
+          .align(Alignment.BottomEnd)
+          .offset(x = dxDp.dp, y = dyDp.dp)
+          .size(56.dp)
+          .clip(RoundedCornerShape(8.dp))
+          .background(
+            color = if (dark) MaterialTheme.colorScheme.surfaceContainerHigh else OrboBlack,
+          )
+          .semantics { contentDescription = app.label }
+          .clickable { onAppClick(app) },
+        contentAlignment = Alignment.Center,
+      ) {
+        AppIcon(app = app, modifier = Modifier.size(40.dp))
+      }
+    }
+  }
+}
+
+@Composable
+private fun DialHandle(
+  open: Boolean,
+  onToggle: () -> Unit,
+  onDragOpen: () -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  val description =
+    stringResource(if (open) R.string.app_dial_close_desc else R.string.app_dial_open_desc)
+  Box(
+    modifier = modifier
+      .size(88.dp)
+      .semantics(mergeDescendants = true) { contentDescription = description }
+      .clickable(onClick = onToggle)
+      .pointerInput(Unit) {
+        var totalX = 0f
+        var totalY = 0f
+        val threshold = 48.dp.toPx()
+        detectDragGestures(
+          onDrag = { change, amount ->
+            totalX += amount.x
+            totalY += amount.y
+            change.consume()
+          },
+          onDragEnd = {
+            // Open only on an up-left drag: a horizontal edge swipe (system
+            // Back) has no upward component and cannot trigger the dial.
+            if (totalY < -threshold && totalX < 0f) onDragOpen()
+            totalX = 0f
+            totalY = 0f
+          },
+          onDragCancel = {
+            totalX = 0f
+            totalY = 0f
+          },
+        )
+      },
+  ) {
+    Canvas(modifier = Modifier.fillMaxSize()) {
+      drawCircle(
+        color = OrboCoral,
+        radius = 88.dp.toPx(),
+        center = Offset(size.width, size.height),
+      )
+      listOf(195.0, 225.0, 255.0).forEach { degrees ->
+        val rad = Math.toRadians(degrees)
+        drawCircle(
+          color = Color.White,
+          radius = 4.dp.toPx(),
+          center =
+            Offset(
+              x = size.width + 54.dp.toPx() * kotlin.math.cos(rad).toFloat(),
+              y = size.height + 54.dp.toPx() * kotlin.math.sin(rad).toFloat(),
+            ),
+        )
+      }
+    }
+  }
+}
+
+@Composable
 private fun MostUsedRow(
   mostUsedApps: List<InstalledApp>,
   onAppClick: (InstalledApp) -> Boolean,
@@ -610,9 +742,11 @@ private fun MostUsedTile(app: InstalledApp, onClick: () -> Unit, modifier: Modif
 }
 
 @Composable
-private fun SettingsButton(onOpenSettings: () -> Unit) {
+private fun SettingsButton(onOpenSettings: () -> Unit, endPadding: Dp = 0.dp) {
   Row(
-    modifier = Modifier.fillMaxWidth(),
+    modifier = Modifier
+      .fillMaxWidth()
+      .padding(end = endPadding),
     horizontalArrangement = Arrangement.End,
   ) {
     TextButton(

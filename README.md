@@ -130,8 +130,8 @@ On the author's machine everything lives on `E:` — SDK in `E:\dev\android-sdk`
 | C | Home-app basics: greeting/date, real app list, launch intents | ✅ Done |
 | D | Most-used row (local counting, bottom of home) | ✅ Done |
 | E | Swipe up → search | ✅ Done |
-| F | Half-circle dial from the coral corner handle | 🚧 Next |
-| G | Basic settings (theme, set as default Home app, about) | ⏳ Planned |
+| F | Half-circle dial from the coral corner handle | ✅ Done |
+| G | Basic settings (theme, set as default Home app, about) | 🚧 Next |
 | H | Review (UI match, accessibility, privacy), tests, on-device verification | ⏳ Planned |
 
 Details and decisions live in [`PLAN.md`](PLAN.md). Work happens in small steps — each one builds, fixes, and commits before the next begins.
