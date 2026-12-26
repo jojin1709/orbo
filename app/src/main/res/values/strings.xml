@@ -23,4 +23,18 @@
     <string name="edit_greeting_name">Edit greeting name</string>
     <string name="app_dial_open_desc">Open app dial</string>
     <string name="app_dial_close_desc">Close app dial</string>
+    <string name="settings_open_desc">Settings</string>
+    <string name="settings_back">Back</string>
+    <string name="settings_theme">Theme</string>
+    <string name="theme_system">System default</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="settings_default_home">Default Home app</string>
+    <string name="settings_set_default_home">Set Orbo as default Home app</string>
+    <string name="settings_is_default_home">Orbo is your default Home app.</string>
+    <string name="settings_reset_most_used">Reset most-used apps</string>
+    <string name="settings_reset_done">Most-used history cleared.</string>
+    <string name="settings_about">About Orbo</string>
+    <string name="settings_version">Version %1$s</string>
+    <string name="settings_about_body">Orbo has no accounts, analytics, ads or tracking, and no internet permission. You can switch back to another launcher any time in phone Settings.</string>
 </resources>

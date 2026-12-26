@@ -129,3 +129,35 @@ fun mostUsedApps(
                 .thenBy { it.label.lowercase(Locale.ROOT) },
         )
         .take(limit)
+
+// --- Theme preference + most-used reset (same local prefs file) ---
+
+enum class ThemeMode {
+    SYSTEM,
+    LIGHT,
+    DARK,
+}
+
+private const val KEY_THEME_MODE = "theme_mode"
+
+fun loadThemeMode(context: Context): ThemeMode {
+    val stored =
+        context.getSharedPreferences(ORBO_PREFS, Context.MODE_PRIVATE)
+            .getString(KEY_THEME_MODE, ThemeMode.SYSTEM.name)
+    return runCatching { ThemeMode.valueOf(stored ?: ThemeMode.SYSTEM.name) }
+        .getOrDefault(ThemeMode.SYSTEM)
+}
+
+fun saveThemeMode(context: Context, mode: ThemeMode) {
+    context.getSharedPreferences(ORBO_PREFS, Context.MODE_PRIVATE).edit()
+        .putString(KEY_THEME_MODE, mode.name)
+        .apply()
+}
+
+fun clearLaunchCounts(context: Context) {
+    val prefs = context.getSharedPreferences(ORBO_PREFS, Context.MODE_PRIVATE)
+    val keys = prefs.all.keys.filter { it.startsWith(KEY_LAUNCH_COUNT_PREFIX) }
+    val editor = prefs.edit()
+    keys.forEach { editor.remove(it) }
+    editor.apply()
+}

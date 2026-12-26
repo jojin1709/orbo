@@ -1,6 +1,13 @@
 # Orbo — PLAN (v1)
 
-Status: **Steps A–F done (2026-12-26) — waiting for "go" for Step G.**
+Status: **Steps A–G done (2026-12-26) — waiting for "go" for Step H.**
+Step G: in-app Settings screen (gear button top-right on Home): theme
+System/Light/Dark override persisted locally, greeting name edit, default
+Home status + ROLE_HOME request flow, reset most-used (with confirmation),
+Phone Settings moved here from Home, About (version + privacy statement).
+Verified on `orbo-test`: theme override darkens Home while system stays
+light (circle/tile colors follow the app theme), name edit reflects on
+Home, reset clears tiles, Phone Settings opens system Settings, logcat clean.
 Step F: half-circle app dial from a coral corner handle (88dp target,
 inset above the navigation bar). Tap toggles it; dragging up-left from the
 handle also opens it (a horizontal edge swipe has no upward component, so

@@ -1,17 +1,23 @@
 package org.orbo.launcher
 
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.ui.NavDisplay
+import org.orbo.launcher.data.ThemeMode
 import org.orbo.launcher.ui.main.MainScreen
+import org.orbo.launcher.ui.settings.SettingsScreen
 
 @Composable
-fun MainNavigation() {
+fun MainNavigation(
+  themeMode: ThemeMode,
+  onThemeModeChange: (ThemeMode) -> Unit,
+  userName: String,
+  onSaveUserName: (String) -> Unit,
+  countsVersion: Int,
+  onResetMostUsed: () -> Unit,
+  onOpenPhoneSettings: () -> Unit,
+) {
   val backStack = rememberNavBackStack(Main)
 
   NavDisplay(
@@ -26,7 +32,27 @@ fun MainNavigation() {
     entryProvider =
       entryProvider {
         entry<Main> {
-          MainScreen()
+          MainScreen(
+            userName = userName,
+            countsVersion = countsVersion,
+            onOpenSettingsScreen = { backStack.add(Settings) },
+            onSaveUserName = onSaveUserName,
+          )
+        }
+        entry<Settings> {
+          SettingsScreen(
+            themeMode = themeMode,
+            onThemeModeChange = onThemeModeChange,
+            userName = userName,
+            onSaveUserName = onSaveUserName,
+            onResetMostUsed = onResetMostUsed,
+            onOpenPhoneSettings = onOpenPhoneSettings,
+            onBack = {
+              if (backStack.size > 1) {
+                backStack.removeLastOrNull()
+              }
+            },
+          )
         }
       },
   )

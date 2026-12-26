@@ -16,7 +16,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -68,6 +67,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.input.ImeAction
@@ -90,28 +90,29 @@ import org.orbo.launcher.data.DefaultLauncherAppRepository
 import org.orbo.launcher.data.InstalledApp
 import org.orbo.launcher.data.filterApps
 import org.orbo.launcher.data.loadLaunchCounts
-import org.orbo.launcher.data.loadUserName
 import org.orbo.launcher.data.mostUsedApps
 import org.orbo.launcher.data.recordLaunch
-import org.orbo.launcher.data.saveUserName
 import org.orbo.launcher.ui.theme.OrboBlack
 import org.orbo.launcher.ui.theme.OrboCoral
-import org.orbo.launcher.ui.theme.OrboDarkCard
-import org.orbo.launcher.ui.theme.OrboLightSurfaceHighest
 import org.orbo.launcher.ui.theme.OrboTheme
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 @Composable
-fun MainScreen(modifier: Modifier = Modifier) {
+fun MainScreen(
+  userName: String,
+  countsVersion: Int,
+  onOpenSettingsScreen: () -> Unit,
+  onSaveUserName: (String) -> Unit,
+  modifier: Modifier = Modifier,
+) {
   val context = LocalContext.current
   val viewModel: MainScreenViewModel =
     viewModel {
       MainScreenViewModel(DefaultLauncherAppRepository(context.applicationContext))
     }
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-  var userName by remember { mutableStateOf(loadUserName(context)) }
   var launchRefresh by remember { mutableIntStateOf(0) }
   when (val state = uiState) {
     MainScreenUiState.Loading -> {
@@ -124,7 +125,7 @@ fun MainScreen(modifier: Modifier = Modifier) {
     }
     is MainScreenUiState.Success -> {
       val mostUsed =
-        remember(state.apps, launchRefresh) {
+        remember(state.apps, launchRefresh, countsVersion) {
           mostUsedApps(state.apps, loadLaunchCounts(context))
         }
       HomeScreenContent(
@@ -139,11 +140,8 @@ fun MainScreen(modifier: Modifier = Modifier) {
           }
           launched
         },
-        onOpenSettings = { openPhoneSettings(context) },
-        onSaveUserName = { name ->
-          saveUserName(context, name)
-          userName = loadUserName(context)
-        },
+        onOpenSettingsScreen = onOpenSettingsScreen,
+        onSaveUserName = onSaveUserName,
         modifier = modifier,
       )
     }
@@ -168,7 +166,7 @@ internal fun HomeScreenContent(
   userName: String = "",
   mostUsedApps: List<InstalledApp> = emptyList(),
   onAppClick: (InstalledApp) -> Boolean,
-  onOpenSettings: () -> Unit,
+  onOpenSettingsScreen: () -> Unit,
   onSaveUserName: (String) -> Unit = {},
   modifier: Modifier = Modifier,
 ) {
@@ -232,21 +230,28 @@ internal fun HomeScreenContent(
           stringResource(
             if (userName.isBlank()) R.string.set_greeting_name else R.string.edit_greeting_name,
           )
-        Column(
-          modifier = Modifier
-            .semantics(mergeDescendants = true) { contentDescription = editNameDescription }
-            .clickable { showNameDialog = true },
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          verticalAlignment = Alignment.Top,
         ) {
-          Text(
-            text = greetingTitle,
-            style = MaterialTheme.typography.headlineLarge,
-          )
-          if (userName.isNotBlank()) {
+          Column(
+            modifier = Modifier
+              .weight(1f)
+              .semantics(mergeDescendants = true) { contentDescription = editNameDescription }
+              .clickable { showNameDialog = true },
+          ) {
             Text(
-              text = userName,
+              text = greetingTitle,
               style = MaterialTheme.typography.headlineLarge,
             )
+            if (userName.isNotBlank()) {
+              Text(
+                text = userName,
+                style = MaterialTheme.typography.headlineLarge,
+              )
+            }
           }
+          SettingsGearButton(onClick = onOpenSettingsScreen)
         }
         Text(
           text = remember(now) {
@@ -273,7 +278,6 @@ internal fun HomeScreenContent(
 
         Spacer(modifier = Modifier.height(8.dp))
         MostUsedRow(mostUsedApps = mostUsedApps, onAppClick = onAppClick)
-        SettingsButton(onOpenSettings = onOpenSettings, endPadding = 88.dp)
         Spacer(modifier = Modifier.height(12.dp))
       }
       if (dialOpen) {
@@ -341,7 +345,7 @@ internal fun HomeScreenContent(
 /** Large cropped coral circles behind the content, per the design mockups. */
 @Composable
 private fun OrboCircleBackground() {
-  val dark = isSystemInDarkTheme()
+  val secondaryColor = MaterialTheme.colorScheme.surfaceContainerHigh
   Canvas(modifier = Modifier.fillMaxSize()) {
     drawCircle(
       color = OrboCoral,
@@ -349,7 +353,7 @@ private fun OrboCircleBackground() {
       center = Offset(x = size.width - 24.dp.toPx(), y = 330.dp.toPx()),
     )
     drawCircle(
-      color = if (dark) OrboDarkCard else OrboLightSurfaceHighest,
+      color = secondaryColor,
       radius = 200.dp.toPx(),
       center = Offset(x = size.width + 70.dp.toPx(), y = 580.dp.toPx()),
     )
@@ -576,7 +580,7 @@ private fun DialOverlay(
   onClose: () -> Unit,
   focalBottomInset: Dp = 56.dp,
 ) {
-  val dark = isSystemInDarkTheme()
+  val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
   Box(modifier = Modifier.fillMaxSize()) {
     Box(
       modifier = Modifier
@@ -709,7 +713,7 @@ private fun MostUsedRow(
 
 @Composable
 private fun MostUsedTile(app: InstalledApp, onClick: () -> Unit, modifier: Modifier = Modifier) {
-  val dark = isSystemInDarkTheme()
+  val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
   Column(
     modifier = modifier
       .clip(RoundedCornerShape(8.dp))
@@ -738,6 +742,45 @@ private fun MostUsedTile(app: InstalledApp, onClick: () -> Unit, modifier: Modif
       textAlign = TextAlign.Center,
       modifier = Modifier.fillMaxWidth(),
     )
+  }
+}
+
+@Composable
+private fun SettingsGearButton(onClick: () -> Unit) {
+  val color = MaterialTheme.colorScheme.onSurfaceVariant
+  val description = stringResource(R.string.settings_open_desc)
+  Box(
+    modifier = Modifier
+      .size(48.dp)
+      .clip(RoundedCornerShape(8.dp))
+      .background(MaterialTheme.colorScheme.surfaceVariant)
+      .semantics { contentDescription = description }
+      .clickable(onClick = onClick),
+    contentAlignment = Alignment.Center,
+  ) {
+    Canvas(modifier = Modifier.size(24.dp)) {
+      val stroke = 2.dp.toPx()
+      val center = Offset(size.width / 2, size.height / 2)
+      for (i in 0 until 8) {
+        val rad = Math.toRadians(i * 45.0)
+        val cos = kotlin.math.cos(rad).toFloat()
+        val sin = kotlin.math.sin(rad).toFloat()
+        drawLine(
+          color = color,
+          start = Offset(center.x + size.minDimension * 0.30f * cos, center.y + size.minDimension * 0.30f * sin),
+          end = Offset(center.x + size.minDimension * 0.46f * cos, center.y + size.minDimension * 0.46f * sin),
+          strokeWidth = stroke,
+          cap = StrokeCap.Round,
+        )
+      }
+      drawCircle(
+        color = color,
+        radius = size.minDimension * 0.28f,
+        center = center,
+        style = Stroke(stroke),
+      )
+      drawCircle(color = color, radius = size.minDimension * 0.08f, center = center)
+    }
   }
 }
 
@@ -850,7 +893,7 @@ private fun launchApp(context: Context, app: InstalledApp): Boolean {
   }
 }
 
-private fun openPhoneSettings(context: Context) {
+fun openPhoneSettings(context: Context) {
   try {
     context.startActivity(Intent(Settings.ACTION_SETTINGS))
   } catch (e: Exception) {
@@ -874,7 +917,7 @@ fun MainScreenLightPreview() {
       userName = "Jojin",
       mostUsedApps = previewApps,
       onAppClick = { false },
-      onOpenSettings = {},
+      onOpenSettingsScreen = {},
     )
   }
 }
@@ -893,7 +936,7 @@ fun MainScreenDarkPreview() {
       userName = "Jojin",
       mostUsedApps = previewApps,
       onAppClick = { false },
-      onOpenSettings = {},
+      onOpenSettingsScreen = {},
     )
   }
 }
