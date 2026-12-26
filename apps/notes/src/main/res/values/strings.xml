@@ -5,6 +5,7 @@
     <string name="no_notes">No notes yet</string>
     <string name="no_notes_hint">Tap + to create your first note.</string>
     <string name="no_results">No notes match “%1$s”</string>
+    <string name="search_no_hint">Try a different search.</string>
     <string name="untitled">Untitled</string>
     <string name="note_title_label">Title</string>
     <string name="note_body_label">Body</string>

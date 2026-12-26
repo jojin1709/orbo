@@ -210,6 +210,11 @@ of need with a working denied-state.
 - **Dependencies:** Design Kit. Build order: with Files (self-contained).
 - **Internet:** none — no sync, no accounts. Sync is explicitly *not* v1;
   if ever added it needs a new internet declaration + user opt-in design.
+- **Status (2026-12-26):** built as `:notes` (`apps/notes`,
+  `org.orbo.notes`) using `:design-kit`; local Room storage, SAF JSON
+  export/import, no permissions, `allowBackup=false`. Emulator-verified
+  (create/edit/search/pin/delete-undo/restart/export-import/rotation/
+  large-font/light-dark); real-phone test pending.
 - **Buildable here:** ✅ yes, fully testable with unit tests off-device.
 
 ### 3d. Dialer

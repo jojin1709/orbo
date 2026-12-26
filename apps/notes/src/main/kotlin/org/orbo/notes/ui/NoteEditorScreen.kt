@@ -2,6 +2,7 @@ package org.orbo.notes.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -9,8 +10,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -24,6 +27,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import org.orbo.notes.R
@@ -43,12 +48,14 @@ fun NoteEditorScreen(
   var loaded by remember(noteId) { mutableStateOf(false) }
   var lastSavedTitle by remember(noteId) { mutableStateOf("") }
   var lastSavedBody by remember(noteId) { mutableStateOf("") }
+  var pinnedDraft by rememberSaveable(noteId) { mutableStateOf(false) }
 
   LaunchedEffect(noteId) {
     val note = viewModel.getById(noteId)
     loadedNote = note
     titleDraft = note?.title.orEmpty()
     bodyDraft = note?.body.orEmpty()
+    pinnedDraft = note?.pinned ?: false
     lastSavedTitle = titleDraft
     lastSavedBody = bodyDraft
     loaded = true
@@ -84,15 +91,65 @@ fun NoteEditorScreen(
       .padding(horizontal = 20.dp),
   ) {
     Spacer(modifier = Modifier.height(12.dp))
-    TextButton(
-      onClick = { onBack(titleDraft, bodyDraft) },
-      modifier = Modifier.heightIn(min = 48.dp),
+    Row(
+      modifier = Modifier.fillMaxWidth(),
+      verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
     ) {
-      Text("‹", color = MaterialTheme.colorScheme.onBackground)
-      Text(
-        stringResource(R.string.back_desc),
-        color = MaterialTheme.colorScheme.onBackground,
-      )
+      TextButton(
+        onClick = { onBack(titleDraft, bodyDraft) },
+        modifier = Modifier.heightIn(min = 48.dp),
+      ) {
+        Text("‹", color = MaterialTheme.colorScheme.onBackground)
+        Text(
+          stringResource(R.string.back_desc),
+          color = MaterialTheme.colorScheme.onBackground,
+        )
+      }
+      Spacer(modifier = Modifier.weight(1f))
+      val pinDescription =
+        stringResource(if (pinnedDraft) R.string.unpin_desc else R.string.pin_desc)
+      IconButton(
+        onClick = {
+          val newPinned = !pinnedDraft
+          pinnedDraft = newPinned
+          val snapshot =
+            Note(
+              id = noteId,
+              title = titleDraft,
+              body = bodyDraft,
+              pinned = newPinned,
+              createdAt = loadedNote?.createdAt ?: System.currentTimeMillis(),
+              updatedAt = loadedNote?.updatedAt ?: System.currentTimeMillis(),
+            )
+          loadedNote = snapshot
+          viewModel.setPinned(snapshot, newPinned)
+        },
+        modifier = Modifier
+          .size(48.dp)
+          .semantics { contentDescription = pinDescription },
+      ) {
+        PinGlyph(filled = pinnedDraft, modifier = Modifier.size(24.dp))
+      }
+      val deleteDescription = stringResource(R.string.delete_desc)
+      IconButton(
+        onClick = {
+          onDeleteWithUndo(
+            Note(
+              id = noteId,
+              title = titleDraft,
+              body = bodyDraft,
+              pinned = pinnedDraft,
+              createdAt = loadedNote?.createdAt ?: System.currentTimeMillis(),
+              updatedAt = System.currentTimeMillis(),
+            ),
+          )
+        },
+        modifier = Modifier
+          .size(48.dp)
+          .semantics { contentDescription = deleteDescription },
+      ) {
+        TrashGlyph(modifier = Modifier.size(24.dp))
+      }
     }
     Spacer(modifier = Modifier.height(8.dp))
     OutlinedTextField(

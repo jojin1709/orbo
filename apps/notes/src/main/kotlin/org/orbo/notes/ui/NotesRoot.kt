@@ -9,6 +9,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -32,6 +33,7 @@ fun NotesRoot(modifier: Modifier = Modifier) {
   var editingId by rememberSaveable { mutableStateOf<Long?>(null) }
   var isNewNote by rememberSaveable { mutableStateOf(false) }
 
+  var restoreSignal by remember { mutableIntStateOf(0) }
   val snackbarHostState = remember { SnackbarHostState() }
   val scope = rememberCoroutineScope()
   val deletedMessage = stringResource(R.string.deleted_message)
@@ -44,6 +46,7 @@ fun NotesRoot(modifier: Modifier = Modifier) {
         snackbarHostState.showSnackbar(message = deletedMessage, actionLabel = undoLabel)
       if (result == SnackbarResult.ActionPerformed) {
         viewModel.restore(note)
+        restoreSignal++
       }
     }
   }
@@ -64,6 +67,7 @@ fun NotesRoot(modifier: Modifier = Modifier) {
       if (id == null) {
         NotesListScreen(
           viewModel = viewModel,
+          restoreSignal = restoreSignal,
           onOpen = { noteId ->
             editingId = noteId
             isNewNote = false

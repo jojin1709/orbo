@@ -166,6 +166,7 @@ app/src/main/kotlin/org/orbo/launcher/
     ├── main/                # home, search, most-used, half-circle dial
     └── settings/            # theme, name, default Home, reset, Phone Settings, About
 design-kit/                  # shared design system module (tokens/theme/font/components)
+apps/notes/                  # Orbo Notes app (Room, local-only; see apps/notes/PLAN.md)
 design/                      # reference mockups
 docs/assets/                 # logo + README screenshots
 .opencode/skills/            # orbo-design + pinned Android skills

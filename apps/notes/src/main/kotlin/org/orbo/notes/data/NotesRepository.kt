@@ -44,4 +44,52 @@ class NotesRepository(context: Context) {
     suspend fun importNotes(notes: List<Note>) {
         dao.insertAll(notes.map { it.copy(id = 0).toEntity() })
     }
+
+    /** Serializes notes to the export file format (see PLAN.md). */
+    fun exportJson(notes: List<Note>): String {
+        val array = org.json.JSONArray()
+        notes.forEach { note ->
+            array.put(
+                org.json.JSONObject()
+                    .put("title", note.title)
+                    .put("body", note.body)
+                    .put("pinned", note.pinned)
+                    .put("createdAt", note.createdAt)
+                    .put("updatedAt", note.updatedAt),
+            )
+        }
+        return org.json.JSONObject()
+            .put("app", "orbo-notes")
+            .put("version", 1)
+            .put("notes", array)
+            .toString(2)
+    }
+
+    /** Parses an export file (object with "notes" array, or a bare array).
+     *  Blank entries are skipped; ids are regenerated on import. */
+    fun parseImportJson(text: String): List<Note> {
+        val trimmed = text.trim()
+        val array =
+            if (trimmed.startsWith("[")) {
+                org.json.JSONArray(trimmed)
+            } else {
+                org.json.JSONObject(trimmed).getJSONArray("notes")
+            }
+        val now = System.currentTimeMillis()
+        val result = mutableListOf<Note>()
+        for (i in 0 until array.length()) {
+            val item = array.optJSONObject(i) ?: continue
+            val title = item.optString("title", "")
+            val body = item.optString("body", "")
+            if (title.isBlank() && body.isBlank()) continue
+            result += Note(
+                title = title,
+                body = body,
+                pinned = item.optBoolean("pinned", false),
+                createdAt = item.optLong("createdAt", now),
+                updatedAt = item.optLong("updatedAt", now),
+            )
+        }
+        return result
+    }
 }

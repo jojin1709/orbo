@@ -4,6 +4,16 @@ New module `apps/notes` (Gradle `:notes`, package `org.orbo.notes`),
 built on `:design-kit`. Short plan first; implementation follows in
 working steps, each built, emulator-tested, committed and pushed.
 
+**Status: Steps 1–3 done (2026-12-26).** Room storage, list/create/edit
+with auto-save, search, pin, delete-with-undo (editor + swipe; swipe
+restore fixed by keying items with a restore signal), SAF JSON
+export/import round-trip, original icon. Verified on `orbo-test`
+(create/edit/search/pin/delete-undo/restart/export/import/rotation/
+large-font/light-dark, logcat clean); screenshots in `test-shots/`
+(gitignored). Launcher still builds and lists Orbo Notes. No INTERNET
+or any other permission; `allowBackup=false`. Real-phone testing not
+done for Notes (phone untouched).
+
 Versions: Room **2.8.5** (`androidx.room:room-runtime/room-ktx`, compiler
 via KSP), KSP **2.3.16** (supports Kotlin 2.3.20). Kotlin/Compose/AGP
 pin from the root version catalog. `minSdk 26`, `compile/targetSdk 36`.

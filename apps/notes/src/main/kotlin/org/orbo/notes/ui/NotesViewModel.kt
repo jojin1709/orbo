@@ -36,4 +36,12 @@ class NotesViewModel(private val repository: NotesRepository) : ViewModel() {
     suspend fun deleteById(id: Long) {
         repository.deleteById(id)
     }
+
+    fun buildExportJson(notes: List<Note>): String = repository.exportJson(notes)
+
+    suspend fun importFromJson(text: String): Int {
+        val parsed = repository.parseImportJson(text)
+        repository.importNotes(parsed)
+        return parsed.size
+    }
 }
