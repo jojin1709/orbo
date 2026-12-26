@@ -76,6 +76,12 @@ Mockup artifacts — **do not implement**:
 - Light and dark mode both required, driven by the same three tokens.
   Dark-mode token mapping (proposed, verify contrast): background black,
   primary text off-white, coral unchanged for shapes.
+- Derived functional neutrals (recorded 2026-12-26 in Step H review): warm
+  surface greys derived from off-white/black for cards, dialogs and the
+  secondary circle (`Color.kt`: light #ECE8E1 family / dark #262626 family),
+  the standard Material error palette, and a 35% black scrim behind the
+  dial. These are surfaces/states only — brand color stays the three tokens
+  above; new colors need the same explicit recording before use.
 
 ## Layout rules (v1)
 

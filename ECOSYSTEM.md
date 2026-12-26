@@ -88,12 +88,14 @@ because it only packages and hardens what already works as standalone APKs.
 
 - **Purpose:** the default Home app. Greeting/date, most-used apps at the
   bottom, swipe-up search, half-circle app dial from a coral corner handle,
-  basic settings. Current state: Steps A–G done (scaffold, theme, HOME
-  role + real app list/launch, root-Back guard, phone-Settings shortcut,
-  most-used row with local counting, on-device greeting name, swipe-up
-  search replacing the home app list, half-circle app dial, in-app
-  Settings with theme override/default-Home/reset/about);
-  Step H in `PLAN.md`.
+  basic settings. Current state: Steps A–H done — launcher v1 complete
+  and emulator-verified (scaffold, theme, HOME role + real app
+  list/launch, root-Back guard, phone-Settings shortcut, most-used row
+  with local counting, on-device greeting name, swipe-up search replacing
+  the home app list, half-circle app dial, in-app Settings with theme
+  override/default-Home/reset/about, reviewer fixes, short animations,
+  original icon). Real-phone verification still pending; see README's
+  not-tested list.
 - **Tech:** Kotlin + Jetpack Compose, `minSdk 26`, `compile/targetSdk 36`,
   AGP 9.0.1 / Gradle 9.1.0 / Kotlin 2.3.20 (pinned in
   `gradle/libs.versions.toml`), Manrope variable font bundled (OFL).

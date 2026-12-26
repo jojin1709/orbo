@@ -22,10 +22,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -33,12 +35,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
@@ -59,8 +64,9 @@ fun SettingsScreen(
   modifier: Modifier = Modifier,
 ) {
   val context = LocalContext.current
-  var nameDraft by remember(userName) { mutableStateOf(userName) }
+  var nameDraft by rememberSaveable(userName) { mutableStateOf(userName) }
   var resetDone by remember { mutableStateOf(false) }
+  var showResetConfirm by remember { mutableStateOf(false) }
   var isDefaultHome by remember { mutableStateOf(isDefaultHomeApp(context)) }
   val roleLauncher =
     rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
@@ -83,13 +89,14 @@ fun SettingsScreen(
       Row(verticalAlignment = Alignment.CenterVertically) {
         TextButton(
           onClick = onBack,
-          modifier = Modifier
-            .heightIn(min = 48.dp)
-            .semantics { contentDescription = context.getString(R.string.settings_back) },
+          modifier = Modifier.heightIn(min = 48.dp),
         ) {
-          Text("‹")
+          Text("‹", color = MaterialTheme.colorScheme.onBackground)
           Spacer(modifier = Modifier.size(4.dp))
-          Text(stringResource(R.string.settings_back))
+          Text(
+            stringResource(R.string.settings_back),
+            color = MaterialTheme.colorScheme.onBackground,
+          )
         }
         Spacer(modifier = Modifier.size(8.dp))
         Text(
@@ -158,10 +165,7 @@ fun SettingsScreen(
       SectionTitle(stringResource(R.string.most_used))
       Spacer(modifier = Modifier.height(8.dp))
       Button(
-        onClick = {
-          onResetMostUsed()
-          resetDone = true
-        },
+        onClick = { showResetConfirm = true },
         modifier = Modifier.heightIn(min = 48.dp),
         shape = RoundedCornerShape(8.dp),
       ) {
@@ -173,6 +177,40 @@ fun SettingsScreen(
           text = stringResource(R.string.settings_reset_done),
           style = MaterialTheme.typography.bodyMedium,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+      }
+
+      if (showResetConfirm) {
+        AlertDialog(
+          onDismissRequest = { showResetConfirm = false },
+          title = { Text(stringResource(R.string.settings_reset_confirm_title)) },
+          text = { Text(stringResource(R.string.settings_reset_confirm_body)) },
+          confirmButton = {
+            TextButton(
+              onClick = {
+                onResetMostUsed()
+                resetDone = true
+                showResetConfirm = false
+              },
+              modifier = Modifier.heightIn(min = 48.dp),
+            ) {
+              Text(
+                stringResource(R.string.settings_reset_confirm_action),
+                color = MaterialTheme.colorScheme.onBackground,
+              )
+            }
+          },
+          dismissButton = {
+            TextButton(
+              onClick = { showResetConfirm = false },
+              modifier = Modifier.heightIn(min = 48.dp),
+            ) {
+              Text(
+                stringResource(R.string.greeting_name_cancel),
+                color = MaterialTheme.colorScheme.onBackground,
+              )
+            }
+          },
         )
       }
 
@@ -223,10 +261,22 @@ private fun ThemeModeRow(label: String, selected: Boolean, onClick: () -> Unit) 
     modifier = Modifier
       .fillMaxWidth()
       .heightIn(min = 48.dp)
+      .semantics {
+        role = Role.RadioButton
+        this.selected = selected
+      }
       .clickable(onClick = onClick),
     verticalAlignment = Alignment.CenterVertically,
   ) {
-    RadioButton(selected = selected, onClick = null)
+    RadioButton(
+      selected = selected,
+      onClick = null,
+      colors =
+        RadioButtonDefaults.colors(
+          selectedColor = MaterialTheme.colorScheme.onBackground,
+          unselectedColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        ),
+    )
     Spacer(modifier = Modifier.size(8.dp))
     Text(text = label, style = MaterialTheme.typography.bodyLarge)
   }

@@ -18,6 +18,7 @@ import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -51,11 +52,14 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -67,6 +71,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -94,6 +99,7 @@ import org.orbo.launcher.data.mostUsedApps
 import org.orbo.launcher.data.recordLaunch
 import org.orbo.launcher.ui.theme.OrboBlack
 import org.orbo.launcher.ui.theme.OrboCoral
+import org.orbo.launcher.ui.theme.orboDurationMs
 import org.orbo.launcher.ui.theme.OrboTheme
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -101,6 +107,7 @@ import java.util.Locale
 
 @Composable
 fun MainScreen(
+  homeResetSignal: Int,
   userName: String,
   countsVersion: Int,
   onOpenSettingsScreen: () -> Unit,
@@ -130,6 +137,7 @@ fun MainScreen(
         }
       HomeScreenContent(
         apps = state.apps,
+        homeResetSignal = homeResetSignal,
         userName = userName,
         mostUsedApps = mostUsed,
         onAppClick = { app ->
@@ -169,6 +177,7 @@ internal fun HomeScreenContent(
   onOpenSettingsScreen: () -> Unit,
   onSaveUserName: (String) -> Unit = {},
   modifier: Modifier = Modifier,
+  homeResetSignal: Int = 0,
 ) {
   var showNameDialog by rememberSaveable { mutableStateOf(false) }
   var nameDraft by rememberSaveable(userName, showNameDialog) { mutableStateOf(userName) }
@@ -181,6 +190,13 @@ internal fun HomeScreenContent(
   BackHandler(enabled = searchOpen) { closeSearch() }
   var dialOpen by rememberSaveable { mutableStateOf(false) }
   BackHandler(enabled = dialOpen) { dialOpen = false }
+  LaunchedEffect(homeResetSignal) {
+    if (homeResetSignal > 0) {
+      searchOpen = false
+      query = ""
+      dialOpen = false
+    }
+  }
   val dialApps = remember(apps, mostUsedApps) { (mostUsedApps.ifEmpty { apps }).take(6) }
   val navigationBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
@@ -215,7 +231,13 @@ internal fun HomeScreenContent(
           },
       ) {
         Spacer(modifier = Modifier.height(24.dp))
-        val now = remember { LocalDateTime.now() }
+        var now by remember { mutableStateOf(LocalDateTime.now()) }
+        LaunchedEffect(Unit) {
+          while (true) {
+            kotlinx.coroutines.delay(30_000)
+            now = LocalDateTime.now()
+          }
+        }
         val greetingBase =
           stringResource(
             when (now.hour) {
@@ -237,7 +259,7 @@ internal fun HomeScreenContent(
           Column(
             modifier = Modifier
               .weight(1f)
-              .semantics(mergeDescendants = true) { contentDescription = editNameDescription }
+              .heightIn(min = 48.dp)
               .clickable { showNameDialog = true },
           ) {
             Text(
@@ -266,8 +288,8 @@ internal fun HomeScreenContent(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier
-              .semantics { contentDescription = editNameDescription }
               .clickable { showNameDialog = true }
+              .heightIn(min = 48.dp)
               .padding(top = 2.dp),
           )
         }
@@ -329,13 +351,23 @@ internal fun HomeScreenContent(
             onSaveUserName(nameDraft.trim())
             showNameDialog = false
           },
+          modifier = Modifier.heightIn(min = 48.dp),
         ) {
-          Text(stringResource(R.string.greeting_name_save))
+          Text(
+            stringResource(R.string.greeting_name_save),
+            color = MaterialTheme.colorScheme.onBackground,
+          )
         }
       },
       dismissButton = {
-        TextButton(onClick = { showNameDialog = false }) {
-          Text(stringResource(R.string.greeting_name_cancel))
+        TextButton(
+          onClick = { showNameDialog = false },
+          modifier = Modifier.heightIn(min = 48.dp),
+        ) {
+          Text(
+            stringResource(R.string.greeting_name_cancel),
+            color = MaterialTheme.colorScheme.onBackground,
+          )
         }
       },
     )
@@ -350,7 +382,7 @@ private fun OrboCircleBackground() {
     drawCircle(
       color = OrboCoral,
       radius = 230.dp.toPx(),
-      center = Offset(x = size.width - 24.dp.toPx(), y = 330.dp.toPx()),
+      center = Offset(x = size.width - 24.dp.toPx(), y = 430.dp.toPx()),
     )
     drawCircle(
       color = secondaryColor,
@@ -365,7 +397,7 @@ private fun CollapsedSearchBar(onClick: () -> Unit) {
   Row(
     modifier = Modifier
       .fillMaxWidth()
-      .height(56.dp)
+      .heightIn(min = 56.dp)
       .clip(RoundedCornerShape(8.dp))
       .background(MaterialTheme.colorScheme.surfaceVariant)
       .clickable(onClick = onClick)
@@ -394,20 +426,28 @@ private fun SearchContent(
   modifier: Modifier = Modifier,
 ) {
   val filtered = remember(apps, query) { filterApps(apps, query) }
+  val searchHintText = stringResource(R.string.search_hint)
   val focusRequester = remember { FocusRequester() }
   val listState = rememberLazyListState()
   LaunchedEffect(Unit) {
     // The opening swipe can momentum-scroll the fresh list; start at the top
     // once that gesture has ended.
     kotlinx.coroutines.delay(350)
-    listState.scrollToItem(0)
+    if (filtered.isNotEmpty()) listState.scrollToItem(0)
   }
   LaunchedEffect(Unit) { focusRequester.requestFocus() }
   val launchFirst = { filtered.firstOrNull()?.let(onAppClick) }
+  val entryDuration = orboDurationMs(200)
+  val entryProgress = remember { Animatable(0f) }
+  LaunchedEffect(Unit) { entryProgress.animateTo(1f, tween(entryDuration)) }
 
   Column(
     modifier = modifier
       .fillMaxSize()
+      .graphicsLayer {
+        alpha = entryProgress.value
+        translationY = (1f - entryProgress.value) * 24.dp.toPx()
+      }
       .imePadding()
       .padding(horizontal = 20.dp),
   ) {
@@ -434,8 +474,9 @@ private fun SearchContent(
         onValueChange = onQueryChange,
         modifier = Modifier
           .fillMaxWidth()
-          .focusRequester(focusRequester),
-        placeholder = { Text(stringResource(R.string.search_hint)) },
+          .focusRequester(focusRequester)
+          .semantics { contentDescription = searchHintText },
+        placeholder = { Text(searchHintText) },
         leadingIcon = { SearchGlyph(modifier = Modifier.size(20.dp)) },
         trailingIcon = {
           val description =
@@ -456,7 +497,7 @@ private fun SearchContent(
           OutlinedTextFieldDefaults.colors(
             focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
             unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-            focusedBorderColor = MaterialTheme.colorScheme.primary,
+            focusedBorderColor = MaterialTheme.colorScheme.onBackground,
             unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
           ),
       )
@@ -581,11 +622,14 @@ private fun DialOverlay(
   focalBottomInset: Dp = 56.dp,
 ) {
   val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-  Box(modifier = Modifier.fillMaxSize()) {
+  val tileDuration = orboDurationMs(200)
+  val closeDescription = stringResource(R.string.app_dial_close_desc)
+  BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
     Box(
       modifier = Modifier
         .fillMaxSize()
         .background(Color.Black.copy(alpha = 0.35f))
+        .semantics { contentDescription = closeDescription }
         .clickable(
           interactionSource = remember { MutableInteractionSource() },
           indication = null,
@@ -595,13 +639,30 @@ private fun DialOverlay(
     apps.forEachIndexed { index, app ->
       val fraction = if (apps.size == 1) 0.5f else index.toFloat() / (apps.size - 1)
       val angleRad = Math.toRadians(180.0 + 90.0 * fraction.toDouble())
-      val radiusDp = 190f
+      val radiusDp =
+        minOf(190f, (maxHeight - focalBottomInset - 28.dp).value).coerceAtLeast(110f)
       val dxDp = radiusDp * kotlin.math.cos(angleRad).toFloat() - 16f
       val dyDp = radiusDp * kotlin.math.sin(angleRad).toFloat() - focalBottomInset.value + 28f
+      val tileProgress = remember(index) { Animatable(0f) }
+      LaunchedEffect(index) {
+        tileProgress.animateTo(
+          1f,
+          tween(
+            durationMillis = tileDuration,
+            delayMillis = if (tileDuration == 0) 0 else index * 40,
+          ),
+        )
+      }
       Box(
         modifier = Modifier
           .align(Alignment.BottomEnd)
           .offset(x = dxDp.dp, y = dyDp.dp)
+          .graphicsLayer {
+            val p = tileProgress.value
+            scaleX = 0.7f + 0.3f * p
+            scaleY = 0.7f + 0.3f * p
+            alpha = p
+          }
           .size(56.dp)
           .clip(RoundedCornerShape(8.dp))
           .background(
@@ -695,16 +756,20 @@ private fun MostUsedRow(
         color = MaterialTheme.colorScheme.onSurfaceVariant,
       )
     } else {
-      Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-      ) {
-        mostUsedApps.take(4).forEach { app ->
-          MostUsedTile(
-            app = app,
-            onClick = { onAppClick(app) },
-            modifier = Modifier.width(72.dp),
-          )
+      BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        val tileSize = ((maxWidth - 36.dp) / 4f).coerceIn(56.dp, 72.dp)
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+          mostUsedApps.take(4).forEach { app ->
+            MostUsedTile(
+              app = app,
+              onClick = { onAppClick(app) },
+              modifier = Modifier.width(tileSize),
+              tileSize = tileSize,
+            )
+          }
         }
       }
     }
@@ -712,7 +777,12 @@ private fun MostUsedRow(
 }
 
 @Composable
-private fun MostUsedTile(app: InstalledApp, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun MostUsedTile(
+  app: InstalledApp,
+  onClick: () -> Unit,
+  modifier: Modifier = Modifier,
+  tileSize: Dp = 72.dp,
+) {
   val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
   Column(
     modifier = modifier
@@ -723,7 +793,7 @@ private fun MostUsedTile(app: InstalledApp, onClick: () -> Unit, modifier: Modif
   ) {
     Box(
       modifier = Modifier
-        .size(72.dp)
+        .size(tileSize)
         .clip(RoundedCornerShape(8.dp))
         .background(
           color = if (dark) MaterialTheme.colorScheme.surfaceContainerHigh else OrboBlack,
@@ -830,11 +900,21 @@ private fun AppRow(app: InstalledApp, onClick: () -> Unit) {
 @Composable
 private fun AppIcon(app: InstalledApp, modifier: Modifier = Modifier) {
   val context = LocalContext.current
-  val icon =
-    remember(app.packageName, app.className) { loadAppIcon(context, app) }
-  if (icon != null) {
+  val icon by
+    produceState<ImageBitmap?>(
+      initialValue = null,
+      key1 = app.packageName,
+      key2 = app.className,
+    ) {
+      value =
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+          loadAppIcon(context.applicationContext, app)
+        }
+    }
+  val currentIcon = icon
+  if (currentIcon != null) {
     Image(
-      bitmap = icon,
+      bitmap = currentIcon,
       contentDescription = null,
       modifier = modifier.clip(RoundedCornerShape(8.dp)),
     )

@@ -1,6 +1,23 @@
 # Orbo — PLAN (v1)
 
-Status: **Steps A–G done (2026-12-26) — waiting for "go" for Step H.**
+Status: **Steps A–H done (2026-12-26) — launcher v1 complete, emulator-verified.**
+Step H: reviewer-agent pass (2 High fixed: HOME now resets navigation/search/
+dial to root via `onNewIntent`; Most-Used tiles size adaptively so 4 fit
+360dp screens), plus Medium fixes — backup disabled (`allowBackup=false`, so
+launch history/greeting name never leave the device via cloud backup),
+reset-most-used confirmation dialog, system-bar icon polarity follows the
+in-app theme override, 48dp greeting/hint/dialog targets, greeting clock
+refreshes every 30s, coral circle lowered so dark-mode greeting stays
+readable, dial radius adapts to short screens, disabled apps filtered out,
+icons load off the main thread, search scroll reset guarded for empty
+results, radio/scrim/search semantics labels. Short 150–300ms animations
+(search entry, dial tiles) read the system animator scale and run at 0ms
+when animations are off (toggle exercised). Original coral-orbit adaptive
+icon replaces the stock template icon (legacy WebPs removed). README now
+lists only built features and an explicit not-tested list. Verified on
+`orbo-test` light/dark with screenshots + clean logcat; real-phone,
+TalkBack, rotation/font-scale, landscape, and pre-API-29 default-role
+paths remain untested.
 Step G: in-app Settings screen (gear button top-right on Home): theme
 System/Light/Dark override persisted locally, greeting name edit, default
 Home status + ROLE_HOME request flow, reset most-used (with confirmation),

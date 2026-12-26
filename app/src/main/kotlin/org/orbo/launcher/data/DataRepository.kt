@@ -56,6 +56,7 @@ fun loadLauncherApps(context: Context): List<InstalledApp> {
             val activityInfo = resolveInfo.activityInfo ?: return@mapNotNull null
             val packageName = activityInfo.packageName
             if (packageName == context.packageName) return@mapNotNull null
+            if (!activityInfo.enabled) return@mapNotNull null
             val label =
                 resolveInfo.loadLabel(packageManager).toString().ifBlank { packageName }
             InstalledApp(

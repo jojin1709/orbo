@@ -1,6 +1,7 @@
 package org.orbo.launcher
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.ui.NavDisplay
@@ -10,6 +11,7 @@ import org.orbo.launcher.ui.settings.SettingsScreen
 
 @Composable
 fun MainNavigation(
+  homeResetSignal: Int,
   themeMode: ThemeMode,
   onThemeModeChange: (ThemeMode) -> Unit,
   userName: String,
@@ -19,6 +21,14 @@ fun MainNavigation(
   onOpenPhoneSettings: () -> Unit,
 ) {
   val backStack = rememberNavBackStack(Main)
+
+  LaunchedEffect(homeResetSignal) {
+    if (homeResetSignal > 0) {
+      while (backStack.size > 1) {
+        backStack.removeLastOrNull()
+      }
+    }
+  }
 
   NavDisplay(
     backStack = backStack,
@@ -33,6 +43,7 @@ fun MainNavigation(
       entryProvider {
         entry<Main> {
           MainScreen(
+            homeResetSignal = homeResetSignal,
             userName = userName,
             countsVersion = countsVersion,
             onOpenSettingsScreen = { backStack.add(Settings) },

@@ -38,21 +38,23 @@
 
 ## Features
 
-- **Home screen, minus the clutter** — a time-aware greeting and date up top, with your **most-used apps pinned at the bottom**.
-- **Swipe up to search** — one upward swipe opens search across every installed app. Tap a result and it just launches.
-- **Half-circle app dial** — a coral corner handle opens a half-circle dial of apps arranged on the arc. Big 48dp+ targets, no tiny icons.
-- **Real Home app** — declares `MAIN` + `HOME` so Orbo can be set as the default launcher (Step C, in progress).
+- **Home screen, minus the clutter** — a time-aware greeting (with your optional on-device name) and date over large cropped coral circles, with your **most-used apps at the bottom**.
+- **Swipe up to search** — swipe up or tap the 8dp search bar: keyboard opens automatically, results filter as you type, tap or hit Enter to launch, Back/swipe-down closes. Empty query shows every installed app A–Z.
+- **Half-circle app dial** — tap or drag the coral corner handle (bottom-right, above the nav bar) and apps fan out on an arc. 56dp tiles, Back or tap-outside closes.
+- **Real Home app** — declares `MAIN` + `HOME` + `DEFAULT`, can be set as the default launcher from Orbo's own Settings (or system Settings), and Back never closes it.
+- **Settings** (gear button, top-right) — theme System/Light/Dark override, greeting name, default-Home status/request, reset most-used, Phone Settings shortcut, and About.
 - **Private by construction** — **no `INTERNET` permission**, no analytics, no ads, no Google Play services. “Most used” is counted locally on-device, so nothing to ask permission for.
-- **Light & dark, edge-to-edge** — true off-white/black themes with real system-bar insets. No fake status bars, ever.
+- **Light & dark, edge-to-edge** — true off-white/black themes with real system-bar insets and short (150–300 ms) animations that respect the system animations-off setting. No fake status bars, ever.
 - **One bundled font** — Manrope (variable, OFL) ships inside the app. No downloads at runtime.
+- **Original app icon** — coral orbit mark (adaptive icon), no stock artwork.
 
-<sub>Planned for v1, per <a href="PLAN.md">PLAN.md</a>: home screen, swipe-up search, half-circle dial, and basic settings (theme + set-as-default Home app). Widgets, folders, and icon packs are out of scope for v1.</sub>
+<sub>Built and verified on an emulator only — see <a href="#what-is-not-tested-yet">What is not tested yet</a>. Widgets, folders, and icon packs are out of scope for v1. The wider ecosystem (core apps, Store, OS…) is a proposal in <a href="ECOSYSTEM.md">ECOSYSTEM.md</a>, not shipped code.</sub>
 
 ---
 
 ## Screenshots
 
-Current home screen (Step&nbsp;E) on the `orbo-test` emulator — cropped coral circles, greeting with on-device user name, the 8dp search bar (swipe up or tap for the full A–Z app search), Most Used tiles at the bottom, and the small Phone Settings shortcut, in light and dark.
+Current home screen on the `orbo-test` emulator — cropped coral circles, greeting with on-device user name, the 8dp search bar (swipe up or tap for the full A–Z app search), Most Used tiles at the bottom, gear button for Settings (Phone Settings lives inside it), and the coral dial handle at bottom-right, in light and dark.
 
 | Light | Dark |
 | :---: | :---: |
@@ -116,7 +118,7 @@ On the author's machine everything lives on `E:` — SDK in `E:\dev\android-sdk`
 - **No `INTERNET` permission** — verified in the merged manifest (`aapt2 dump permissions` shows only AndroidX's own internal permission).
 - **No analytics, ads, tracking, or Google Play services.** No accounts, no sync, nothing leaves the phone.
 - **Permissions only when needed** — and Orbo keeps working when they're denied. “Most used” needs none at all (local on-device counting).
-- The `orbo-design` accessibility rule is part of the build culture here: 48dp targets, content descriptions, and contrast checked numerically, not eyeballed.
+- Accessibility basics are built in: 48dp+ targets, content descriptions on icon-only controls, and coral reserved for large shapes — body text is always black on off-white (light) or off-white on black (dark).
 
 ---
 
@@ -132,9 +134,22 @@ On the author's machine everything lives on `E:` — SDK in `E:\dev\android-sdk`
 | E | Swipe up → search | ✅ Done |
 | F | Half-circle dial from the coral corner handle | ✅ Done |
 | G | Basic settings (theme, set as default Home app, about) | ✅ Done |
-| H | Review (UI match, accessibility, privacy), tests, on-device verification | 🚧 Next |
+| H | Review (UI match, accessibility, privacy), tests, on-device verification | ✅ Done |
 
 Details and decisions live in [`PLAN.md`](PLAN.md). Work happens in small steps — each one builds, fixes, and commits before the next begins.
+
+---
+
+## What is not tested yet
+
+Honest list — everything in Features was verified on the `orbo-test` **emulator** (API 36, x86_64, hardware graphics) with screenshots in `test-shots/` and a clean logcat scan. The following are **not** verified:
+
+- **No real phone yet** — OEM launchers/Settings intents, physical gesture-navigation (edge Back/Home beyond simulated swipes), and on-device role pickers vary by manufacturer.
+- **TalkBack/screen-reader pass** — content descriptions exist, but no assistive-tech session has been run.
+- **Rotation, process death, and font/display-size changes** — not exercised on device.
+- **Animations-off toggle** — the code reads the system animator scale and uses 0 ms when it's off; the toggle itself wasn't flipped during testing.
+- **Android Studio** — installed under `E:\dev\android-studio` with config/cache/plugins/logs redirected to `E:\dev`, but never launched.
+- **Everything in [`ECOSYSTEM.md`](ECOSYSTEM.md)** beyond the launcher (design-kit module, core apps, Store, Website, Installer, PC Link, OS) is a plan, not built software.
 
 ---
 
@@ -142,10 +157,13 @@ Details and decisions live in [`PLAN.md`](PLAN.md). Work happens in small steps 
 
 ```text
 app/src/main/kotlin/org/orbo/launcher/
-├── MainActivity.kt          # edge-to-edge entry point
+├── MainActivity.kt          # edge-to-edge entry point, theme/name/counts state
+├── Navigation.kt            # Main + Settings destinations (root Back guard)
+├── data/                    # app list query, launch counts, greeting name, theme pref
 └── ui/
-    ├── theme/               # Color / Type (Manrope) / Theme tokens
-    └── main/                # template screen (replaced by home UI in Step C)
+    ├── theme/               # Color / Type (Manrope) / Theme tokens / Animation
+    ├── main/                # home, search, most-used, half-circle dial
+    └── settings/            # theme, name, default Home, reset, Phone Settings, About
 design/                      # reference mockups
 docs/assets/                 # logo + README screenshots
 .opencode/skills/            # orbo-design + pinned Android skills
