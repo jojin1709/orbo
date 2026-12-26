@@ -13,7 +13,7 @@
   <a href="https://kotlinlang.org"><img src="https://img.shields.io/badge/Kotlin-2.3.20-7F52FF?style=flat-square&amp;logo=kotlin&amp;logoColor=white" alt="Kotlin 2.3.20"></a>
   <a href="https://developer.android.com/compose"><img src="https://img.shields.io/badge/Jetpack%20Compose-BOM%202026.03.01-FF6B57?style=flat-square&amp;logo=jetpackcompose&amp;logoColor=black" alt="Jetpack Compose"></a>
   <a href="#privacy"><img src="https://img.shields.io/badge/Privacy-No%20INTERNET%20permission-000000?style=flat-square&amp;logo=adblock&amp;logoColor=white" alt="No INTERNET permission"></a>
-  <a href="app/src/main/res/raw/manrope_ofl.txt"><img src="https://img.shields.io/badge/Font-Manrope%20OFL%201.1-30363d?style=flat-square" alt="Manrope font, OFL 1.1"></a>
+  <a href="design-kit/src/main/res/raw/manrope_ofl.txt"><img src="https://img.shields.io/badge/Font-Manrope%20OFL%201.1-30363d?style=flat-square" alt="Manrope font, OFL 1.1"></a>
   <br>
   <a href="https://github.com/jojin1709/orbo"><img src="https://img.shields.io/github/stars/jojin1709/orbo?style=social" alt="GitHub stars"></a>
   <a href="https://github.com/sponsors/jojin1709"><img src="https://img.shields.io/github/sponsors/jojin1709?style=social&amp;label=Sponsor" alt="GitHub Sponsors"></a>
@@ -77,7 +77,7 @@ Three brand colors. Nothing else is decoration.
 
 - **Flat** — large coral circle shapes cropped at the edges. No gradients, glow, blur, or stock-Material styling.
 - **8dp corners** on the search bar and cards. No pills.
-- **Manrope** everywhere, bundled with its [OFL licence](app/src/main/res/raw/manrope_ofl.txt).
+- **Manrope** everywhere, bundled with its [OFL licence](design-kit/src/main/res/raw/manrope_ofl.txt).
 - **Original icons only**, touch targets of at least **48dp**, light and dark mode.
 - Coral is for big shapes — never body text on off-white (contrast first).
 
@@ -110,6 +110,7 @@ On the author's machine everything lives on `E:` — SDK in `E:\dev\android-sdk`
 | Components | Material 3 primitives, fully re-tokenized in Orbo colors/type/shapes |
 | Build | Gradle 9.1.0 · Android Gradle Plugin 9.0.1 · `compile/targetSdk 36`, `minSdk 26` |
 | Font | Manrope variable (bundled, SIL OFL 1.1) |
+| Design system | `:design-kit` Android library — tokens, theme, Manrope, coral circles (see `ECOSYSTEM.md`) |
 
 ---
 
@@ -164,6 +165,7 @@ app/src/main/kotlin/org/orbo/launcher/
     ├── theme/               # Color / Type (Manrope) / Theme tokens / Animation
     ├── main/                # home, search, most-used, half-circle dial
     └── settings/            # theme, name, default Home, reset, Phone Settings, About
+design-kit/                  # shared design system module (tokens/theme/font/components)
 design/                      # reference mockups
 docs/assets/                 # logo + README screenshots
 .opencode/skills/            # orbo-design + pinned Android skills
@@ -174,9 +176,9 @@ docs/assets/                 # logo + README screenshots
 
 ## License & Policies
 
-Orbo's own source licence has not been chosen yet (private repo — a `LICENSE` file will be added before any public release). The bundled **Manrope** font is under the [SIL Open Font License 1.1](app/src/main/res/raw/manrope_ofl.txt) © 2018 The Manrope Project Authors.
+Orbo's own source licence has not been chosen yet (private repo — a `LICENSE` file will be added before any public release). The bundled **Manrope** font is under the [SIL Open Font License 1.1](design-kit/src/main/res/raw/manrope_ofl.txt) © 2018 The Manrope Project Authors.
 
-- [AGENTS.md](AGENTS.md) · [PLAN.md](PLAN.md) · [Manrope OFL](app/src/main/res/raw/manrope_ofl.txt)
+- [AGENTS.md](AGENTS.md) · [PLAN.md](PLAN.md) · [Manrope OFL](design-kit/src/main/res/raw/manrope_ofl.txt)
 
 <p align="center">
   <sub>Developed by <strong>JOJIN JOHN</strong> · Independent project, not affiliated with Google, LineageOS, or Apple.</sub>

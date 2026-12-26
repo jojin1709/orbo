@@ -97,10 +97,11 @@ import org.orbo.launcher.data.filterApps
 import org.orbo.launcher.data.loadLaunchCounts
 import org.orbo.launcher.data.mostUsedApps
 import org.orbo.launcher.data.recordLaunch
-import org.orbo.launcher.ui.theme.OrboBlack
-import org.orbo.launcher.ui.theme.OrboCoral
-import org.orbo.launcher.ui.theme.orboDurationMs
-import org.orbo.launcher.ui.theme.OrboTheme
+import org.orbo.designkit.theme.OrboBlack
+import org.orbo.designkit.theme.OrboCoral
+import org.orbo.designkit.theme.orboDurationMs
+import org.orbo.designkit.theme.OrboTheme
+import org.orbo.designkit.ui.OrboCircleBackground
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -375,24 +376,6 @@ internal fun HomeScreenContent(
           )
         }
       },
-    )
-  }
-}
-
-/** Large cropped coral circles behind the content, per the design mockups. */
-@Composable
-private fun OrboCircleBackground() {
-  val secondaryColor = MaterialTheme.colorScheme.surfaceContainerHigh
-  Canvas(modifier = Modifier.fillMaxSize()) {
-    drawCircle(
-      color = OrboCoral,
-      radius = 230.dp.toPx(),
-      center = Offset(x = size.width - 24.dp.toPx(), y = 430.dp.toPx()),
-    )
-    drawCircle(
-      color = secondaryColor,
-      radius = 200.dp.toPx(),
-      center = Offset(x = size.width + 70.dp.toPx(), y = 580.dp.toPx()),
     )
   }
 }

@@ -50,7 +50,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import org.orbo.launcher.R
 import org.orbo.launcher.data.ThemeMode
-import org.orbo.launcher.ui.theme.OrboTheme
+import org.orbo.designkit.theme.OrboTheme
 
 @Composable
 fun SettingsScreen(

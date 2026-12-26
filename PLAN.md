@@ -18,6 +18,14 @@ lists only built features and an explicit not-tested list. Verified on
 `orbo-test` light/dark with screenshots + clean logcat; real-phone,
 TalkBack, rotation/font-scale, landscape, and pre-API-29 default-role
 paths remain untested.
+Design Kit extraction (2026-12-26): `:design-kit` Android library module
+(`org.orbo.designkit`) created; colors, theme (light/dark, 8dp shapes),
+Manrope font + OFL, animation-duration helper and the coral circle
+background moved verbatim from the launcher. Launcher depends on it via
+`implementation(project(":design-kit"))`. Verified identical before/after
+home screenshots (light + dark) on `orbo-test`, search/settings/dial spot
+checks, unit tests green, merged manifest still free of INTERNET. No
+behavior change intended.
 Step G: in-app Settings screen (gear button top-right on Home): theme
 System/Light/Dark override persisted locally, greeting name edit, default
 Home status + ROLE_HOME request flow, reset most-used (with confirmation),

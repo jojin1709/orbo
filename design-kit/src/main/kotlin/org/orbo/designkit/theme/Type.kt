@@ -1,4 +1,4 @@
-package org.orbo.launcher.ui.theme
+package org.orbo.designkit.theme
 
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.ExperimentalTextApi
@@ -8,10 +8,10 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
-import org.orbo.launcher.R
+import org.orbo.designkit.R
 
-// Manrope variable font, bundled in res/font/manrope_variable.ttf.
-// OFL licence: res/raw/manrope_ofl.txt (Copyright 2018 The Manrope Project Authors).
+// Manrope variable font, bundled in design-kit res/font/manrope_variable.ttf.
+// OFL licence: design-kit res/raw/manrope_ofl.txt (Copyright 2018 The Manrope Project Authors).
 // Variable fonts need API 26+ (our minSdk is 26). Each weight is a separate
 // Font entry pinning the 'wght' axis via variationSettings.
 @OptIn(ExperimentalTextApi::class)

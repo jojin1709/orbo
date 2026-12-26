@@ -49,6 +49,7 @@ dependencies {
   androidTestImplementation(composeBom)
 
   // Core Android dependencies
+  implementation(project(":design-kit"))
   implementation(libs.androidx.core.ktx)
   implementation(libs.androidx.lifecycle.runtime.ktx)
   implementation(libs.androidx.activity.compose)

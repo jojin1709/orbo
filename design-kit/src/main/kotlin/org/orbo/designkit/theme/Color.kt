@@ -1,4 +1,4 @@
-package org.orbo.launcher.ui.theme
+package org.orbo.designkit.theme
 
 import androidx.compose.ui.graphics.Color
 

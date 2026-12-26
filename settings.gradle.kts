@@ -32,4 +32,5 @@ plugins {
 
 rootProject.name = "Orbo"
 
+include(":design-kit")
 include(":app")

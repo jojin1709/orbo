@@ -27,7 +27,7 @@ import org.orbo.launcher.data.loadUserName
 import org.orbo.launcher.data.saveThemeMode
 import org.orbo.launcher.data.saveUserName
 import org.orbo.launcher.ui.main.openPhoneSettings
-import org.orbo.launcher.ui.theme.OrboTheme
+import org.orbo.designkit.theme.OrboTheme
 
 class MainActivity : ComponentActivity() {
 

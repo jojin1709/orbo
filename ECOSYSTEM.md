@@ -112,7 +112,14 @@ because it only packages and hardens what already works as standalone APKs.
   `OrboTheme` (light/dark), the bundled Manrope font, and shared components
   (8dp search bar, app tiles/rows, section headers, empty states, coral
   circle decorations). Every Orbo app and the OS preinstalled apps must look
-  like one family; today those tokens live only inside the Launcher.
+  like one family.
+- **Status (2026-12-26):** `:design-kit` module created
+  (`org.orbo.designkit`); colors, theme, Manrope + OFL, shape tokens,
+  animation helper and `OrboCircleBackground` moved verbatim from the
+  Launcher, which now depends on it. Before/after emulator screenshots
+  (light/dark) are identical; no behavior change. Remaining kit work
+  (shared search bar/app-row components) follows the rule of two in the
+  migration proposal below.
 - **Tech:** Android library module (`:design-kit`, proposed below) +
   token/design documentation. Compose UI only; no app logic, no navigation,
   no data layer.
