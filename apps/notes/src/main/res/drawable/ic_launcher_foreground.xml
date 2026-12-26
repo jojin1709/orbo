@@ -1,0 +1,22 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Orbo Notes mark: coral note card with off-white lines. -->
+    <path
+        android:fillColor="#FF6B57"
+        android:pathData="M42,22h24a8,8 0 0 1 8,8v48a8,8 0 0 1 -8,8H42a8,8 0 0 1 -8,-8V30a8,8 0 0 1 8,-8Z" />
+    <path
+        android:fillColor="#F5F3EE"
+        android:pathData="M44,40h20v5H44Z" />
+    <path
+        android:fillColor="#F5F3EE"
+        android:pathData="M44,52h20v5H44Z" />
+    <path
+        android:fillColor="#F5F3EE"
+        android:pathData="M44,64h14v5H44Z" />
+    <path
+        android:fillColor="#000000"
+        android:pathData="M54,28C55.7,28 57,29.3 57,31C57,32.7 55.7,34 54,34C52.3,34 51,32.7 51,31C51,29.3 52.3,28 54,28Z" />
+</vector>

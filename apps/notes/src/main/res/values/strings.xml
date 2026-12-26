@@ -1,0 +1,27 @@
+<resources>
+    <string name="app_name">Orbo Notes</string>
+    <string name="notes_title">Notes</string>
+    <string name="search_hint">Search notes...</string>
+    <string name="no_notes">No notes yet</string>
+    <string name="no_notes_hint">Tap + to create your first note.</string>
+    <string name="no_results">No notes match “%1$s”</string>
+    <string name="untitled">Untitled</string>
+    <string name="note_title_label">Title</string>
+    <string name="note_body_label">Body</string>
+    <string name="note_body_hint">Start writing...</string>
+    <string name="saved_auto">Saved automatically</string>
+    <string name="back_desc">Back</string>
+    <string name="create_desc">New note</string>
+    <string name="pin_desc">Pin note</string>
+    <string name="unpin_desc">Unpin note</string>
+    <string name="delete_desc">Delete note</string>
+    <string name="deleted_message">Note deleted</string>
+    <string name="undo">Undo</string>
+    <string name="export_action">Export</string>
+    <string name="import_action">Import</string>
+    <string name="exported_msg">Exported %1$d notes</string>
+    <string name="imported_msg">Imported %1$d notes</string>
+    <string name="import_failed">Could not import that file</string>
+    <string name="export_failed">Could not export notes</string>
+    <string name="swipe_delete_hint">Delete</string>
+</resources>

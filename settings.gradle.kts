@@ -34,3 +34,5 @@ rootProject.name = "Orbo"
 
 include(":design-kit")
 include(":app")
+include(":notes")
+project(":notes").projectDir = file("apps/notes")
