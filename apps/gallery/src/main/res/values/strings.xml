@@ -1,0 +1,21 @@
+<resources>
+    <string name="app_name">Orbo Gallery</string>
+    <string name="gallery_title">Gallery</string>
+    <string name="timeline_tab">Timeline</string>
+    <string name="albums_tab">Albums</string>
+    <string name="permission_title">See your photos and videos</string>
+    <string name="permission_body">Orbo Gallery reads local photos and videos on this device. Nothing is uploaded or shared unless you choose to share an item.</string>
+    <string name="allow_access">Allow access</string>
+    <string name="pick_folder">Pick a folder instead</string>
+    <string name="denied_hint">Permission denied — you can still browse a folder you pick.</string>
+    <string name="empty_gallery">No photos or videos here yet</string>
+    <string name="album_count">%1$d items</string>
+    <string name="up_action">Up</string>
+    <string name="share_action">Share</string>
+    <string name="open_action">Open</string>
+    <string name="close_action">Close</string>
+    <string name="video_label">Video</string>
+    <string name="folder_label">Folder</string>
+    <string name="operation_failed">Could not open this item</string>
+    <string name="choose_folder">Choose a folder</string>
+</resources>
