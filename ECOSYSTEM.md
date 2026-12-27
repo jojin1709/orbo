@@ -1,8 +1,10 @@
 # Orbo Ecosystem
 
-Status: **proposal document (2026-12-25). No code was written or moved to
-create it.** The shipping code today is only the Launcher (Steps A–C done).
-Everything below is the target shape, in dependency order.
+Status: **proposal + live status (updated 2026-12-27).** Shipped so far:
+Launcher v1, `:design-kit`, **Orbo Notes** (`apps/notes`), and **Orbo Files**
+(`apps/files`) — all emulator-verified, real-phone verification pending.
+Gallery, Dialer, Messages, Store, Website, Installer, PC Link, and OS are
+still proposals below, in dependency order.
 
 Orbo is a full ecosystem, not only a launcher: a phone home screen, a set of
 core apps, a design system shared by all of them, a store for updates, a
@@ -113,13 +115,13 @@ because it only packages and hardens what already works as standalone APKs.
   (8dp search bar, app tiles/rows, section headers, empty states, coral
   circle decorations). Every Orbo app and the OS preinstalled apps must look
   like one family.
-- **Status (2026-12-26):** `:design-kit` module created
+- **Status (2026-12-27):** `:design-kit` module shipped
   (`org.orbo.designkit`); colors, theme, Manrope + OFL, shape tokens,
   animation helper and `OrboCircleBackground` moved verbatim from the
-  Launcher, which now depends on it. Before/after emulator screenshots
-  (light/dark) are identical; no behavior change. Remaining kit work
-  (shared search bar/app-row components) follows the rule of two in the
-  migration proposal below.
+  Launcher, which now depends on it. Notes and Files also consume it.
+  Before/after emulator screenshots (light/dark) were identical; no behavior
+  change. Remaining kit work (shared search bar/app-row components) follows
+  the rule of two in the migration proposal below.
 - **Tech:** Android library module (`:design-kit`, proposed below) +
   token/design documentation. Compose UI only; no app logic, no navigation,
   no data layer.
@@ -190,7 +192,11 @@ of need with a working denied-state.
 - **Dependencies:** Design Kit. Build order: first core app (no sensitive
   roles).
 - **Internet:** none.
-- **Buildable here:** ✅ compile yes; SAF flows need the phone to test.
+- **Buildable here:** ✅ shipped as `apps/files` (`org.orbo.files`,
+  2026-12-27): SAF `OpenDocumentTree` only, zero permissions,
+  `allowBackup=false`; browse/open/search/sort/new folder/rename/verified
+  copy+move/share/delete-with-confirmation. Emulator-verified on `orbo-test`;
+  real-phone test pending.
 
 ### 3b. Gallery
 
@@ -390,7 +396,7 @@ must not touch the network.
 | :--- | :--- | :--- |
 | 0 | Design Kit extraction from Launcher | Launcher tokens (Step B) |
 | 1 | Launcher v1 (Steps D–H) | Phase 0 |
-| 2 | Core apps: Notes + Files + Gallery, then Dialer, then Messages | Phase 0 (+ device for role apps) |
+| 2 | Core apps: Notes + Files (done), then Gallery, Dialer, Messages | Phase 0 (+ device for role apps) |
 | 3 | Store: catalog format → generator → client | Signed releases from phases 1–2 |
 | 4 | Website (public Pages repo decision) | Release artifacts from phase 3 |
 | 5 | PC Link: USB phase, then LAN phase | Phase 0 (phone UI), protocol spec |
