@@ -1,10 +1,10 @@
 # Orbo Ecosystem
 
 Status: **proposal + live status (updated 2026-12-27).** Shipped so far:
-Launcher v1, `:design-kit`, **Orbo Notes** (`apps/notes`), and **Orbo Files**
-(`apps/files`) — all emulator-verified, real-phone verification pending.
-Gallery, Dialer, Messages, Store, Website, Installer, PC Link, and OS are
-still proposals below, in dependency order.
+Launcher v1, `:design-kit`, **Orbo Notes** (`apps/notes`), **Orbo Files**
+(`apps/files`), and **Orbo Gallery** (`apps/gallery`) — all emulator-verified,
+real-phone verification pending. Dialer, Messages, Store, Website, Installer,
+PC Link, and OS are still proposals below, in dependency order.
 
 Orbo is a full ecosystem, not only a launcher: a phone home screen, a set of
 core apps, a design system shared by all of them, a store for updates, a
@@ -206,7 +206,13 @@ of need with a working denied-state.
   no analytics regardless).
 - **Dependencies:** Design Kit. Build order: with Files.
 - **Internet:** none — no cloud albums, no photo backup.
-- **Buildable here:** ✅ compile yes; media permission flows need the phone.
+- **Buildable here:** ✅ shipped as `apps/gallery` (`org.orbo.gallery`,
+  2026-12-27): MediaStore timeline grouped by month, albums by folder,
+  bounded thumbnail/full-image decode with LRU cache, viewer with prev/next
+  and share, video opened via system player; media-read permission asked at
+  need with a zero-permission SAF folder fallback when denied;
+  `allowBackup=false`. Emulator-verified on `orbo-test` with dummy images;
+  real-phone and video-playback tests pending.
 
 ### 3c. Notes
 
@@ -396,7 +402,7 @@ must not touch the network.
 | :--- | :--- | :--- |
 | 0 | Design Kit extraction from Launcher | Launcher tokens (Step B) |
 | 1 | Launcher v1 (Steps D–H) | Phase 0 |
-| 2 | Core apps: Notes + Files (done), then Gallery, Dialer, Messages | Phase 0 (+ device for role apps) |
+| 2 | Core apps: Notes + Files + Gallery (done), then Dialer, Messages | Phase 0 (+ device for role apps) |
 | 3 | Store: catalog format → generator → client | Signed releases from phases 1–2 |
 | 4 | Website (public Pages repo decision) | Release artifacts from phase 3 |
 | 5 | PC Link: USB phase, then LAN phase | Phase 0 (phone UI), protocol spec |
