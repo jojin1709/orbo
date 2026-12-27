@@ -1,0 +1,35 @@
+<resources>
+    <string name="app_name">Orbo Files</string>
+    <string name="files_title">Files</string>
+    <string name="choose_folder">Choose a folder</string>
+    <string name="choose_folder_hint">Pick a folder to browse. Orbo Files can only see folders you choose.</string>
+    <string name="empty_folder">This folder is empty</string>
+    <string name="no_results">No files match “%1$s”</string>
+    <string name="search_hint">Search this folder...</string>
+    <string name="sort_label">Sort: %1$s</string>
+    <string name="sort_name">Name</string>
+    <string name="sort_size">Size</string>
+    <string name="sort_date">Date</string>
+    <string name="new_folder">New folder</string>
+    <string name="folder_name_label">Folder name</string>
+    <string name="create_action">Create</string>
+    <string name="rename_action">Rename</string>
+    <string name="new_name_label">New name</string>
+    <string name="cancel_action">Cancel</string>
+    <string name="open_action">Open</string>
+    <string name="copy_action">Copy</string>
+    <string name="move_action">Move</string>
+    <string name="share_action">Share</string>
+    <string name="delete_action">Delete</string>
+    <string name="delete_confirm_title">Delete “%1$s”?</string>
+    <string name="delete_confirm_body">This cannot be undone.</string>
+    <string name="name_exists">A file with that name already exists.</string>
+    <string name="operation_failed">Operation failed</string>
+    <string name="copied_msg">Copied</string>
+    <string name="moved_msg">Moved</string>
+    <string name="deleted_msg">Deleted</string>
+    <string name="up_action">Up</string>
+    <string name="long_press_hint">Long-press a file for actions</string>
+    <string name="folder_subtitle">Folder</string>
+    <string name="close_action">Close</string>
+</resources>
