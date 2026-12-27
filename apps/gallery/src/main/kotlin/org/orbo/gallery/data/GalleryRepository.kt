@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.Build
 import android.provider.DocumentsContract
 import android.provider.MediaStore
+import android.util.Log
 import android.util.LruCache
 import android.util.Size
 import kotlinx.coroutines.Dispatchers
@@ -187,15 +188,15 @@ class GalleryRepository(context: Context) {
             cache.get(key)?.let { return@withContext it }
             val decoded =
                 runCatching {
-                    if (Build.VERSION.SDK_INT >= 29 &&
-                        !item.isDirectory &&
-                        maxDimension <= THUMB_DIMENSION
-                    ) {
+                    if (Build.VERSION.SDK_INT >= 29 && !item.isDirectory) {
                         resolver.loadThumbnail(uri, Size(maxDimension, maxDimension), null)
                     } else {
                         decodeBounded(uri, maxDimension)
                     }
-                }.getOrNull()
+                }.getOrElse { e ->
+                    Log.e("OrboGallery", "decode failed for ${item.name}", e)
+                    null
+                }
             if (decoded != null) cache.put(key, decoded)
             decoded
         }
