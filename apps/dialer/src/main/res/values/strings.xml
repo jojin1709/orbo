@@ -1,0 +1,22 @@
+<resources>
+    <string name="app_name">Orbo Dialer</string>
+    <string name="dialer_title">Dialer</string>
+    <string name="dial_tab">Dial pad</string>
+    <string name="contacts_tab">Contacts</string>
+    <string name="recents_tab">Recents</string>
+    <string name="call_action">Call</string>
+    <string name="backspace_action">Delete digit</string>
+    <string name="clear_action">Clear number</string>
+    <string name="contacts_permission_title">Show your contacts</string>
+    <string name="contacts_permission_body">Orbo Dialer can look up phone numbers from your contacts. The dial pad works without this permission.</string>
+    <string name="calllog_permission_title">Show recent calls</string>
+    <string name="calllog_permission_body">Orbo Dialer can display your call history. The dial pad works without this permission.</string>
+    <string name="allow_contacts">Allow contacts</string>
+    <string name="allow_call_log">Allow call log</string>
+    <string name="denied_contacts">Contacts hidden — permission denied</string>
+    <string name="denied_call_log">Call history hidden — permission denied</string>
+    <string name="empty_contacts">No contacts to show</string>
+    <string name="empty_recents">No recent calls to show</string>
+    <string name="no_number">No phone number</string>
+    <string name="operation_failed">Could not open the dialer</string>
+</resources>
