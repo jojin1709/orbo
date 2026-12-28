@@ -1,0 +1,17 @@
+<resources>
+    <string name="app_name">Orbo Messages</string>
+    <string name="messages_title">Messages</string>
+    <string name="search_hint">Search conversations...</string>
+    <string name="permission_title">Read your text messages</string>
+    <string name="permission_body">Orbo Messages displays your SMS conversations locally. It never sends messages or uploads anything. You can still hand off a reply to your default SMS app without this permission.</string>
+    <string name="allow_sms">Allow SMS access</string>
+    <string name="denied_sms">SMS access denied — Orbo Messages cannot show conversations.</string>
+    <string name="empty_conversations">No conversations to show</string>
+    <string name="empty_thread">No messages in this conversation</string>
+    <string name="no_results">No conversations match "%1$s"</string>
+    <string name="reply_action">Reply in SMS app</string>
+    <string name="back_action">Back</string>
+    <string name="unread_count">%1$d unread</string>
+    <string name="you_label">You</string>
+    <string name="operation_failed">Could not open the SMS app</string>
+</resources>
