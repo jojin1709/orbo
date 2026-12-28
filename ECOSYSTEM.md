@@ -1,12 +1,12 @@
 # Orbo Ecosystem
 
 Status: **proposal + live status (updated 2026-12-28).** Shipped so far:
-Launcher v1, `:design-kit`, and **all five core apps** — **Notes**
-(`apps/notes`), **Files** (`apps/files`), **Gallery** (`apps/gallery`),
-**Dialer** (`apps/dialer`), and **Messages** (`apps/messages`) — all
-emulator-verified, full real-phone QA pending (Dialer's dial pad was also
-checked on `SM-A032F`, no calls placed). Store, Website, Installer, PC Link,
-and OS are still proposals below, in dependency order.
+Launcher v1, `:design-kit`, **all five core apps** — **Notes**, **Files**,
+**Gallery**, **Dialer**, **Messages** — and the **Store client + catalog
+signing tool** (`apps/store`, `tools/catalog`). All emulator-verified, full
+real-phone QA pending (Dialer's dial pad was also checked on `SM-A032F`,
+no calls placed). Website, Installer, PC Link, and OS are still proposals
+below, in dependency order.
 
 Orbo is a full ecosystem, not only a launcher: a phone home screen, a set of
 core apps, a design system shared by all of them, a store for updates, a
@@ -291,9 +291,18 @@ of need with a working denied-state.
   only when the user taps update/install, no analytics/beacons, no account,
   hash + signature verified before the system installer is invoked, and the
   catalog itself is signed so a compromised mirror can't push malware.
-- **Buildable here:** ✅ client and catalog tooling are ordinary Gradle/Rust
-  work. Hosting the catalog needs a public channel (see Website) — a
-  decision gate, not a compile problem.
+- **Buildable here:** ✅ shipped as `apps/store` (`org.orbo.store`,
+  2026-12-28) + `tools/catalog/CatalogTool.java`: v1 signed static catalog
+  format (ECDSA P-256 / SHA256withECDSA over raw catalog bytes), offline
+  generator/signer/verifier/local server, and a Compose client with
+  user-configurable catalog URL, signature verification, bounded download,
+  streaming SHA-256 check, and system-installer hand-off via FileProvider.
+  Only Orbo app declaring `INTERNET` (+ `REQUEST_INSTALL_PACKAGES`);
+  `allowBackup=false`; release network config requires HTTPS (debug-only
+  cleartext for `10.0.2.2` local testing). Test public key is committed for
+  the ephemeral test key; production signing key ceremony and public hosting
+  remain open decisions. Emulator-verified against a local signed catalog;
+  real-phone and production-key tests pending.
 
 ## 5. Website
 
@@ -416,7 +425,7 @@ must not touch the network.
 | 0 | Design Kit extraction from Launcher | Launcher tokens (Step B) |
 | 1 | Launcher v1 (Steps D–H) | Phase 0 |
 | 2 | Core apps: Notes + Files + Gallery + Dialer + Messages (all done) | Phase 0 (+ device for role apps) |
-| 3 | Store: catalog format → generator → client | Signed releases from phases 1–2 |
+| 3 | Store: catalog format → generator → client (done); signed releases + public hosting pending | Signed releases from phases 1–2 |
 | 4 | Website (public Pages repo decision) | Release artifacts from phase 3 |
 | 5 | PC Link: USB phase, then LAN phase | Phase 0 (phone UI), protocol spec |
 | 6 | Installer (verify/flash/sideload) | Phase 3 artifacts, phase 7 images |

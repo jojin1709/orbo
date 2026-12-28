@@ -48,7 +48,7 @@
 - **One bundled font** — Manrope (variable, OFL) ships inside the app. No downloads at runtime.
 - **Original app icon** — coral orbit mark (adaptive icon), no stock artwork.
 
-<sub>Built and verified on an emulator only — see <a href="#what-is-not-tested-yet">What is not tested yet</a>. Widgets, folders, and icon packs are out of scope for v1. All five core apps are shipped: **Orbo Notes**, **Orbo Files**, **Orbo Gallery**, **Orbo Dialer**, and **Orbo Messages** (see below). The wider ecosystem (Store, Website, Installer, PC Link, OS…) is a proposal in <a href="ECOSYSTEM.md">ECOSYSTEM.md</a>.</sub>
+<sub>Built and verified on an emulator only — see <a href="#what-is-not-tested-yet">What is not tested yet</a>. Widgets, folders, and icon packs are out of scope for v1. All five core apps plus **Orbo Store** are shipped (see below). The wider ecosystem (Store, Website, Installer, PC Link, OS…) is a proposal in <a href="ECOSYSTEM.md">ECOSYSTEM.md</a>.</sub>
 
 ---
 
@@ -63,6 +63,7 @@ All core apps are separate APKs on `:design-kit`, with **no `INTERNET` permissio
 | **Orbo Gallery** | `apps/gallery` (`org.orbo.gallery`) | Local photos/videos timeline grouped by month, albums by folder, full-screen image viewer with prev/next and share, video open via system player. Media-read permission asked only when needed, with a zero-permission SAF folder fallback when denied. See [`apps/gallery/PLAN.md`](apps/gallery/PLAN.md). |
 | **Orbo Dialer** | `apps/dialer` (`org.orbo.dialer`) | Zero-permission dial pad via `ACTION_DIAL` with live number formatting; optional read-only contacts and call log requested at need with working denied states. No `CALL_PHONE`, no default-dialer role claim in v1. See [`apps/dialer/PLAN.md`](apps/dialer/PLAN.md). |
 | **Orbo Messages** | `apps/messages` (`org.orbo.messages`) | Read-only SMS conversations and threads in Orbo design, with search and `ACTION_SENDTO` reply hand-off to your default SMS app. `READ_SMS` requested at need with a working denied state; no `SEND_SMS`, no default-SMS role claim in v1. See [`apps/messages/PLAN.md`](apps/messages/PLAN.md). |
+| **Orbo Store** | `apps/store` (`org.orbo.store`) | The only Orbo app with declared `INTERNET`: loads a user-configured ECDSA-signed static catalog, verifies its signature with an embedded public key, verifies each APK's SHA-256 as it downloads, then hands off to the system installer. No analytics, accounts, ads, or GMS; signed catalog tooling at [`tools/catalog/CatalogTool.java`](tools/catalog/CatalogTool.java). See [`apps/store/PLAN.md`](apps/store/PLAN.md). |
 
 ---
 
@@ -156,6 +157,7 @@ On the author's machine everything lives on `E:` — SDK in `E:\dev\android-sdk`
 | G | Orbo Gallery (`apps/gallery`, MediaStore timeline/albums, SAF denied fallback) | ✅ Done (emulator-verified) |
 | D | Orbo Dialer (`apps/dialer`, zero-permission `ACTION_DIAL` pad, optional contacts/recents) | ✅ Done (emulator + phone pad verified) |
 | M | Orbo Messages (`apps/messages`, read-only SMS viewer, `ACTION_SENDTO` reply) | ✅ Done (emulator-verified) |
+| S | Orbo Store (`apps/store` + `tools/catalog`, signed catalog, SHA-256 verified download) | ✅ Done (emulator-verified against local catalog) |
 
 Details and decisions live in [`PLAN.md`](PLAN.md), [`ECOSYSTEM.md`](ECOSYSTEM.md), and each app's `PLAN.md`. Work happens in small steps — each one builds, fixes, and commits before the next begins.
 
@@ -170,8 +172,8 @@ Honest list — everything in Features was verified on the `orbo-test` **emulato
 - **Rotation, process death, and font/display-size changes** — not exercised on device.
 - **Animations-off toggle** — the code reads the system animator scale and uses 0 ms when it's off; the toggle itself wasn't flipped during testing.
 - **Android Studio** — installed under `E:\dev\android-studio` with config/cache/plugins/logs redirected to `E:\dev`, but never launched.
-- **Notes, Files, Gallery, Dialer, and Messages on a real phone** — only Dialer's dial pad has been phone-checked so far (no calls placed; contacts/call-log permissions denied); full real-phone QA for all five is pending. Gallery's video playback path has no dummy-video test yet (no video encoder on the dev machine), and Dialer/Messages default roles, in-call UI, and SMS sending are not implemented in v1.
-- **Store, Website, Installer, PC Link, and OS** in [`ECOSYSTEM.md`](ECOSYSTEM.md) are plans, not built software.
+- **Notes, Files, Gallery, Dialer, Messages, and Store on a real phone** — only Dialer's dial pad has been phone-checked so far (no calls placed; contacts/call-log permissions denied); full real-phone QA is pending. Gallery's video playback path has no dummy-video test yet, Dialer/Messages default roles, in-call UI, and SMS sending are not implemented in v1, and Store was tested only against a local signed catalog (no public hosting or production signing key yet).
+- **Website, Installer, PC Link, and OS** in [`ECOSYSTEM.md`](ECOSYSTEM.md) are plans, not built software.
 
 ---
 
@@ -192,6 +194,8 @@ apps/files/                  # Orbo Files app (SAF-only; see apps/files/PLAN.md)
 apps/gallery/                # Orbo Gallery app (MediaStore + SAF fallback; see apps/gallery/PLAN.md)
 apps/dialer/                 # Orbo Dialer app (ACTION_DIAL + optional contacts/recents; see apps/dialer/PLAN.md)
 apps/messages/               # Orbo Messages app (read-only SMS viewer; see apps/messages/PLAN.md)
+apps/store/                  # Orbo Store client (declared INTERNET; see apps/store/PLAN.md)
+tools/catalog/               # Offline Java catalog signing tool (no private keys in repo)
 design/                      # reference mockups
 docs/assets/                 # logo + README screenshots
 .opencode/skills/            # orbo-design + pinned Android skills
