@@ -14,7 +14,7 @@ class StoreViewModel(private val repository: StoreRepository) : ViewModel() {
 
     fun installedVersion(packageName: String): String? = repository.installedVersion(packageName)
 
-    fun loadCatalog(url: String): Result<Catalog> = repository.loadCatalog(url)
+    suspend fun loadCatalog(url: String): Result<Catalog> = repository.loadCatalog(url)
 
     suspend fun downloadVerifiedApk(app: CatalogApp): Result<File> =
         repository.downloadVerifiedApk(app)

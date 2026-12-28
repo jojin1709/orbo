@@ -35,7 +35,8 @@ class StoreRepository(context: Context) {
             appContext.packageManager.getPackageInfo(packageName, 0).versionName
         }.getOrNull()
 
-    fun loadCatalog(url: String): Result<Catalog> =
+    suspend fun loadCatalog(url: String): Result<Catalog> =
+        withContext(Dispatchers.IO) {
         runCatching {
             val raw = fetchBytes(url, MAX_CATALOG_BYTES)
             val sigBytes = fetchBytes(catalogSignatureUrl(url), MAX_SIGNATURE_BYTES)
@@ -44,6 +45,7 @@ class StoreRepository(context: Context) {
                 throw SecurityException("Catalog signature verification failed")
             }
             parseCatalog(String(raw, Charsets.UTF_8))
+        }
         }
 
     suspend fun downloadVerifiedApk(app: CatalogApp): Result<File> =
