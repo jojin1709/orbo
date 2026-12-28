@@ -1,12 +1,12 @@
 # Orbo Ecosystem
 
 Status: **proposal + live status (updated 2026-12-28).** Shipped so far:
-Launcher v1, `:design-kit`, **Orbo Notes** (`apps/notes`), **Orbo Files**
-(`apps/files`), **Orbo Gallery** (`apps/gallery`), and **Orbo Dialer**
-(`apps/dialer`) — all emulator-verified, real-phone verification pending
-(Dialer's dial pad was also checked on `SM-A032F`, no calls placed).
-Messages, Store, Website, Installer, PC Link, and OS are still proposals
-below, in dependency order.
+Launcher v1, `:design-kit`, and **all five core apps** — **Notes**
+(`apps/notes`), **Files** (`apps/files`), **Gallery** (`apps/gallery`),
+**Dialer** (`apps/dialer`), and **Messages** (`apps/messages`) — all
+emulator-verified, full real-phone QA pending (Dialer's dial pad was also
+checked on `SM-A032F`, no calls placed). Store, Website, Installer, PC Link,
+and OS are still proposals below, in dependency order.
 
 Orbo is a full ecosystem, not only a launcher: a phone home screen, a set of
 core apps, a design system shared by all of them, a store for updates, a
@@ -263,7 +263,13 @@ of need with a working denied-state.
   out of v1: RCS needs internet endpoints and a Google/Jibe-stack dependency
   that conflicts with the no-GMS/no-tracking rules. If RCS is ever proposed,
   it must be a separate, declared, opt-in component with its own review.
-- **Buildable here:** ✅ compiles; role/SMS behavior needs a real SIM/phone.
+- **Buildable here:** ✅ shipped as `apps/messages` (`org.orbo.messages`,
+  2026-12-28): read-only SMS conversations/threads, search, and
+  `ACTION_SENDTO` reply hand-off to the existing default SMS app;
+  `READ_SMS` requested at need with a working denied state;
+  no `SEND_SMS`, no `RECEIVE_SMS`, no `INTERNET`, `allowBackup=false`.
+  The `ROLE_SMS` default-app flow is not claimed in v1 (open decision #3).
+  Emulator-verified with no SMS content; real-SIM testing pending.
 
 ## 4. Store
 
@@ -409,7 +415,7 @@ must not touch the network.
 | :--- | :--- | :--- |
 | 0 | Design Kit extraction from Launcher | Launcher tokens (Step B) |
 | 1 | Launcher v1 (Steps D–H) | Phase 0 |
-| 2 | Core apps: Notes + Files + Gallery + Dialer (done), then Messages | Phase 0 (+ device for role apps) |
+| 2 | Core apps: Notes + Files + Gallery + Dialer + Messages (all done) | Phase 0 (+ device for role apps) |
 | 3 | Store: catalog format → generator → client | Signed releases from phases 1–2 |
 | 4 | Website (public Pages repo decision) | Release artifacts from phase 3 |
 | 5 | PC Link: USB phase, then LAN phase | Phase 0 (phone UI), protocol spec |
