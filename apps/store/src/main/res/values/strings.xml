@@ -1,0 +1,21 @@
+<resources>
+    <string name="app_name">Orbo Store</string>
+    <string name="store_title">Store</string>
+    <string name="catalog_url_label">Catalog URL</string>
+    <string name="catalog_url_hint">https://host/catalog.json</string>
+    <string name="load_catalog">Load catalog</string>
+    <string name="privacy_note">No tracking, accounts, or ads. Downloads only from the catalog URL you choose; signature and SHA-256 are verified before install.</string>
+    <string name="empty_catalog">Load a signed catalog to see available apps</string>
+    <string name="download_install">Download &amp; install</string>
+    <string name="installed_label">Installed: %1$s</string>
+    <string name="not_installed">Not installed</string>
+    <string name="downloading">Verifying download…</string>
+    <string name="invalid_signature">Catalog signature invalid — nothing loaded</string>
+    <string name="invalid_catalog">Could not read catalog</string>
+    <string name="hash_mismatch">APK SHA-256 mismatch — download discarded</string>
+    <string name="download_failed">Download failed</string>
+    <string name="install_permission_needed">Allow Orbo Store to install apps in system settings</string>
+    <string name="settings_action">System settings</string>
+    <string name="version_label">Version %1$s</string>
+    <string name="permissions_label">Permissions: %1$s</string>
+</resources>
