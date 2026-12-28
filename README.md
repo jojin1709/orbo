@@ -48,7 +48,7 @@
 - **One bundled font** — Manrope (variable, OFL) ships inside the app. No downloads at runtime.
 - **Original app icon** — coral orbit mark (adaptive icon), no stock artwork.
 
-<sub>Built and verified on an emulator only — see <a href="#what-is-not-tested-yet">What is not tested yet</a>. Widgets, folders, and icon packs are out of scope for v1. Three core apps are also shipped: **Orbo Notes**, **Orbo Files**, and **Orbo Gallery** (see below). The wider ecosystem (Store, Website, Installer, PC Link, OS…) is a proposal in <a href="ECOSYSTEM.md">ECOSYSTEM.md</a>.</sub>
+<sub>Built and verified on an emulator only — see <a href="#what-is-not-tested-yet">What is not tested yet</a>. Widgets, folders, and icon packs are out of scope for v1. Four core apps are also shipped: **Orbo Notes**, **Orbo Files**, **Orbo Gallery**, and **Orbo Dialer** (see below). The wider ecosystem (Store, Website, Installer, PC Link, OS…) is a proposal in <a href="ECOSYSTEM.md">ECOSYSTEM.md</a>.</sub>
 
 ---
 
@@ -61,6 +61,7 @@ All core apps are separate APKs on `:design-kit`, with **no `INTERNET` permissio
 | **Orbo Notes** | `apps/notes` (`org.orbo.notes`) | Local Room storage; create/edit with auto-save, search, pin, delete with undo, SAF JSON export/import with bounded input limits. See [`apps/notes/PLAN.md`](apps/notes/PLAN.md). |
 | **Orbo Files** | `apps/files` (`org.orbo.files`) | SAF folder-picker-only access (zero permissions); browse, open with system viewer, current-folder search, sort, new folder, rename, verified copy/move that never overwrites, share, delete with confirmation. See [`apps/files/PLAN.md`](apps/files/PLAN.md). |
 | **Orbo Gallery** | `apps/gallery` (`org.orbo.gallery`) | Local photos/videos timeline grouped by month, albums by folder, full-screen image viewer with prev/next and share, video open via system player. Media-read permission asked only when needed, with a zero-permission SAF folder fallback when denied. See [`apps/gallery/PLAN.md`](apps/gallery/PLAN.md). |
+| **Orbo Dialer** | `apps/dialer` (`org.orbo.dialer`) | Zero-permission dial pad via `ACTION_DIAL` with live number formatting; optional read-only contacts and call log requested at need with working denied states. No `CALL_PHONE`, no default-dialer role claim in v1. See [`apps/dialer/PLAN.md`](apps/dialer/PLAN.md). |
 
 ---
 
@@ -152,6 +153,7 @@ On the author's machine everything lives on `E:` — SDK in `E:\dev\android-sdk`
 | N | Orbo Notes (`apps/notes`, Room, SAF export/import, import hardening) | ✅ Done (emulator-verified) |
 | F | Orbo Files (`apps/files`, SAF-only, verified copy/move, no permissions) | ✅ Done (emulator-verified) |
 | G | Orbo Gallery (`apps/gallery`, MediaStore timeline/albums, SAF denied fallback) | ✅ Done (emulator-verified) |
+| D | Orbo Dialer (`apps/dialer`, zero-permission `ACTION_DIAL` pad, optional contacts/recents) | ✅ Done (emulator + phone pad verified) |
 
 Details and decisions live in [`PLAN.md`](PLAN.md), [`ECOSYSTEM.md`](ECOSYSTEM.md), and each app's `PLAN.md`. Work happens in small steps — each one builds, fixes, and commits before the next begins.
 
@@ -166,8 +168,8 @@ Honest list — everything in Features was verified on the `orbo-test` **emulato
 - **Rotation, process death, and font/display-size changes** — not exercised on device.
 - **Animations-off toggle** — the code reads the system animator scale and uses 0 ms when it's off; the toggle itself wasn't flipped during testing.
 - **Android Studio** — installed under `E:\dev\android-studio` with config/cache/plugins/logs redirected to `E:\dev`, but never launched.
-- **Notes, Files, and Gallery on a real phone** — all three are emulator-verified only. Gallery's video playback path also has no dummy-video test yet (no video encoder on the dev machine).
-- **Dialer, Messages, Store, Website, Installer, PC Link, and OS** in [`ECOSYSTEM.md`](ECOSYSTEM.md) are plans, not built software.
+- **Notes, Files, Gallery, and Dialer on a real phone** — only Dialer's dial pad has been phone-checked so far (no calls placed; contacts/call-log permissions denied); full real-phone QA for all four is pending. Gallery's video playback path also has no dummy-video test yet (no video encoder on the dev machine), and Dialer's default-dialer role / in-call UI are not implemented in v1.
+- **Messages, Store, Website, Installer, PC Link, and OS** in [`ECOSYSTEM.md`](ECOSYSTEM.md) are plans, not built software.
 
 ---
 
@@ -186,6 +188,7 @@ design-kit/                  # shared design system module (tokens/theme/font/co
 apps/notes/                  # Orbo Notes app (Room, local-only; see apps/notes/PLAN.md)
 apps/files/                  # Orbo Files app (SAF-only; see apps/files/PLAN.md)
 apps/gallery/                # Orbo Gallery app (MediaStore + SAF fallback; see apps/gallery/PLAN.md)
+apps/dialer/                 # Orbo Dialer app (ACTION_DIAL + optional contacts/recents; see apps/dialer/PLAN.md)
 design/                      # reference mockups
 docs/assets/                 # logo + README screenshots
 .opencode/skills/            # orbo-design + pinned Android skills
