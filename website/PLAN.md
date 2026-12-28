@@ -1,0 +1,108 @@
+# Orbo Website — PLAN
+
+Phase 4 of [`ECOSYSTEM.md`](../ECOSYSTEM.md), section 5. Static site source
+lives in `website/` inside this repo; it is **not published** until the two
+decision gates below are answered.
+
+## Decision gates (before any public push)
+
+1. **Public channel (ECOSYSTEM open decision #1):** GitHub Pages cannot serve
+   the private `orbo` repo on a free plan. Recommended: a small public
+   `orbo-site` repo holding only the published site (copy of `website/`
+   without `PLAN.md`), Pages from `main` root, no custom domain for now.
+2. **Licence (open decision #5):** a licence must be chosen before any public
+   repo or store listing. Site content and (later) the source code are
+   separate choices. No `LICENSE` file is added until decided.
+
+## Hard rules (non-negotiable)
+
+- **Zero tracking:** no analytics, no cookies, no beacons, no ads, no
+  third-party fonts/scripts/CSS/images/CDNs, no social embeds. Everything
+  (Manrope, CSS, JS, SVG, screenshots) is served from the same origin.
+- JS is optional and minimal: system theme is the default via
+  `prefers-color-scheme`; small local script only for the theme toggle
+  (stores one preference in browser `localStorage`, never sent anywhere).
+  All content and navigation work with JS disabled.
+- No cookies and no `localStorage` other than the optional theme preference.
+- No fake URLs or promises: **no public releases exist yet**, so download
+  CTAs say so and point to the status/roadmap page; repo links are omitted
+  while the code repo is private.
+- Content is honest: every "shipped" claim matches README/ECOSYSTEM, with
+  the emulator-only status and "not tested yet" list stated plainly.
+
+## Design (matches the apps)
+
+- Tokens: off-white `#F5F3EE`, black `#000000`, coral `#FF6B57`; derived
+  warm surface greys only (`#ECE8E1` light family / `#262626` dark family,
+  same as the app), no other brand colours.
+- Manrope variable font, self-hosted (`assets/fonts/manrope_variable.ttf`,
+  164 KB) with its OFL 1.1 licence beside it.
+- Flat design: cropped large coral circles as the signature shape; no
+  gradients, glow, blur, decorative shadows, or stock framework look.
+- 8px corners, no pills (status tags use 8px corners too).
+- Light + dark themes, responsive from 320px phones to desktop (max-width
+  content column with fluid type via `clamp()`).
+- Original inline SVG icons per app, drawn for Orbo (no icon packs, no
+  stock Android/LineageOS/iOS artwork); screenshots are existing emulator
+  captures with dummy data only.
+- Accessibility: semantic landmarks, skip link, visible `:focus-visible`
+  outline, 48px minimum tap targets, labelled controls, `prefers-reduced-
+  motion` honoured, and text/background pairs numerically checked (coral
+  never used for body text on off-white).
+
+## Pages (v1)
+
+| File | Purpose |
+| :--- | :--- |
+| `index.html` | Home: hero (logo, wordmark, tagline, status), what Orbo is, app overview cards, screenshots, privacy summary, roadmap snapshot |
+| `apps.html` | Every shipped component (Launcher, Notes, Files, Gallery, Dialer, Messages, Store) with icon, description, permissions, status |
+| `privacy.html` | Zero-tracking rules, permission table, full internet register, what the website itself stores (theme preference only) |
+| `roadmap.html` | Phase 0–7 build order with live status, open decisions, "not tested yet" list |
+| `404.html` | Friendly not-found page |
+
+Shared: inline SVG logo, footer (licence note, independent-project note),
+theme toggle, no external resource requests.
+
+## Structure
+
+```text
+website/
+├── PLAN.md
+├── index.html / apps.html / privacy.html / roadmap.html / 404.html
+├── .nojekyll
+└── assets/
+    ├── css/orbo.css          # tokens, themes, layout, components
+    ├── js/orbo.js            # theme toggle + year only (no dependencies)
+    ├── fonts/manrope_variable.ttf + manrope_ofl.txt
+    ├── logo.svg
+    ├── icons/*.svg           # original inline-style app icons
+    └── screens/*.png         # selected emulator screenshots (dummy data)
+```
+
+Screens planned (copied from `test-shots/` and `docs/assets/screens/`,
+downscaled where useful): Launcher home light/dark, search, dial; Notes
+list/dark; Files browse; Gallery timeline/viewer; Dialer pad; Messages
+conversation/denied; Store catalog.
+
+## Build steps (commit + push after each)
+
+1. **This PLAN.**
+2. **Scaffold + home page:** folder structure, tokens/CSS, self-hosted
+   Manrope + OFL, logo, header/footer/theme toggle, `index.html`, local
+   server check. Commit + push.
+3. **Content pages + assets:** `apps.html`, `privacy.html`, `roadmap.html`,
+   `404.html`, app icons, selected screenshots. Commit + push.
+4. **Verification + polish:** local 200-check on every page/asset, grep for
+   external requests, headless-browser screenshots (desktop + mobile, light
+   + dark), overflow/contrast/tap-target checks, no-JS check, docs update
+   (README + ECOSYSTEM status). Commit + push.
+5. **Publish (separate, gated on decisions #1 and #5):** create public
+   `orbo-site` repo, push site (without PLAN.md), enable GitHub Pages,
+   verify live URL. **Not done until the gates are answered.**
+
+## Out of scope (v1)
+
+CMS, blog, analytics, contact forms, newsletter, accounts, e-commerce,
+donations checkout, live catalog/Store integration, public APK downloads
+(none released yet), custom domain, i18n, source licence choice, production
+Store signing-key ceremony.
