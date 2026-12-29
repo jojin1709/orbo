@@ -7,6 +7,35 @@ binary `orbo-link`, the same toolchain as the future Installer). Shared
 protocol: [`docs/PC_LINK_PROTOCOL.md`](../../docs/PC_LINK_PROTOCOL.md).
 Small steps; each builds, tests, commits and pushes.
 
+**Status (2026-12-29): Steps 1-7 done — USB phase shipped and emulator-verified; Step 8 (LAN phase) not started.**
+
+- Rust `cargo test`: 40 tests green (20 lib, 5 handshake, 13 ops, 2
+  cross-language protocol vectors). Kotlin JVM tests: 25 green (7 crypto,
+  6 vectors, 12 phone handshake/session flow tests).
+- `:link:assembleDebug` builds `link-debug.apk`; `aapt2 dump permissions`
+  and `dumpsys package org.orbo.link` show **no requested permissions**
+  (only AndroidX's own non-exported receiver permission).
+- Emulator `orbo-test` (API 36) end-to-end with `orbo-link` over
+  `adb forward`: pairing wrong-code reject (PC exit 1, nothing stored),
+  pairing + Approve (phone stores only after `pair_finish`), `status`,
+  `push` text and link into the inbox, `send` 30 B and 150 KB PC→phone
+  (SHA-256 matched, inbox private files), phone→PC 140 KB through the real
+  system file picker (`receive`, SHA-256 matched), duplicate names become
+  `name (1)`/`name (2)`, received file opens via FileProvider, phone Forget
+  + PC `unpair` + re-pair, unpaired-PC refusal from both sides, PC Link
+  switch off/on restarts the listener, light/dark screenshots, clean
+  logcat (no crashes, no `OrboLink` warnings).
+- Two bugs found and fixed during emulator testing: the SAF picker puts the
+  activity in `onStop`, so the listener/session now stay alive while the
+  picker is covering the screen; and closing `LocalServerSocket` while
+  `accept()` is blocked left the abstract name bound, so the accept thread
+  is woken with a throwaway connection and closes the socket itself.
+- Not verified yet: any real phone or physical USB cable (only emulator
+  `adb forward`), transfers larger than 150 KB end-to-end (200 MiB limit,
+  hash/size mismatch, busy/reject are unit-tested), a release build, and
+  everything in Step 8 (LAN TCP + NSD `_orbolink._tcp`, `INTERNET`
+  permission, desktop LAN discovery, website updates).
+
 ## Decisions recorded (ECOSYSTEM open decision #2, 2026-12-29)
 
 - **Notification scope:** v1 is **files + text/links only**. Notification
@@ -26,7 +55,9 @@ Small steps; each builds, tests, commits and pushes.
   reached from the desktop CLI through the user's own `adb`:
   `adb forward tcp:127.0.0.1:<port> localabstract:orbo_link_v1`. The listener
   exists only while the Orbo Link screen is open and the PC Link switch is
-  on; there is no background service, no boot receiver, no scanning.
+  on (or while the system file picker is covering the screen during
+  "Send a file to PC"); there is no background service, no boot receiver,
+  no scanning.
 - **LAN phase (5b):** TCP listener on the phone + NSD (`_orbolink._tcp`)
   discovery on the user's own network. Android gates every socket behind
   `INTERNET`, so only this phase declares
@@ -78,7 +109,8 @@ Phone (`apps/link`):
 - **Pairing card:** PC name, 6-digit code, Approve / Reject. Paired PCs
   list with Forget.
 - **Connected state:** PC name; “Send a file to PC” (SAF `OpenDocument`
-  picker, copied to app cache, SHA-256 computed, offered); incoming files
+  picker; name/size read, SHA-256 computed by streaming, offered, read
+  again when the PC accepts, no copy kept); incoming files
   from the paired PC are accepted into the private inbox (sanitised name,
   never overwritten, max 200 MiB); incoming text/links are kept in the
   inbox.
