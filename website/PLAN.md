@@ -143,6 +143,25 @@ its own.
    no broken images, no small controls, no circle overlaps, console errors
    none, min contrast 6.57:1; visual spot checks of the new sections.
    Republished to `orbo-site` and live content verified.
+8. **Real-phone LAN verification sync (2026-12-29):** after Orbo Link's LAN
+   path was verified end-to-end on a physical Android 13 phone over Wi-Fi
+   (`SM-A032F`), updated the status wording without touching the privacy
+   rules or layout: `index.html` hero note and ecosystem lede now say the
+   LAN path was also checked on a physical phone; the roadmap snapshot card
+   notes it and that a physical USB cable is still untested; `apps.html`
+   lede + new Orbo Link bullet “Verified phone↔PC on real Wi-Fi” (mDNS
+   discovery, pairing, status, text push, files both ways up to 3 MB,
+   SHA-256 matched; USB emulator-verified, physical cable untested);
+   `roadmap.html` lede, phase 5 status (LAN-verified on a physical Android
+   13 phone), real-phone QA bullet, and PC Link “not tested yet” bullet
+   rewritten with the remaining gaps. Verification: static audit PASS
+   (5 pages, 0 problems, no external refs); 22-job headless-Edge matrix
+   (1440/390/320, light/dark, JS on/off, toggle) all pass — no overflow,
+   no external requests, font loaded, no broken images, no small controls,
+   no circle overlaps, no console errors; visual check of the Orbo Link
+   section. Republished to `orbo-site` (`6421d87`) and all 29 published
+   files + 404 behaviour byte-matched live at
+   <https://jojin1709.github.io/orbo-site/>.
 
 ## Out of scope (v1)
 

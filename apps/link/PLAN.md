@@ -7,12 +7,12 @@ binary `orbo-link`, the same toolchain as the future Installer). Shared
 protocol: [`docs/PC_LINK_PROTOCOL.md`](../../docs/PC_LINK_PROTOCOL.md).
 Small steps; each builds, tests, commits and pushes.
 
-**Status (2026-12-29): Steps 1-8 done — USB + LAN phases shipped and emulator-verified; real-phone and physical-LAN verification pending.**
+**Status (2026-12-29): Steps 1-9 done — USB + LAN phases shipped; emulator-verified over USB and TCP, and the LAN path verified end-to-end on a physical Android 13 phone over Wi-Fi. Physical USB cable and broader real-phone QA pending.**
 
-- Rust `cargo test`: 48 tests green (28 lib incl. 8 mDNS query/parser
-  tests, 5 handshake, 13 ops, 2 cross-language protocol vectors). Kotlin JVM
-  tests: 30 green (7 crypto, 6 vectors, 12 phone handshake/session flow
-  tests, 5 LAN label/status tests).
+- Rust `cargo test`: 49 tests green (29 lib incl. 9 mDNS
+  query/parser/interface tests, 5 handshake, 13 ops, 2 cross-language
+  protocol vectors). Kotlin JVM tests: 30 green (7 crypto, 6 vectors,
+  12 phone handshake/session flow tests, 5 LAN label/status tests).
 - `:link:assembleDebug` builds `link-debug.apk`. Merged manifest and
   `aapt2 dump permissions`: only `android.permission.INTERNET` (inline
   justification “LAN/USB peer link only; no external endpoints, no relay,
@@ -27,12 +27,13 @@ Small steps; each builds, tests, commits and pushes.
     and USB keep working). UI shows `LAN: <ip>:<port>` under the PC Link
     status; footer explains the single `INTERNET` declaration. `LinkServer`
     now hands both transports to `LinkEngine` as a common `LinkConnection`.
-  - Desktop: new dependency-free `lan` module (mDNS PTR query for
-    `_orbolink._tcp.local` from an ephemeral UDP port to
-    `224.0.0.251:5353`, parser for PTR/SRV/TXT/A/AAAA incl. compression
-    pointers, IPv4-first address choice, malformed-packet safety),
-    `orbo-link discover [--timeout S]`, `--lan` on all connecting commands,
-    updated help. `--endpoint host:port` unchanged.
+  - Desktop: new dependency-free `lan` module (mDNS packet parser for
+    PTR/SRV/TXT/A/AAAA incl. compression pointers, IPv4-first address
+    choice, malformed-packet safety), `orbo-link discover [--timeout S]`,
+    `--lan` on all connecting commands, updated help. `--endpoint host:port`
+    unchanged. The original browser sent from an ephemeral port expecting
+    unicast answers; it was replaced after the real-phone test (step 9) with
+    a port-5353 shared/joined socket and per-interface multicast queries.
   - Bug found and fixed while testing long labels: `truncateCodePoints`
     reused a single Java stream after `count()`, so `sanitizeName` threw on
     any device name longer than 64 code points; now uses one `toArray()`
@@ -60,28 +61,68 @@ Small steps; each builds, tests, commits and pushes.
   re-registered on switch on / relaunch; connection refused while off or
   screen hidden; USB `status` still worked before and after. Clean logcat,
   no crashes or warnings. Screenshot: `E:\dev\temp\link-e2e\lan-top.png`.
+- **Real-phone LAN verification (2026-12-29, `SM-A032F`, Android 13, debug
+  APK installed over wireless debugging; phone and PC on the same Wi-Fi LAN;
+  no USB cable):**
+  - Discovery bug found on the real phone: the original desktop browser
+    queried from an ephemeral UDP port and expected unicast answers, so
+    Android 13 NSD never answered — it ignores queries from non-5353 source
+    ports and replies with multicast. The host's default multicast route was
+    also not Wi-Fi. Fixed in `tools/pc-link/src/lan.rs`: bind UDP 5353 with
+    `SO_REUSEADDR` (shared with adb/browsers), join `224.0.0.251` on every
+    active IPv4 interface, send the PTR query from port 5353 every 700 ms
+    with `IP_MULTICAST_IF` set per interface, and collect multicast
+    responses. `socket2`/`if-addrs` were dropped because they pull
+    `windows-sys` raw-dylib into this `x86_64-pc-windows-gnu` toolchain
+    (fails without `dlltool.exe`); replaced with small raw FFI (`ws2_32` +
+    `iphlpapi` on Windows, `libc` under `cfg(unix)`). New unit test covers
+    loopback/link-local filtering.
+  - After the fix, `orbo-link discover --timeout 4` printed
+    `55359ac8136de375  Orbo Link SM-A032F  192.168.18.38:47821`.
+  - Fresh-state pairing (`state-pc-wifi`): wrong code → PC exit 1 (“the code
+    did not match…”), nothing stored; correct code typed on PC + phone
+    Approve → `peers` printed `55359ac8136de375  SM-A032F  paired
+    2026-12-29`.
+  - `status --lan` → `Connected to SM-A032F (55359ac8136de375)` / `Orbo Link
+    1.0 on android`; `push --lan` text appeared in the phone inbox; `send
+    --lan` 56 B text file and 3 MB random binary both matched SHA-256 in
+    `files/inbox` (`run-as org.orbo.link`); sending the text file again
+    stored `wifi-note (1).txt`; phone UI listed the text, file, and
+    duplicate.
+  - Phone→PC: 2 MB random file pushed with `adb push` to
+    `/sdcard/Download/`, real system picker via “Send a file to PC”,
+    `receive --lan --out recv-wifi` → `orbo-wifi-clip.bin` (2000000 bytes),
+    SHA-256 matched.
+  - Lifecycle: switch off → UI “Off — nothing is listening”, logcat `LAN
+    service unregistered`, TCP 47821 closed, `discover` empty, `status --lan`
+    exit 1; switch on → “On — waiting for your PC”, `LAN:
+    192.168.18.38:47821`, registered again, discovery + `status --lan` OK.
+    Home → unregistered, TCP closed, not discoverable; relaunch → registered
+    and working. `pm clear` + relaunch → PC Link off by default, empty inbox;
+    test file removed from `/sdcard/Download/`.
+  - Evidence: `E:\dev\temp\link-e2e\{pairing-card-wifi.png, wifi-inbox.png,
+    state-pc-wifi, recv-wifi, ui-wifi-after-pair.xml}`, plus
+    `link-wifi-pair.ps1` and `mdns-probe2.mjs`.
 - **Not verified yet:**
-  - Any real phone, physical USB cable, or real phone ↔ PC pairing (only
-    emulator `adb forward`).
-  - **Real LAN discovery / mDNS between two devices on a physical Wi-Fi
-    network.** Android NSD registered and unregistered on the emulator's
-    virtual network, and the host CLI's mDNS query/parser is unit-tested
-    (`discover --timeout 1` ran and returned “No Orbo Link phones found”),
-    but the emulator's 10.0.2.x network is not reachable/browsable from the
-    host, so `orbo-link discover`/`--lan` finding a real phone and then
-    pairing/syncing over real LAN is untested. Multicast-blocked networks
-    and NSD registration failure fallback are only code-reviewed.
-  - Transfers larger than 150 KB end-to-end (200 MiB limit, hash/size
-    mismatch, busy/reject are unit-tested); a release build; a physical
-    IPv6 LAN link; multiple phones advertising at once (CLI `--lan` picks
-    the first discovered).
+  - A physical USB cable (USB path is emulator `adb forward` only) and a
+    pairing over a physical USB connection.
+  - Transfers larger than 3 MB PC→phone / 2 MB phone→PC end-to-end (the
+    200 MiB limit, hash/size mismatch, busy/reject paths are unit-tested).
+  - A network that blocks multicast, or where UDP 5353 cannot be bound and
+    shared (the ephemeral-port fallback is code-reviewed only; `--endpoint
+    host:port` bypasses discovery).
+  - IPv6 LAN links, multiple phones advertising at once (CLI `--lan` picks
+    the first discovered), other Android versions/OEMs, and real-phone UI
+    checks such as TalkBack, rotation, or font scale.
+  - A release build / Windows signing for `orbo-link`.
   - Website update + `orbo-site` republish: done (2026-12-29) — Orbo Link
     added as the eighth app with icon and emulator screenshot, two declared
     `INTERNET` apps explained on index/privacy/apps, PC Link rules section,
     roadmap phase 5 Shipped + decision #2 answered, stale "site pending
-    publication" text removed; static audit + 22-job headless-Edge matrix
-    passed; `orbo-site` `main` pushed (`b87b41c`) and all 29 published files
-    + 404 verified live. Details in `website/PLAN.md`.
+    publication" text removed; and a later sync for the real-phone LAN
+    verification. Static audit + headless-Edge matrix passed; `orbo-site`
+    `main` pushed and all published files + 404 verified live. Details in
+    `website/PLAN.md`.
 
 ## Decisions recorded (ECOSYSTEM open decision #2, 2026-12-29)
 
@@ -114,8 +155,9 @@ Small steps; each builds, tests, commits and pushes.
 - **LAN (5b):** a TCP listener on port 47821 (ephemeral fallback; IPv4 +
   IPv6) + Android NSD (`_orbolink._tcp.`, TXT `v=1`, `id=<device_id>`,
   instance `Orbo Link <phone name>` capped at 63 UTF-8 bytes). Desktop
-  finds it with `discover` / `--lan` (mDNS PTR query to
-  `224.0.0.251:5353` from an ephemeral port, unicast answers) or dials
+  finds it with `discover` / `--lan` (mDNS browser bound to UDP 5353 with
+  address reuse, joined to `224.0.0.251` on every active IPv4 interface,
+  PTR query sent from port 5353 per interface every 700 ms) or dials
   `--endpoint host:port`. Inbound connections must still pass the
   handshake; everything after it is end-to-end encrypted.
 - **Lifecycle (both):** listeners, NSD registration and sessions exist only
@@ -223,8 +265,14 @@ always-on background service, auto-saving files to public storage, tray GUI
    with justification, desktop LAN discovery/pair, register + README/website
    updates, TCP-path test via `adb forward tcp:` (mDNS and real-phone LAN
    stated as not verified here); commit + push.
+9. Real-phone LAN verification (2026-12-29, user asked for wireless-debugging
+   check): fixed desktop discovery to bind 5353 + per-interface multicast
+   queries; verified discover, pairing, status, push, PC→phone 3 MB,
+   phone→PC 2 MB via SAF picker, and lifecycle on `SM-A032F` over Wi-Fi;
+   docs, website, and `orbo-site` updated; commit + push.
 
 ## Test data
 
 Dummy text/links and generated dummy files in `E:\dev\temp` only; emulator
-`orbo-test` only; no personal data, no real-phone checks without asking.
+`orbo-test` and — for Orbo Link's LAN path on 2026-12-29, at the user's
+request — the user's own `SM-A032F` over Wi-Fi. No personal data.

@@ -47,7 +47,7 @@
       <div class="container page-head-inner">
         <p class="eyebrow">Roadmap</p>
         <h1>Built in dependency order.</h1>
-        <p class="lede">Each piece ships only when the one it depends on works. Everything marked shipped was built and verified on the <code>orbo-test</code> emulator; full real-phone QA is still pending. Last updated 29 December 2026.</p>
+        <p class="lede">Each piece ships only when the one it depends on works. Everything marked shipped was built and verified on the <code>orbo-test</code> emulator, and Orbo Link's LAN path has also been verified on a physical Android 13 phone over Wi-Fi; full real-phone QA is still pending. Last updated 29 December 2026.</p>
       </div>
     </section>
 
@@ -97,7 +97,7 @@
               <tr>
                 <th scope="row">5</th>
                 <td><strong>PC Link</strong> — Orbo Link Android app plus the <code>orbo-link</code> Windows desktop CLI: USB via <code>adb forward</code>, LAN via TCP + NSD/mDNS, files and text/links only.</td>
-                <td><span class="tag tag-coral">Shipped</span> Emulator-verified over USB and TCP; real-phone and physical-LAN discovery pending. Declares <code>INTERNET</code> for the local socket only.</td>
+                <td><span class="tag tag-coral">Shipped</span> Emulator-verified over USB and TCP, and LAN-verified on a physical Android 13 phone over Wi-Fi (mDNS discovery, pairing, text push, files both ways up to 3 MB). Physical USB cable pending. Declares <code>INTERNET</code> for the local socket only.</td>
               </tr>
               <tr>
                 <th scope="row">6</th>
@@ -164,13 +164,13 @@
           </div>
           <div class="prose">
             <ul>
-              <li><strong>Real-phone QA</strong> for Notes, Files, Gallery, Dialer, Messages, Store, and Orbo Link. Only Dialer's dial pad has been checked on a physical phone so far (no calls placed; contacts and call log denied).</li>
+              <li><strong>Real-phone QA</strong> for Notes, Files, Gallery, Dialer, Messages, Store, and the rest of Orbo Link beyond its LAN path. So far only Dialer's dial pad (no calls placed; contacts and call log denied) and Orbo Link's LAN transfers on a physical Android 13 phone have been checked.</li>
               <li><strong>Accessibility and device variation</strong> — no TalkBack pass has been run; rotation, process death, display-size changes, and the animations-off toggle have not been exercised on a physical device.</li>
               <li><strong>Gallery video playback</strong> — no dummy-video test yet because the dev machine has no video encoder.</li>
               <li><strong>Dialer and Messages v1 gaps</strong> — default roles, in-call UI, and SMS sending are not implemented.</li>
               <li><strong>Store</strong> — real-phone install, the production signing-key ceremony, public HTTPS catalog hosting, and installing a real signed APK. Only a dummy APK was tested; Android's installer rejected it as unparseable, which is the expected result.</li>
               <li><strong>Website</strong> — verified locally (headless Chromium, phone and desktop widths, light and dark, JavaScript on and off) and live at <code>jojin1709.github.io/orbo-site</code>; not yet tested in Safari, Firefox, or on a physical phone, and there is no CI.</li>
-              <li><strong>PC Link</strong> — verified on the <code>orbo-test</code> emulator over USB (<code>adb forward</code>) and TCP (<code>adb forward</code> + <code>--endpoint</code>): pairing, status, text push, files both ways, NSD register/unregister, clean logcat. Not yet verified: any real phone, a physical USB cable, pairing between two physical devices, transfers larger than 150 KB end-to-end, and <strong>real LAN/mDNS discovery on a physical Wi-Fi network</strong> (the mDNS browser is unit-tested and the TCP path was verified, but the emulator's virtual network is not visible to the host).</li>
+              <li><strong>PC Link</strong> — verified on the <code>orbo-test</code> emulator over USB (<code>adb forward</code>) and TCP (<code>adb forward</code> + <code>--endpoint</code>): pairing, status, text push, files both ways, NSD register/unregister, clean logcat. Also verified on a physical Android 13 phone over Wi-Fi: desktop mDNS discovery, wrong-code reject, pairing + Approve, <code>status</code>, text push, PC→phone files up to 3 MB and phone→PC 2 MB via the system picker (SHA-256 matched), duplicate naming, and listener/NSD lifecycle. Not yet verified: a physical USB cable, transfers larger than 3 MB end-to-end, IPv6 LAN, multicast-blocked networks, multiple phones at once, other Android versions, a Windows release build, and real-phone UI checks such as TalkBack or rotation.</li>
               <li><strong>Installer and OS</strong> — not built yet. Never claim a GSI works without flashing it.</li>
             </ul>
           </div>

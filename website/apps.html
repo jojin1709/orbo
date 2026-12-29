@@ -47,7 +47,7 @@
       <div class="container page-head-inner">
         <p class="eyebrow">The apps</p>
         <h1>Small apps, one calm design</h1>
-        <p class="lede">Orbo Launcher plus seven tools and companions — each a separate APK built on the same design kit, with the minimum permissions it can work with. All are emulator-verified; full real-phone QA is still pending.</p>
+        <p class="lede">Orbo Launcher plus seven tools and companions — each a separate APK built on the same design kit, with the minimum permissions it can work with. All are emulator-verified, Orbo Link's LAN path has also been tested on a physical phone over Wi-Fi, and full real-phone QA is still pending.</p>
       </div>
     </section>
 
@@ -244,6 +244,7 @@
               <li><strong>Files and text/links only</strong> — one file at a time up to 200 MiB (SHA-256 verified, never overwritten) and text or links up to 64 KiB into the phone's private inbox. No notification or clipboard access in v1.</li>
               <li><strong>USB or LAN</strong> — an abstract local socket reached through <code>adb forward</code>, and a TCP listener on port 47821 advertised as <code>_orbolink._tcp</code> over Android NSD (mDNS). The screen shows the LAN address while it is listening.</li>
               <li><strong>Only while you are looking</strong> — both listeners and the NSD advert exist only while the Orbo Link screen is open and the PC Link switch is on. No background service, no boot receiver.</li>
+              <li><strong>Verified phone↔PC on real Wi-Fi</strong> — mDNS discovery from the desktop, pairing, status, text push, and files both ways (up to 3 MB tested, SHA-256 matched) were run against a physical Android 13 phone on the same LAN. USB is emulator-verified through <code>adb forward</code>; a physical USB cable is still untested.</li>
             </ul>
             <p class="note"><strong>Package:</strong> <code>org.orbo.link</code><br><strong>Permissions:</strong> <code>INTERNET</code> only — Android requires it for the LAN socket, and it is used solely for the direct link to your paired PC on your own network (no external endpoints, relay, cloud, or analytics). No storage permission; file sends use the system picker.</p>
             <div class="app-meta"><span class="tag tag-coral">Shipped</span><span class="tag tag-quiet">USB + LAN</span><span class="tag tag-quiet">INTERNET: local socket only</span></div>

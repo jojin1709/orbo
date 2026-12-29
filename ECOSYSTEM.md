@@ -8,9 +8,10 @@ signing tool** (`apps/store`, `tools/catalog`), the **static website**
 public `orbo-site` Pages repo), and **PC Link** (USB + LAN) — the **Orbo
 Link** phone app (`apps/link`, declares only `INTERNET` for the local
 socket) plus the **`orbo-link`** desktop CLI (`tools/pc-link`, Rust). All
-apps emulator-verified, full real-phone QA pending (Dialer's dial pad was
-also checked on `SM-A032F`, no calls placed). Installer and OS are still
-proposals below, in dependency order. Licences decided: GPL-3.0 for source
+apps emulator-verified; PC Link's LAN path was also verified end-to-end on
+a physical Android 13 phone (`SM-A032F`) over Wi-Fi, while full real-phone
+QA stays pending (Dialer's dial pad was also checked on `SM-A032F`, no
+calls placed). Installer and OS are still proposals below, in dependency order. Licences decided: GPL-3.0 for source
 code, CC BY 4.0 for website content.
 
 Orbo is a full ecosystem, not only a launcher: a phone home screen, a set of
@@ -78,7 +79,7 @@ flowchart TD
 | 5 | Website | Static HTML/CSS (GitHub Pages) | **Yes — it is a website** | ✅ Yes (trivial) |
 | 6 | Installer | Rust CLI for Windows (later: Linux/macOS) | **Optional, user-initiated only** | ✅ Yes |
 | 7 | OS (LineageOS GSI) | AOSP/LineageOS tree, Linux build | No (build sync needs internet) | ❌ Not a full build — see §7 |
-| 8 | PC Link | Android app (`apps/link`) + Rust CLI (`tools/pc-link`) | **No external internet** (`INTERNET` declared solely for the local LAN socket) | ✅ Yes - emulator-verified end-to-end over `adb forward` and TCP; real LAN/mDNS discovery pending |
+| 8 | PC Link | Android app (`apps/link`) + Rust CLI (`tools/pc-link`) | **No external internet** (`INTERNET` declared solely for the local LAN socket) | ✅ Yes - emulator-verified end-to-end over `adb forward` and TCP; LAN path (mDNS discovery, pairing, transfers) verified on a physical Android 13 phone over Wi-Fi; physical USB cable pending |
 
 **Build order:** Design Kit extraction → Launcher v1 finish (Steps D–H) →
 core apps → Store (catalog format first) → Website → PC Link → Installer →
@@ -349,8 +350,13 @@ of need with a working denied-state.
   roadmap phase 5 marked shipped and decision #2 answered, and stale
   “site pending publication” text removed; re-verified (static audit PASS,
   22-job headless-Edge matrix incl. 320px, min contrast 6.57:1, no console
-  errors) and 29/29 published files + 404 verified live. **Firefox, Safari,
-  and physical-phone checks are not done; no CI.**
+  errors) and 29/29 published files + 404 verified live. **Updated and
+  republished again 2026-12-29** for the real-phone LAN verification (index
+  hero note/roadmap snapshot, Orbo Link section on apps, roadmap phase 5 +
+  “not tested yet” list), re-verified with the same 22-job matrix (min
+  contrast 6.57:1, no console errors) and 29/29 published files + 404
+  verified live (`orbo-site` `6421d87`). **Firefox, Safari, and
+  physical-phone checks of this website are not done; no CI.**
 
 ## 6. Installer
 
@@ -441,8 +447,9 @@ of need with a working denied-state.
   auto non-exported-receiver permission). The Store is no longer the only
   Orbo app with `INTERNET`: it is Store (catalog/updates) and Orbo Link
   (local LAN socket only).
-- **Status (2026-12-29):** **USB + LAN phases shipped and emulator-verified;
-  real-phone / physical LAN verification pending.**
+- **Status (2026-12-29):** **USB + LAN phases shipped; emulator-verified
+  over USB and TCP, and the LAN path verified end-to-end on a real Android 13
+  phone over Wi-Fi; physical USB cable pending.**
   - `apps/link` (`org.orbo.link`, label “Orbo Link”): declares only
     `INTERNET` (+ AndroidX's auto receiver permission), `allowBackup="false"`,
     only the launcher Activity exported + a non-exported FileProvider. PC
@@ -463,26 +470,45 @@ of need with a working denied-state.
     dir `--state-dir`/`ORBO_LINK_STATE`. Scope v1: files (≤ 200 MiB) and
     text/links (≤ 64 KiB); notification mirroring and clipboard sync are out
     (open decision #2: no notification-listener permission).
-  - **Verified:** Rust `cargo test` — 28 lib (incl. 8 mDNS packet/parser
-    tests) + 5 handshake + 13 ops + 2 protocol-vector tests; Kotlin JVM
-    tests — 7 crypto + 6 cross-language vector + 12 phone flow + 5 LAN
-    label/status tests; emulator `orbo-test` end-to-end against the real
-    CLI over `adb forward` (USB) and over TCP (`adb forward tcp:47821
-    tcp:47821` + `--endpoint 127.0.0.1:47821`): wrong-code reject, pair +
-    Approve over both transports, `status`, `push` text/link, PC→phone files
-    (30 B + 150 KB, SHA-256 matched), phone→PC file through the real system
-    picker (140 KB, SHA-256 matched), duplicate-name inbox naming,
-    FileProvider open, phone Forget + PC unpair + re-pair, unpaired-PC
-    refusal, switch off/on and screen hide/show listener + NSD
+  - **Verified on the emulator and in tests:** Rust `cargo test` — 29 lib
+    (incl. 9 mDNS packet/parser/interface tests) + 5 handshake + 13 ops + 2
+    protocol-vector tests; Kotlin JVM tests — 7 crypto + 6 cross-language
+    vector + 12 phone flow + 5 LAN label/status tests; emulator `orbo-test`
+    end-to-end against the real CLI over `adb forward` (USB) and over TCP
+    (`adb forward tcp:47821 tcp:47821` + `--endpoint 127.0.0.1:47821`):
+    wrong-code reject, pair + Approve over both transports, `status`, `push`
+    text/link, PC→phone files (30 B + 150 KB, SHA-256 matched), phone→PC file
+    through the real system picker (140 KB, SHA-256 matched), duplicate-name
+    inbox naming, FileProvider open, phone Forget + PC unpair + re-pair,
+    unpaired-PC refusal, switch off/on and screen hide/show listener + NSD
     re-registration, light/dark screenshots, clean logcat. `aapt2` shows
     `INTERNET` + AndroidX's auto permission only.
-  - **Not verified:** any real phone or physical USB cable (emulator
-    `adb forward` only), pairing with two physical devices, transfers larger
-    than 150 KB end-to-end (limits/edge cases are unit-tested), **real LAN
-    discovery over a physical Wi-Fi network** (the emulator's NSD registered
-    and logcat confirmed register/unregister, and the mDNS browser is
-    unit-tested, but the host PC never saw the emulator's virtual network and
-    vice versa; the TCP path itself was verified through `adb forward`),
+  - **Verified on a real phone (SM-A032F, Android 13, debug APK installed
+    over wireless debugging, phone and PC on the user's own Wi-Fi LAN):**
+    desktop `orbo-link discover` found the phone via mDNS
+    (`55359ac8136de375  Orbo Link SM-A032F  192.168.18.38:47821`) after the
+    desktop browser was fixed to bind UDP 5353 with address reuse (shared
+    with other local mDNS software), join `224.0.0.251` on every active IPv4
+    interface and send the PTR query from source port 5353 on each interface
+    — Android 13 NSD ignores queries from ephemeral source ports and answers
+    multicast, and the host's default multicast route is not Wi-Fi. Fresh
+    state pairing: wrong code rejected (PC exit 1, nothing stored), then
+    correct code + phone Approve (`peers` lists id, name, date only);
+    `status --lan`; `push --lan` text into the phone inbox; PC→phone
+    `send --lan` text file (56 B) and 3 MB random binary (SHA-256 matched in
+    the phone inbox via `run-as`), duplicate name became `wifi-note (1).txt`;
+    phone→PC 2 MB file through the real system file picker (`receive --lan`,
+    SHA-256 matched); PC Link switch off/on and Home/relaunch unregistered
+    and re-registered NSD and closed/reopened TCP 47821 (discovery and
+    `status --lan` failed while off/hidden and worked again after); fresh
+    install showed PC Link off with an empty inbox; no crash observed.
+  - **Not verified:** a physical USB cable (emulator `adb forward` only),
+    transfers larger than 3 MB PC→phone / 2 MB phone→PC end-to-end (the
+    200 MiB limit, hash/size mismatch and busy/reject paths are unit-tested),
+    a network that blocks multicast or where UDP 5353 cannot be shared (the
+    ephemeral-port fallback is code-reviewed; `--endpoint host:port` bypasses
+    discovery), an IPv6 LAN link, multiple phones advertising at once (the
+    CLI's `--lan` picks the first match), other Android versions/OEMs, and
     Windows release signing/installer for `orbo-link`. See
     [`apps/link/PLAN.md`](apps/link/PLAN.md) for the step log.
 
@@ -515,7 +541,7 @@ must not touch the network.
 | 2 | Core apps: Notes + Files + Gallery + Dialer + Messages (all done) | Phase 0 (+ device for role apps) |
 | 3 | Store: catalog format → generator → client (done); signed releases + public hosting pending | Signed releases from phases 1–2 |
 | 4 | Website — built locally, published to `main`/root of the public `orbo-site` Pages repo (https://jojin1709.github.io/orbo-site/) | Release artifacts from phase 3 |
-| 5 | PC Link: USB + LAN (shipped: `apps/link` + `tools/pc-link`; real-phone/physical-LAN verification pending) | Phase 0 (phone UI), protocol spec |
+| 5 | PC Link: USB + LAN (shipped: `apps/link` + `tools/pc-link`; emulator-verified USB/TCP, LAN verified on a real Android 13 phone over Wi-Fi; physical USB cable pending) | Phase 0 (phone UI), protocol spec |
 | 6 | Installer (verify/flash/sideload) | Phase 3 artifacts, phase 7 images |
 | 7 | OS: prebuilt-GSI validation → full source build on a Linux builder | Phases 0–3 stable; §7 hardware gate |
 
