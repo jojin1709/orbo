@@ -5,6 +5,7 @@ import android.net.LocalSocket
 import android.net.Uri
 import android.os.Build
 import android.provider.OpenableColumns
+import android.util.Log
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -71,6 +72,7 @@ class LinkEngine(context: Context) {
 
     private val lock = Any()
     private var screenVisible = false
+    private var pickerOpen = false
     private var server: LinkServer? = null
     private val activeSockets = HashSet<LocalSocket>()
     private val sessions = LinkedHashMap<Long, ActiveSession>()
@@ -138,9 +140,34 @@ class LinkEngine(context: Context) {
     }
 
     fun onScreenHidden() {
-        synchronized(lock) { screenVisible = false }
-        stopServer()
-        _state.update { it.copy(notice = null) }
+        // While the system file picker is in front of Orbo Link (the user
+        // tapped "Send a file to PC"), keep the listener and session alive so
+        // the picked file can still be offered to the connected PC.
+        val shouldStop = synchronized(lock) {
+            screenVisible = false
+            !pickerOpen
+        }
+        if (shouldStop) {
+            stopServer()
+            _state.update { it.copy(notice = null) }
+        }
+    }
+
+    /** The SAF file picker is about to cover the Orbo Link screen. */
+    fun onFilePickerLaunched() {
+        synchronized(lock) { pickerOpen = true }
+    }
+
+    /** The SAF file picker returned (with a file or cancelled). */
+    fun onFilePickerFinished() {
+        val shouldStop = synchronized(lock) {
+            pickerOpen = false
+            !screenVisible
+        }
+        if (shouldStop) {
+            stopServer()
+            _state.update { it.copy(notice = null) }
+        }
     }
 
     fun setEnabled(enabled: Boolean) {
@@ -165,6 +192,7 @@ class LinkEngine(context: Context) {
                 _state.update { it.copy(listening = true) }
             } catch (e: Exception) {
                 server = null
+                Log.w(TAG, "Could not open the USB link listener", e)
                 _state.update { it.copy(listening = false, notice = "Could not open the USB link listener.") }
             }
         }
@@ -468,6 +496,7 @@ class LinkEngine(context: Context) {
     companion object {
         const val APP_VERSION = "1.0"
         private const val HANDSHAKE_READ_TIMEOUT_MS = 15_000
+        private const val TAG = "OrboLink"
 
         fun friendlyReason(reason: String): String = when {
             reason == "size_mismatch" -> "the file size did not match"

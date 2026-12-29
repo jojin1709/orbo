@@ -71,6 +71,7 @@ fun LinkRoot(engine: LinkEngine, modifier: Modifier = Modifier) {
     val clipboard = LocalClipboardManager.current
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) engine.sendPickedFile(uri)
+        engine.onFilePickerFinished()
     }
     val copiedText = stringResource(R.string.copied)
     val txIgnored = stringResource(R.string.tx_ignored)
@@ -106,7 +107,10 @@ fun LinkRoot(engine: LinkEngine, modifier: Modifier = Modifier) {
                 item(key = "send") {
                     SendCard(
                         state = state,
-                        onSendFile = { filePicker.launch(arrayOf("*/*")) },
+                        onSendFile = {
+                            engine.onFilePickerLaunched()
+                            filePicker.launch(arrayOf("*/*"))
+                        },
                     )
                 }
                 state.notice?.let { notice ->

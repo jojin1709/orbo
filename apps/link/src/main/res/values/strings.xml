@@ -7,7 +7,7 @@
     <string name="pc_link_off">Off — nothing is listening</string>
     <string name="pc_link_starting">On — starting…</string>
     <string name="pc_link_connected">Connected to %1$s</string>
-    <string name="pc_link_description">USB link only. No internet permission, no account, no analytics. The link listens only while this screen is open and PC Link is on.</string>
+    <string name="pc_link_description">USB link only. No internet permission, no account, no analytics. The link listens only while this screen is open (or you are picking a file to send) and PC Link is on.</string>
     <string name="pairing_request">Pairing request from %1$s</string>
     <string name="pairing_code_hint">This code must match the one on your PC:</string>
     <string name="pairing_waiting_for_pc">Type the code on the PC to continue.</string>
