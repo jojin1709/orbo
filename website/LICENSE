@@ -1,0 +1,21 @@
+Orbo website
+============
+
+Website content (text, screenshots, logo, and icons in this folder) is
+licensed under the Creative Commons Attribution 4.0 International License
+(CC BY 4.0): https://creativecommons.org/licenses/by/4.0/
+
+You may share and adapt the content for any purpose, provided you give
+appropriate credit to the Orbo project, link to the licence, and indicate
+if changes were made.
+
+The site's stylesheet and script (assets/css/orbo.css and assets/js/orbo.js)
+are part of Orbo's source code and are licensed under the GNU General
+Public License, version 3 (GPL-3.0). See LICENSE for the full licence text
+(the same file lives in the main Orbo source repository).
+
+The bundled Manrope font (assets/fonts/manrope_variable.ttf) is licensed
+under the SIL Open Font License, version 1.1; see
+assets/fonts/manrope_ofl.txt.
+
+"Orbo" and the Orbo logo are original marks of the Orbo project.
