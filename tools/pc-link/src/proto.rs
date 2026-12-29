@@ -119,6 +119,10 @@ impl HelloInfo {
         Ok(Self { name, id, eph, nonce })
     }
 
+    pub fn device_id(&self) -> String {
+        device_id(&self.id)
+    }
+
     pub fn to_hello(&self, pair: bool) -> HandshakeMsg {
         HandshakeMsg::Hello {
             v: PROTOCOL_VERSION,
@@ -353,6 +357,11 @@ impl<S> SecureStream<S> {
 
     pub fn into_inner(self) -> S {
         self.inner
+    }
+
+    /// Mutable access to the transport, e.g. to change socket timeouts.
+    pub fn get_mut(&mut self) -> &mut S {
+        &mut self.inner
     }
 }
 
