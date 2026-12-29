@@ -241,9 +241,9 @@ target); automatic catalog subscriptions or update checks.
    (`ae37b95`).
 5. ✅ `flash` (fastboot parsing/getvar, product/unlock/confirmation gates,
    fake-fastboot CLI E2E) + tests (`c94ba4b`).
-6. Docs/status: ECOSYSTEM §6/§7, README, Internet register note if wording
-   changes, website roadmap + verification/republish, PLAN status — this
-   step.
+6. ✅ Docs/status: ECOSYSTEM §6/§7, README, Internet register note if wording
+   changes, website roadmap + verification/republish, PLAN status
+   (`e5dbb07`; site `6728e3c`).
 7. Final checks and honest untested list.
 
 ## Step log
@@ -275,7 +275,21 @@ target); automatic catalog subscriptions or update checks.
   `os-manifest-generic.json[.sig]` fixture (no product restriction). Unit
   tests + fake `fastboot.cmd` CLI tests. 93 tests. Release build:
   `orbo-installer.exe` 0.54 MB (`opt-level = "s"`, LTO, stripped).
-- **Step 6** — this docs/website update.
+- **Step 6 (`e5dbb07`, site `6728e3c`)** — docs/website update: ECOSYSTEM
+  (§6 status, summary + build-order rows, Internet register, phase table),
+  README (Installer section, roadmap row, not-tested-yet list, layout),
+  website (`index.html` roadmap lede/shipped card/Next card now OS-only,
+  `roadmap.html` meta/lede/phase 6 row/not-tested bullets, `apps.html`
+  keep-reading card, `privacy.html` Installer internet-register row +
+  new “The Installer” section), `website/PLAN.md` item 9.
+  Verification: `site-static-check.mjs` PASS (5 pages, 0 problems, no
+  external refs); 14-job headless-Edge matrix (privacy/index/roadmap/apps
+  at 1440/390/320, light/dark, JS off, contrast) PASS — no overflow, no
+  external requests, font loaded, no broken images, no small controls, no
+  overlaps, no console errors, min contrast 6.57:1; visual check of the new
+  privacy section. `site-http-live.mjs` PASS: all 29 published files +
+  404 behaviour byte-matched live at
+  <https://jojin1709.github.io/orbo-site/> (attempt 2, after Pages deploy).
 
 ## Verified / not verified
 

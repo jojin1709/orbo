@@ -173,8 +173,14 @@ its own.
    installer row rewritten from planned to shipped; new “The Installer”
    section with download/verify/sideload/flash rules; Store lede now says
    the one Orbo *app* that talks to an external server). No layout/CSS
-   changes. Verification: static audit PASS; live content check after
-   republishing to `orbo-site`.
+   changes. Verification: static audit PASS (5 pages, 0 problems, no
+   external refs); 14-job headless-Edge matrix (1440/390/320, light/dark,
+   JS off, contrast on privacy/index/roadmap) all pass — no overflow, no
+   external requests, font loaded, no broken images, no small controls, no
+   overlaps, no console errors, min contrast 6.57:1; visual check of the
+   new privacy section. Republished to `orbo-site` (`6728e3c`) and all 29
+   published files + 404 behaviour verified byte-matched live at
+   <https://jojin1709.github.io/orbo-site/>.
 
 ## Out of scope (v1)
 
