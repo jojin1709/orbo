@@ -1,0 +1,11 @@
+{
+  "format": "orbo-os-image/v1",
+  "name": "Orbo OS test image",
+  "version": "0.1",
+  "imageName": "dummy-system.img",
+  "sha256": "b7334dd1ec16d37dea26d574d23f09da6a898c9786b79d13fcf67a8133f76d2a",
+  "size": 4096,
+  "products": ["orbo_test"],
+  "imageUrl": "https://example.invalid/orbo-os/dummy-system.img",
+  "notes": "Test fixture only; not a real OS image."
+}

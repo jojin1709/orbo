@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "updated": "2026-12-29",
+  "apps": [
+    {
+      "package": "org.orbo.demo",
+      "name": "Orbo Demo",
+      "versionName": "1.0",
+      "apkUrl": "https://example.invalid/apks/org.orbo.demo-1.0.apk",
+      "sha256": "2d91cac9246ea9f11939b47308360f0c8e8be87db686dc3c1d1dcbf91eb054cf",
+      "permissions": ["none"],
+      "notes": "Test fixture only; not a real APK."
+    }
+  ]
+}

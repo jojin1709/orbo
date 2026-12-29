@@ -1,0 +1,29 @@
+[package]
+name = "orbo-installer"
+version = "1.0.0"
+edition = "2021"
+description = "Orbo Installer — verify, sideload and flash Orbo releases (no telemetry)"
+license = "GPL-3.0-only"
+
+[lib]
+name = "orbo_installer"
+path = "src/lib.rs"
+
+[[bin]]
+name = "orbo-installer"
+path = "src/main.rs"
+
+[dependencies]
+p256 = "0.13.2"
+sha2 = "0.10.9"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+base64 = "0.22.1"
+hex = "0.4.3"
+
+[profile.release]
+opt-level = "s"
+strip = true
+lto = true
+codegen-units = 1
+panic = "abort"
