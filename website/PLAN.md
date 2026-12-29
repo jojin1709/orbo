@@ -4,15 +4,16 @@ Phase 4 of [`ECOSYSTEM.md`](../ECOSYSTEM.md), section 5. Static site source
 lives in `website/` inside this repo; it is **not published** until the two
 decision gates below are answered.
 
-## Decision gates (before any public push)
+## Decision gates (answered 2026-12-28)
 
 1. **Public channel (ECOSYSTEM open decision #1):** GitHub Pages cannot serve
-   the private `orbo` repo on a free plan. Recommended: a small public
+   the private `orbo` repo on a free plan. **Decided:** a small public
    `orbo-site` repo holding only the published site (copy of `website/`
    without `PLAN.md`), Pages from `main` root, no custom domain for now.
-2. **Licence (open decision #5):** a licence must be chosen before any public
-   repo or store listing. Site content and (later) the source code are
-   separate choices. No `LICENSE` file is added until decided.
+2. **Licence (ECOSYSTEM open decision #5):** **Decided:** GPL-3.0 for the
+   Orbo source code; CC BY 4.0 for website content. `LICENSE` files record
+   both; publishing to `orbo-site` still happens only in the final gated
+   step after local verification.
 
 ## Hard rules (non-negotiable)
 

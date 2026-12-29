@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" role="img" aria-label="Orbo Messages">
+  <rect width="108" height="108" rx="16" fill="#F5F3EE"/>
+  <!-- Coral speech bubble with off-white lines. -->
+  <path fill="#FF6B57" d="M26,30h56a8,8 0 0 1 8,8v28a8,8 0 0 1 -8,8H50L34,88V74h-8a8,8 0 0 1 -8,-8V38a8,8 0 0 1 8,-8Z"/>
+  <path fill="#F5F3EE" d="M34,48h40v6H34Z"/>
+  <path fill="#F5F3EE" d="M34,60h26v6H34Z"/>
+</svg>

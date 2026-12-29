@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Orbo — Find anything, launch faster.</title>
+  <meta name="description" content="Orbo is an original Android launcher: flat coral shapes, calm typography, and your most-used apps always within reach. No analytics, ads, or Google Play services.">
+  <meta name="theme-color" content="#F5F3EE" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+  <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/css/orbo.css">
+  <script>try{var t=localStorage.getItem("orbo-theme");if(t==="dark"||t==="light")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+  <script src="assets/js/orbo.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="index.html">
+        <img src="assets/logo.svg" width="40" height="40" alt="">
+        <span>Orbo</span>
+      </a>
+      <nav class="site-nav" aria-label="Primary">
+        <ul class="nav-list">
+          <li><a href="index.html" aria-current="page">Home</a></li>
+          <li><a href="apps.html">Apps</a></li>
+          <li><a href="privacy.html">Privacy</a></li>
+          <li><a href="roadmap.html">Roadmap</a></li>
+        </ul>
+      </nav>
+      <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch to dark theme" title="Switch to dark theme">
+        <svg class="icon-moon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false">
+          <path d="M20.5 14.5A8.5 8.5 0 1 1 9.5 3.5a7 7 0 0 0 11 11Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+        </svg>
+        <svg class="icon-sun" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false">
+          <circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2"/>
+          <path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero">
+      <div class="hero-circles" aria-hidden="true">
+        <span class="circle-coral"></span>
+        <span class="circle-warm"></span>
+      </div>
+      <div class="container hero-inner">
+        <div class="hero-copy">
+          <p class="eyebrow">An original Android launcher</p>
+          <h1>Find anything,<br>launch faster.</h1>
+          <p class="lede">Flat coral shapes, calm typography, and your most-used apps always within reach. Orbo is designed to look like itself — not stock Android, LineageOS, or iOS.</p>
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="apps.html">Explore the apps</a>
+            <a class="btn btn-secondary" href="privacy.html">Privacy by design</a>
+          </div>
+          <p class="note">Emulator-verified v1 · real-phone QA pending · No analytics, ads, or Google Play services</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="features-title">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">The launcher</p>
+            <h2 id="features-title">Less clutter. More reach.</h2>
+            <p class="lede">Everything you need on the home screen, and nothing that gets in the way.</p>
+          </div>
+        </div>
+        <div class="grid grid-4">
+          <article class="card">
+            <span class="card-number" aria-hidden="true">1</span>
+            <h3>Home, minus the clutter</h3>
+            <p>A time-aware greeting and date sit over large cropped coral circles. Your most-used apps wait at the bottom, counted only on this device.</p>
+          </article>
+          <article class="card">
+            <span class="card-number" aria-hidden="true">2</span>
+            <h3>Swipe up to search</h3>
+            <p>Swipe up or tap the 8px search bar. The keyboard opens itself, results filter as you type, and Enter launches the top match.</p>
+          </article>
+          <article class="card">
+            <span class="card-number" aria-hidden="true">3</span>
+            <h3>Half-circle app dial</h3>
+            <p>Tap or drag the coral corner handle and your apps fan out on an arc — 56px tiles, one tap away. Back or a tap outside closes it.</p>
+          </article>
+          <article class="card">
+            <span class="card-number" aria-hidden="true">4</span>
+            <h3>A real Home app</h3>
+            <p>Set Orbo as your default Home from its own Settings. Back never closes it, and a shortcut to Phone Settings is always one tap away.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="apps-title">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">The ecosystem</p>
+            <h2 id="apps-title">Seven apps, one calm design</h2>
+            <p class="lede">A launcher and six everyday tools, each a separate APK built on the same design kit. Every one is emulator-verified; real-phone QA is still pending.</p>
+          </div>
+          <a class="text-link" href="apps.html">All app details →</a>
+        </div>
+        <div class="grid grid-3">
+          <a class="app-card" href="apps.html#launcher">
+            <img class="app-icon" src="assets/icons/launcher.svg" width="56" height="56" alt="">
+            <h3>Orbo Launcher</h3>
+            <p>The original launcher: greeting, search, app dial, and most-used apps.</p>
+            <div class="app-meta"><span class="tag tag-coral">Shipped</span><span class="tag tag-quiet">No internet permission</span></div>
+          </a>
+          <a class="app-card" href="apps.html#notes">
+            <img class="app-icon" src="assets/icons/notes.svg" width="56" height="56" alt="">
+            <h3>Orbo Notes</h3>
+            <p>Local notes with search, pin, undo delete, and SAF JSON export and import.</p>
+            <div class="app-meta"><span class="tag tag-coral">Shipped</span><span class="tag tag-quiet">No permissions</span></div>
+          </a>
+          <a class="app-card" href="apps.html#files">
+            <img class="app-icon" src="assets/icons/files.svg" width="56" height="56" alt="">
+            <h3>Orbo Files</h3>
+            <p>SAF-only file manager: browse, search, sort, rename, verified copy and move.</p>
+            <div class="app-meta"><span class="tag tag-coral">Shipped</span><span class="tag tag-quiet">No permissions</span></div>
+          </a>
+          <a class="app-card" href="apps.html#gallery">
+            <img class="app-icon" src="assets/icons/gallery.svg" width="56" height="56" alt="">
+            <h3>Orbo Gallery</h3>
+            <p>Photos and videos by month, albums by folder, and a zero-permission folder fallback.</p>
+            <div class="app-meta"><span class="tag tag-coral">Shipped</span><span class="tag tag-quiet">Permission at need</span></div>
+          </a>
+          <a class="app-card" href="apps.html#dialer">
+            <img class="app-icon" src="assets/icons/dialer.svg" width="56" height="56" alt="">
+            <h3>Orbo Dialer</h3>
+            <p>Zero-permission dial pad, plus optional contacts and recents requested only when needed.</p>
+            <div class="app-meta"><span class="tag tag-coral">Shipped</span><span class="tag tag-quiet">Permission at need</span></div>
+          </a>
+          <a class="app-card" href="apps.html#messages">
+            <img class="app-icon" src="assets/icons/messages.svg" width="56" height="56" alt="">
+            <h3>Orbo Messages</h3>
+            <p>Read-only SMS conversations with search and a reply hand-off to your default SMS app.</p>
+            <div class="app-meta"><span class="tag tag-coral">Shipped</span><span class="tag tag-quiet">Permission at need</span></div>
+          </a>
+          <a class="app-card" href="apps.html#store">
+            <img class="app-icon" src="assets/icons/store.svg" width="56" height="56" alt="">
+            <h3>Orbo Store</h3>
+            <p>A user-configured, ECDSA-signed catalog with SHA-256 verified, user-initiated downloads.</p>
+            <div class="app-meta"><span class="tag tag-coral">Shipped</span><span class="tag tag-quiet">Only app with INTERNET</span></div>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="screens-title">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">A look inside</p>
+            <h2 id="screens-title">Light, dark, and always flat</h2>
+            <p class="lede">Screens from the <code>orbo-test</code> emulator with dummy data. The same three colours — off-white, black, coral — in both themes.</p>
+          </div>
+        </div>
+        <div class="shots">
+          <figure class="shot">
+            <img src="assets/screens/launcher-light.png" width="1080" height="2400" loading="lazy" alt="Orbo Launcher home screen in light mode: greeting, search bar, cropped coral circles, and a coral dial handle.">
+            <figcaption>Launcher — light<span>Greeting, search, coral dial handle</span></figcaption>
+          </figure>
+          <figure class="shot">
+            <img src="assets/screens/launcher-dark.png" width="1080" height="2400" loading="lazy" alt="Orbo Launcher home screen in dark mode on a true black background with coral circles.">
+            <figcaption>Launcher — dark<span>True black, same coral</span></figcaption>
+          </figure>
+          <figure class="shot">
+            <img src="assets/screens/notes-light.png" width="1080" height="2400" loading="lazy" alt="Orbo Notes list with a search bar, two notes, a pin icon, and a coral add button.">
+            <figcaption>Orbo Notes<span>Search, pin, local storage</span></figcaption>
+          </figure>
+          <figure class="shot">
+            <img src="assets/screens/files-browse.png" width="1080" height="2400" loading="lazy" alt="Orbo Files showing the OrboTest folder with subfolders and a text file.">
+            <figcaption>Orbo Files<span>Folders you choose, nothing else</span></figcaption>
+          </figure>
+          <figure class="shot">
+            <img src="assets/screens/gallery-timeline.png" width="1080" height="2400" loading="lazy" alt="Orbo Gallery timeline showing a grid of six images grouped under December 2026.">
+            <figcaption>Orbo Gallery<span>Timeline grouped by month</span></figcaption>
+          </figure>
+          <figure class="shot">
+            <img src="assets/screens/dialer-pad.png" width="1080" height="2400" loading="lazy" alt="Orbo Dialer dial pad with the number 123 456 7890 entered and a coral Call button.">
+            <figcaption>Orbo Dialer<span>Zero-permission dial pad</span></figcaption>
+          </figure>
+          <figure class="shot">
+            <img src="assets/screens/messages-empty.png" width="1080" height="2400" loading="lazy" alt="Orbo Messages empty state with a search bar and the message No conversations to show.">
+            <figcaption>Orbo Messages<span>Read-only conversations</span></figcaption>
+          </figure>
+          <figure class="shot">
+            <img src="assets/screens/store-catalog.png" width="1080" height="2400" loading="lazy" alt="Orbo Store showing a signed test catalog with a Dummy App entry and a Download and install button.">
+            <figcaption>Orbo Store<span>Signed catalog, verified download</span></figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="privacy-title">
+      <div class="container">
+        <div class="split">
+          <div class="split-copy">
+            <p class="eyebrow">Private by construction</p>
+            <h2 id="privacy-title">No analytics. No ads. No accounts.</h2>
+            <p class="lede">Orbo apps ask for nothing they do not need, and keep working when you say no. Only one app in the whole ecosystem declares the internet permission — the Store — and it downloads only when you tap.</p>
+            <p><a class="text-link" href="privacy.html">Read the full privacy rules →</a></p>
+          </div>
+          <div class="stats">
+            <div class="stat"><strong>1</strong><span>Orbo app with declared INTERNET: the Store, for user-initiated catalog and APK downloads only.</span></div>
+            <div class="stat"><strong>0</strong><span>analytics, trackers, ads, accounts, or Google Play services in any Orbo app.</span></div>
+            <div class="stat"><strong>0</strong><span>cookies, beacons, or third-party requests on this website.</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="roadmap-title">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">Where it stands</p>
+            <h2 id="roadmap-title">Built in dependency order</h2>
+            <p class="lede">Launcher, design kit, five core apps, and the Store client with its catalog tool are built and emulator-verified. The website is being prepared now; PC Link, the Installer, and the OS come next.</p>
+          </div>
+          <a class="text-link" href="roadmap.html">See the full roadmap →</a>
+        </div>
+        <div class="grid grid-3">
+          <article class="card">
+            <span class="tag tag-coral">Shipped</span>
+            <h3>Launcher, Design Kit, five core apps</h3>
+            <p>Notes, Files, Gallery, Dialer, and Messages — separate APKs on one shared design kit, all emulator-verified.</p>
+          </article>
+          <article class="card">
+            <span class="tag tag-coral">Shipped</span>
+            <h3>Store client + catalog tool</h3>
+            <p>Signed static catalog, offline ECDSA tooling, and verified installer hand-off. Public hosting and the production signing key are still ahead.</p>
+          </article>
+          <article class="card">
+            <span class="tag">Next</span>
+            <h3>Website, PC Link, Installer, OS</h3>
+            <p>This site is pending publication. Then: USB-first PC Link, the Rust Installer, and a LineageOS GSI validated with a prebuilt image first.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>
+        <a class="footer-brand" href="index.html">
+          <img src="assets/logo.svg" width="32" height="32" alt="">
+          <span>Orbo</span>
+        </a>
+        <p class="footer-note">An independent project, not affiliated with Google, LineageOS, or Apple.</p>
+      </div>
+      <nav class="footer-nav" aria-label="Footer">
+        <a href="index.html" aria-current="page">Home</a>
+        <a href="apps.html">Apps</a>
+        <a href="privacy.html">Privacy</a>
+        <a href="roadmap.html">Roadmap</a>
+      </nav>
+      <p class="footer-legal">Code GPL-3.0 · Site content CC BY 4.0 · Manrope SIL OFL 1.1 · No cookies or analytics.</p>
+    </div>
+  </footer>
+</body>
+</html>

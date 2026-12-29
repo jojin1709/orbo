@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" role="img" aria-label="Orbo Dialer">
+  <rect width="108" height="108" rx="16" fill="#F5F3EE"/>
+  <!-- Coral handset with an off-white orbit dot. -->
+  <path fill="#FF6B57" d="M34,26c-5,0 -9,4 -9,9 0,27 22,49 49,49 5,0 9,-4 9,-9V65c0,-4 -3,-8 -8,-8H65c-4,0 -7,3 -8,6l-2,5c-11,-5 -20,-14 -25,-25l5,-2c3,-1 6,-4 6,-8V35c0,-5 -4,-9 -7,-9Z"/>
+  <circle cx="72" cy="37" r="7" fill="#F5F3EE"/>
+</svg>
