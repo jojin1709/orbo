@@ -1,9 +1,10 @@
 # Orbo Website — PLAN
 
 Phase 4 of [`ECOSYSTEM.md`](../ECOSYSTEM.md), section 5. Static site source
-lives in `website/` inside this repo. **Status (2026-12-29): Steps 1–4
-done and verified locally; Step 5 (publish to the public `orbo-site` Pages
-repo) is next.**
+lives in `website/` inside this repo. **Status (2026-12-29): all steps done.**
+Built and verified locally, then published to the public `orbo-site` repo
+(GitHub Pages, `main` root) and verified live at
+<https://jojin1709.github.io/orbo-site/>.
 
 ## Decision gates (answered 2026-12-28)
 
@@ -100,9 +101,11 @@ eight screenshots; each app row on `apps.html` shows its own.
    external requests, headless-browser screenshots (desktop + mobile, light
    + dark), overflow/contrast/tap-target checks, no-JS check, docs update
    (README + ECOSYSTEM status). Commit + push.
-5. **Publish (separate, gated on decisions #1 and #5):** create public
-   `orbo-site` repo, push site (without PLAN.md), enable GitHub Pages,
-   verify live URL. **Not done until the gates are answered.**
+5. **Publish (separate, gated on decisions #1 and #5 — both answered):**
+   create public `orbo-site` repo, push site (without PLAN.md), enable
+   GitHub Pages, verify live URL. **Done 2026-12-29:**
+   <https://jojin1709.github.io/orbo-site/>. To redeploy, copy `website/`
+   minus `PLAN.md` into `orbo-site` and push to `main`.
 
 ## Out of scope (v1)
 

@@ -4,8 +4,8 @@ Status: **proposal + live status (updated 2026-12-29).** Shipped so far:
 Launcher v1, `:design-kit`, **all five core apps** — **Notes**, **Files**,
 **Gallery**, **Dialer**, **Messages** — the **Store client + catalog
 signing tool** (`apps/store`, `tools/catalog`), and the **static website**
-(`website/`, built and verified locally; publication to the public
-`orbo-site` Pages repo pending). All apps emulator-verified, full
+(`website/`, published at <https://jojin1709.github.io/orbo-site/> from the
+public `orbo-site` Pages repo). All apps emulator-verified, full
 real-phone QA pending (Dialer's dial pad was also checked on `SM-A032F`,
 no calls placed). Installer, PC Link, and OS are still proposals below, in
 dependency order. Licences decided: GPL-3.0 for source code, CC BY 4.0 for
@@ -325,17 +325,20 @@ of need with a working denied-state.
   repo holding only the published `website/` copy (no `PLAN.md`), Pages from
   `main` root, no custom domain for now. Content licence: CC BY 4.0 (site
   CSS/JS are code under GPL-3.0).
-- **Status (2026-12-29):** built locally as `website/` — `index.html`,
+- **Status (2026-12-29):** built as `website/` — `index.html`,
   `apps.html`, `privacy.html`, `roadmap.html`, `404.html`; self-hosted
   Manrope + OFL; original SVG icons from the app vector drawables; emulator
   screenshots with dummy data; light/dark themes with system default and an
   optional `orbo-theme` toggle; no analytics, cookies, beacons, ads, GMS, or
   third-party requests; content and navigation work with JavaScript off.
-  Verified locally in headless Chromium/Edge (1440px + 390px, light + dark,
-  JS on + off): all pages and 28 files return 200 under the `/orbo-site/`
-  prefix, zero external requests, no horizontal overflow, all images load,
-  contrast ≥ 6.27:1, no console errors. **Not yet published; Firefox,
-  Safari, and physical-phone checks not done.**
+  **Published at <https://jojin1709.github.io/orbo-site/>** (public
+  `orbo-site` repo, copy of `website/` without `PLAN.md`, Pages from `main`
+  root, HTTPS enforced). Verified locally in headless Chromium/Edge (1440px
+  + 390px, light + dark, JS on + off): all pages and 28 files return 200
+  under the `/orbo-site/` prefix, zero external requests, no horizontal
+  overflow, all images load, contrast ≥ 6.27:1, no console errors; the live
+  deployment was checked the same way plus its 404 page. **Firefox, Safari,
+  and physical-phone checks are not done; no CI.**
 
 ## 6. Installer
 
@@ -442,7 +445,7 @@ must not touch the network.
 | 1 | Launcher v1 (Steps D–H) | Phase 0 |
 | 2 | Core apps: Notes + Files + Gallery + Dialer + Messages (all done) | Phase 0 (+ device for role apps) |
 | 3 | Store: catalog format → generator → client (done); signed releases + public hosting pending | Signed releases from phases 1–2 |
-| 4 | Website (public Pages repo decided: `orbo-site`) | Release artifacts from phase 3 |
+| 4 | Website — built locally, published to `main`/root of the public `orbo-site` Pages repo (https://jojin1709.github.io/orbo-site/) | Release artifacts from phase 3 |
 | 5 | PC Link: USB phase, then LAN phase | Phase 0 (phone UI), protocol spec |
 | 6 | Installer (verify/flash/sideload) | Phase 3 artifacts, phase 7 images |
 | 7 | OS: prebuilt-GSI validation → full source build on a Linux builder | Phases 0–3 stable; §7 hardware gate |
@@ -451,8 +454,9 @@ must not touch the network.
 
 1. ~~Store/Website public channel~~ **Answered (2026-12-28):** separate
    public `orbo-site` Pages repo (website-only copy, `main` root, no custom
-   domain for now). Public hosting of signed release artifacts/catalogs is
-   still pending (production Store key ceremony + hosting).
+   domain) — the site is now live at <https://jojin1709.github.io/orbo-site/>.
+   Public hosting of signed release artifacts/catalogs is still pending
+   (production Store key ceremony + hosting).
 2. PC Link notification scope (files-only v1 recommended) and pairing crypto
    choice. — **Open**
 3. Dialer/Messages role obligations review (default-app responsibilities)

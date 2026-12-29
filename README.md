@@ -48,7 +48,7 @@
 - **One bundled font** — Manrope (variable, OFL) ships inside the app. No downloads at runtime.
 - **Original app icon** — coral orbit mark (adaptive icon), no stock artwork.
 
-<sub>Built and verified on an emulator only — see <a href="#what-is-not-tested-yet">What is not tested yet</a>. Widgets, folders, and icon packs are out of scope for v1. All five core apps plus **Orbo Store** are shipped, and the zero-tracking **website** is built and verified locally in `website/` (see below; public Pages publication pending). The wider ecosystem (Installer, PC Link, OS…) is a proposal in <a href="ECOSYSTEM.md">ECOSYSTEM.md</a>.</sub>
+<sub>Built and verified on an emulator only — see <a href="#what-is-not-tested-yet">What is not tested yet</a>. Widgets, folders, and icon packs are out of scope for v1. All five core apps plus **Orbo Store** are shipped, and the zero-tracking **website** is live at <a href="https://jojin1709.github.io/orbo-site/">jojin1709.github.io/orbo-site</a> (source: `website/`). The wider ecosystem (Installer, PC Link, OS…) is a proposal in <a href="ECOSYSTEM.md">ECOSYSTEM.md</a>.</sub>
 
 ---
 
@@ -67,9 +67,11 @@ All core apps are separate APKs on `:design-kit`, with **no `INTERNET` permissio
 
 ---
 
-## Website (built locally; not published yet)
+## Website (published)
 
-`website/` is a static, zero-tracking project site on the same design tokens as the apps: self-hosted **Manrope** + OFL, original app icons, emulator screenshots with dummy data, light/dark themes (system default), and one optional script for the theme toggle. No analytics, cookies, beacons, ads, GMS, or third-party fonts/scripts/CSS/images — every resource is same-origin, and all content and navigation work with JavaScript disabled.
+**Live at <https://jojin1709.github.io/orbo-site/>** — a static, zero-tracking project site on the same design tokens as the apps: self-hosted **Manrope** + OFL, original app icons, emulator screenshots with dummy data, light/dark themes (system default), and one optional script for the theme toggle. No analytics, cookies, beacons, ads, GMS, or third-party fonts/scripts/CSS/images — every resource is same-origin, and all content and navigation work with JavaScript disabled.
+
+The source is `website/` in this repo; the published site is a copy of `website/` without `PLAN.md` in the separate public [`orbo-site`](https://github.com/jojin1709/orbo-site) repo, served by GitHub Pages from `main` root (free Pages cannot serve this private repo).
 
 | Page | What it covers |
 | :--- | :--- |
@@ -81,7 +83,7 @@ All core apps are separate APKs on `:design-kit`, with **no `INTERNET` permissio
 
 Preview locally from `E:\orbo` (any static server works), for example `node E:\dev\temp\site-serve.mjs E:\orbo\website 8123` or `python -m http.server 8123 --directory website` when Python is available; the site uses relative links so it works at a domain root or under `/orbo-site/`.
 
-**Publication is pending:** the public channel is a separate public `orbo-site` repo served by GitHub Pages from `main` root (free Pages cannot serve this private repo), holding only the published `website/` copy without `PLAN.md`. Plan and decisions: [`website/PLAN.md`](website/PLAN.md).
+**To redeploy:** copy `website/` (everything except `PLAN.md`) into a clone of `orbo-site` and push to `main`; Pages rebuilds automatically. Plan and decisions: [`website/PLAN.md`](website/PLAN.md).
 
 ---
 
@@ -176,7 +178,7 @@ On the author's machine everything lives on `E:` — SDK in `E:\dev\android-sdk`
 | D | Orbo Dialer (`apps/dialer`, zero-permission `ACTION_DIAL` pad, optional contacts/recents) | ✅ Done (emulator + phone pad verified) |
 | M | Orbo Messages (`apps/messages`, read-only SMS viewer, `ACTION_SENDTO` reply) | ✅ Done (emulator-verified) |
 | S | Orbo Store (`apps/store` + `tools/catalog`, signed catalog, SHA-256 verified download) | ✅ Done (emulator-verified against local catalog) |
-| W | Website (`website/`, static zero-tracking site, GPL-3.0 code / CC BY 4.0 content) | ✅ Built + locally verified; publication to `orbo-site` pending |
+| W | Website (`website/`, static zero-tracking site, GPL-3.0 code / CC BY 4.0 content) | ✅ Published at <https://jojin1709.github.io/orbo-site/> (source `website/`, public `orbo-site` Pages repo) |
 
 Details and decisions live in [`PLAN.md`](PLAN.md), [`ECOSYSTEM.md`](ECOSYSTEM.md), and each app's `PLAN.md`. Work happens in small steps — each one builds, fixes, and commits before the next begins.
 
@@ -192,7 +194,7 @@ Honest list — everything in Features was verified on the `orbo-test` **emulato
 - **Animations-off toggle** — the code reads the system animator scale and uses 0 ms when it's off; the toggle itself wasn't flipped during testing.
 - **Android Studio** — installed under `E:\dev\android-studio` with config/cache/plugins/logs redirected to `E:\dev`, but never launched.
 - **Notes, Files, Gallery, Dialer, Messages, and Store on a real phone** — only Dialer's dial pad has been phone-checked so far (no calls placed; contacts/call-log permissions denied); full real-phone QA is pending. Gallery's video playback path has no dummy-video test yet, Dialer/Messages default roles, in-call UI, and SMS sending are not implemented in v1, and Store was tested only against a local signed catalog (no public hosting or production signing key yet).
-- **Website** — the static site in `website/` was verified locally in headless Chromium/Edge (via the Chrome DevTools Protocol) at 1440px desktop and 390px mobile widths in light and dark: all five pages return 200, no external requests, no horizontal overflow, self-hosted Manrope loads, all images load, every visible control is at least 44px tall outside prose (nav/buttons/toggle are 48px), text/background contrast is at least 6.27:1, the theme toggle persists only `orbo-theme` and is hidden when scripts are off, and with JavaScript disabled every page follows the system colour scheme. It has **not** been tested in Firefox, Safari, or on a physical phone, and it is **not published yet** (the `orbo-site` Pages repo comes next).
+- **Website** — the static site in `website/` is live at <https://jojin1709.github.io/orbo-site/>. It was verified locally in headless Chromium/Edge (via the Chrome DevTools Protocol) at 1440px desktop and 390px mobile widths in light and dark: all pages and 28 files return 200, no external requests, no horizontal overflow, self-hosted Manrope loads, all images load, every visible control is at least 44px tall outside prose (nav/buttons/toggle are 48px), text/background contrast is at least 6.27:1, the theme toggle persists only `orbo-theme` and is hidden when scripts are off, and with JavaScript disabled every page follows the system colour scheme. The live deployment was also checked in headless Chromium (desktop/mobile, light/dark, toggle, no-JS, and the 404 page for a missing path). It has **not** been tested in Firefox, Safari, or on a physical phone, and there is no CI.
 - **Installer, PC Link, and OS** in [`ECOSYSTEM.md`](ECOSYSTEM.md) are plans, not built software.
 
 ---
@@ -216,7 +218,7 @@ apps/dialer/                 # Orbo Dialer app (ACTION_DIAL + optional contacts/
 apps/messages/               # Orbo Messages app (read-only SMS viewer; see apps/messages/PLAN.md)
 apps/store/                  # Orbo Store client (declared INTERNET; see apps/store/PLAN.md)
 tools/catalog/               # Offline Java catalog signing tool (no private keys in repo)
-website/                     # Static zero-tracking site (see website/PLAN.md; not published yet)
+website/                     # Static zero-tracking site source (live: jojin1709.github.io/orbo-site; see website/PLAN.md)
 design/                      # reference mockups
 docs/assets/                 # logo + README screenshots
 LICENSE                      # GPL-3.0 source licence (website content: website/LICENSE, CC BY 4.0)
