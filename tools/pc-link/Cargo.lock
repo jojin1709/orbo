@@ -218,6 +218,7 @@ dependencies = [
  "hex",
  "hkdf",
  "hmac",
+ "libc",
  "rand_core",
  "serde",
  "serde_json",

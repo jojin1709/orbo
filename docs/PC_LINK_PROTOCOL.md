@@ -263,14 +263,22 @@ listening or the network path drops.
     16-hex-character device id, so a PC can recognise a phone it paired
     over USB)
   - The host target and A/AAAA records are whatever Android NSD emits.
-- **Desktop discovery.** `orbo-link discover [--timeout S]` and
-  `--lan` send one standard mDNS PTR query for `_orbolink._tcp.local`
-  from an ephemeral UDP port to the link-local multicast group
-  `224.0.0.251:5353`, repeating it once at 700 ms, and collect the unicast
-  answers (PTR, SRV, TXT, A/AAAA) for the timeout (default 3 s). It parses
-  compression pointers, ignores other services, prefers a non-loopback
-  IPv4 address, then non-link-local IPv6, and needs no fixed port, no
-  multicast group membership and no external service.
+- **Desktop discovery.** `orbo-link discover [--timeout S]` and `--lan`
+  browse with a small built-in mDNS client (no external service or daemon).
+  Per RFC 6762 the browser binds UDP port 5353 with address reuse (the port
+  is shared with other local mDNS software such as adb or browsers), joins
+  `224.0.0.251` on every active IPv4 interface, and sends a standard PTR
+  query for `_orbolink._tcp.local` out of each of those interfaces from
+  source port 5353, repeating it every 700 ms for the timeout (default
+  3 s). Android's NSD responder ignores queries from other source ports
+  and answers queries from 5353 with multicast response packets carrying
+  PTR, SRV, TXT and A/AAAA records, which the browser collects from the
+  group socket. If UDP 5353 cannot be bound at all it falls back to an
+  ephemeral port; answers then have to be unicast, which some responders
+  (including Android's) do not send, so discovery can come back empty.
+  The parser follows compression pointers, ignores other services and
+  queries, prefers a non-loopback IPv4 address, then non-link-local IPv6;
+  nothing outside the local network is contacted.
 - **Transport selection (CLI).** USB via `adb forward` is the default.
   `--lan` uses discovery and connects to the first / matching phone;
   `--endpoint host:port` dials a TCP address directly (advanced: a phone

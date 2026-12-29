@@ -1,18 +1,23 @@
 //! LAN transport discovery: a tiny mDNS (DNS-SD) browser for `_orbolink._tcp.local`.
 //!
-//! The phone advertises its TCP listener with Android NSD (mDNS). On the PC we
-//! send one standard mDNS query from an ephemeral UDP port to the link-local
-//! multicast group `224.0.0.251:5353`. RFC 6762 responders answer a query from
-//! a non-5353 port by unicast to the querier's source port, so no fixed port
-//! and no multicast group membership are needed. Only the user's local network
-//! is involved; nothing here contacts an external host.
+//! The phone advertises its TCP listener with Android NSD (mDNS). Following RFC
+//! 6762, the browse query is sent to the link-local multicast group
+//! `224.0.0.251:5353` **from UDP source port 5353**, and responders multicast
+//! their answers back to that group and port. Android's responder in particular
+//! ignores queries sent from other source ports, so the browser opens UDP 5353
+//! with address reuse (normal for mDNS: adb, browsers and printers share it),
+//! joins the group on every active IPv4 interface, and sends the query out of
+//! each of them. If port 5353 cannot be bound at all it falls back to an
+//! ephemeral port, which only standards-compliant unicast responders answer.
+//! Only the user's local network is involved; nothing here contacts an external
+//! host.
 //!
-//! This module has no external dependencies: it only parses the few DNS record
-//! types DNS-SD uses (PTR, SRV, TXT, A, AAAA) and ignores everything else.
+//! The parser only understands the few DNS record types DNS-SD uses (PTR, SRV,
+//! TXT, A, AAAA) and ignores everything else.
 
 use crate::ops::OpError;
 use std::collections::HashMap;
-use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, SocketAddrV4, UdpSocket};
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, SocketAddrV4};
 use std::time::{Duration, Instant};
 
 /// DNS-SD service type used by Orbo Link (must match the Android app).
@@ -333,23 +338,358 @@ fn pick_addr(addrs: &[IpAddr]) -> Option<IpAddr> {
         })
 }
 
-/// Sends a PTR query for `_orbolink._tcp.local` and collects unicast answers
-/// for up to `timeout`.
+/// Platform socket calls std does not expose: binding UDP 5353 with address
+/// reuse before bind, joining the multicast group and choosing the outgoing
+/// interface per send, plus listing the local IPv4 interface addresses.
+#[cfg(windows)]
+mod sys {
+    use std::io;
+    use std::net::{Ipv4Addr, UdpSocket};
+    use std::os::windows::io::{AsRawSocket, FromRawSocket, RawSocket};
+    use std::sync::Once;
+
+    const INVALID_SOCKET: usize = !0usize;
+    const AF_INET: i32 = 2;
+    const SOCK_DGRAM: i32 = 2;
+    const IPPROTO_UDP: i32 = 17;
+    const SOL_SOCKET: i32 = 0xFFFF;
+    const SO_REUSEADDR: i32 = 0x0004;
+    const IPPROTO_IP: i32 = 0;
+    const IP_ADD_MEMBERSHIP: i32 = 12;
+    const IP_MULTICAST_IF: i32 = 9;
+    const IP_MULTICAST_TTL: i32 = 10;
+
+    #[repr(C)]
+    struct InAddr {
+        s_addr: [u8; 4],
+    }
+
+    #[repr(C)]
+    struct SockAddrIn {
+        sin_family: u16,
+        sin_port: u16,
+        sin_addr: InAddr,
+        sin_zero: [u8; 8],
+    }
+
+    #[link(name = "ws2_32")]
+    extern "system" {
+        fn socket(af: i32, ty: i32, protocol: i32) -> usize;
+        fn bind(s: usize, name: *const SockAddrIn, namelen: i32) -> i32;
+        fn setsockopt(s: usize, level: i32, optname: i32, optval: *const u8, optlen: i32) -> i32;
+        fn closesocket(s: usize) -> i32;
+        fn WSAGetLastError() -> i32;
+    }
+
+    #[link(name = "iphlpapi")]
+    extern "system" {
+        fn GetIpAddrTable(table: *mut u8, size: *mut u32, order: i32) -> u32;
+    }
+
+    static WSA: Once = Once::new();
+
+    fn ensure_wsa() {
+        WSA.call_once(|| {
+            // Creating a std socket runs WSAStartup for the process.
+            let _ = UdpSocket::bind(("127.0.0.1", 0));
+        });
+    }
+
+    fn last_error() -> io::Error {
+        io::Error::from_raw_os_error(unsafe { WSAGetLastError() })
+    }
+
+    fn raw_setopt(sock: &UdpSocket, level: i32, name: i32, bytes: &[u8]) -> io::Result<()> {
+        let rc = unsafe {
+            setsockopt(
+                sock.as_raw_socket() as usize,
+                level,
+                name,
+                bytes.as_ptr(),
+                bytes.len() as i32,
+            )
+        };
+        if rc == 0 {
+            Ok(())
+        } else {
+            Err(last_error())
+        }
+    }
+
+    fn ip_mreq_bytes(multi: Ipv4Addr, iface: Ipv4Addr) -> [u8; 8] {
+        let mut out = [0u8; 8];
+        out[0..4].copy_from_slice(&multi.octets());
+        out[4..8].copy_from_slice(&iface.octets());
+        out
+    }
+
+    /// Binds 0.0.0.0:5353 when possible (shared with other mDNS software),
+    /// otherwise falls back to an ephemeral port. Returns `(socket, on_5353)`.
+    pub fn open_udp_bound() -> io::Result<(UdpSocket, bool)> {
+        ensure_wsa();
+        let handle = unsafe { socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP) };
+        if handle == INVALID_SOCKET {
+            return Err(last_error());
+        }
+        let on: i32 = 1;
+        let ttl: i32 = 255;
+        let reuse = unsafe { setsockopt(handle, SOL_SOCKET, SO_REUSEADDR, &on as *const i32 as *const u8, 4) };
+        let _ = unsafe { setsockopt(handle, IPPROTO_IP, IP_MULTICAST_TTL, &ttl as *const i32 as *const u8, 4) };
+        if reuse != 0 {
+            let e = last_error();
+            unsafe { closesocket(handle) };
+            return Err(e);
+        }
+        let mut bound = false;
+        let mut on_5353 = false;
+        for (port, want_mdns) in [(super::MDNS_PORT, true), (0u16, false)] {
+            let addr = SockAddrIn {
+                sin_family: AF_INET as u16,
+                sin_port: port.to_be(),
+                sin_addr: InAddr { s_addr: [0; 4] },
+                sin_zero: [0; 8],
+            };
+            if unsafe { bind(handle, &addr, std::mem::size_of::<SockAddrIn>() as i32) } == 0 {
+                bound = true;
+                on_5353 = want_mdns;
+                break;
+            }
+        }
+        if !bound {
+            let e = last_error();
+            unsafe { closesocket(handle) };
+            return Err(e);
+        }
+        Ok((unsafe { UdpSocket::from_raw_socket(handle as RawSocket) }, on_5353))
+    }
+
+    pub fn join_group(sock: &UdpSocket, iface: Ipv4Addr) -> io::Result<()> {
+        raw_setopt(sock, IPPROTO_IP, IP_ADD_MEMBERSHIP, &ip_mreq_bytes(super::MDNS_GROUP, iface))
+    }
+
+    pub fn set_multicast_if(sock: &UdpSocket, iface: Ipv4Addr) -> io::Result<()> {
+        // On Windows IP_MULTICAST_IF takes an ip_mreq with imr_interface set.
+        raw_setopt(sock, IPPROTO_IP, IP_MULTICAST_IF, &ip_mreq_bytes(Ipv4Addr::UNSPECIFIED, iface))
+    }
+
+    /// IPv4 addresses of all adapters, from GetIpAddrTable (iphlpapi).
+    pub fn local_ipv4_ifaces() -> Vec<Ipv4Addr> {
+        let mut size = 0u32;
+        unsafe { GetIpAddrTable(std::ptr::null_mut(), &mut size, 0) };
+        if size < 4 {
+            return Vec::new();
+        }
+        let mut buf = vec![0u8; size as usize];
+        let rc = unsafe { GetIpAddrTable(buf.as_mut_ptr(), &mut size, 0) };
+        if rc != 0 {
+            return Vec::new();
+        }
+        let count = u32::from_ne_bytes([buf[0], buf[1], buf[2], buf[3]]) as usize;
+        let mut out = Vec::new();
+        for i in 0..count {
+            // MIB_IPADDRROW is 24 bytes: dwAddr (network order), dwIndex, dwMask, ...
+            let off = 4 + i * 24;
+            if off + 4 > buf.len() {
+                break;
+            }
+            let ip = Ipv4Addr::new(buf[off], buf[off + 1], buf[off + 2], buf[off + 3]);
+            if super::usable_ipv4(ip) && !out.contains(&ip) {
+                out.push(ip);
+            }
+        }
+        out
+    }
+}
+
+#[cfg(unix)]
+mod sys {
+    use std::io;
+    use std::mem::{size_of, zeroed};
+    use std::net::{Ipv4Addr, UdpSocket};
+    use std::os::unix::io::{AsRawFd, FromRawFd};
+    use std::ptr;
+
+    fn cvt(rc: i32) -> io::Result<()> {
+        if rc == 0 {
+            Ok(())
+        } else {
+            Err(io::Error::last_os_error())
+        }
+    }
+
+    fn raw_setopt(sock: &UdpSocket, level: i32, name: i32, bytes: &[u8]) -> io::Result<()> {
+        let rc = unsafe {
+            libc::setsockopt(
+                sock.as_raw_fd(),
+                level,
+                name,
+                bytes.as_ptr() as *const libc::c_void,
+                bytes.len() as libc::socklen_t,
+            )
+        };
+        cvt(rc)
+    }
+
+    pub fn open_udp_bound() -> io::Result<(UdpSocket, bool)> {
+        let fd = unsafe { libc::socket(libc::AF_INET, libc::SOCK_DGRAM, libc::IPPROTO_UDP) };
+        if fd < 0 {
+            return Err(io::Error::last_os_error());
+        }
+        let on: libc::c_int = 1;
+        let on_bytes = unsafe { std::slice::from_raw_parts(&on as *const _ as *const u8, size_of::<libc::c_int>()) };
+        let _ = raw_setopt_fd(fd, libc::SOL_SOCKET, libc::SO_REUSEADDR, on_bytes);
+        // BSD/macOS need SO_REUSEPORT to share a bound UDP port; best effort.
+        #[cfg(any(target_os = "macos", target_os = "freebsd", target_os = "openbsd", target_os = "netbsd", target_os = "dragonfly"))]
+        {
+            let _ = raw_setopt_fd(fd, libc::SOL_SOCKET, libc::SO_REUSEPORT, on_bytes);
+        }
+        let ttl: u8 = 255;
+        let _ = raw_setopt_fd(fd, libc::IPPROTO_IP, libc::IP_MULTICAST_TTL, std::slice::from_ref(&ttl));
+
+        let mut bound = false;
+        let mut on_5353 = false;
+        for (port, want_mdns) in [(super::MDNS_PORT, true), (0u16, false)] {
+            let mut addr: libc::sockaddr_in = unsafe { zeroed() };
+            addr.sin_family = libc::AF_INET as _;
+            addr.sin_port = port.to_be();
+            addr.sin_addr = libc::in_addr { s_addr: 0 };
+            let rc = unsafe {
+                libc::bind(
+                    fd,
+                    &addr as *const libc::sockaddr_in as *const libc::sockaddr,
+                    size_of::<libc::sockaddr_in>() as libc::socklen_t,
+                )
+            };
+            if rc == 0 {
+                bound = true;
+                on_5353 = want_mdns;
+                break;
+            }
+        }
+        if !bound {
+            let e = io::Error::last_os_error();
+            unsafe { libc::close(fd) };
+            return Err(e);
+        }
+        Ok((unsafe { UdpSocket::from_raw_fd(fd) }, on_5353))
+    }
+
+    fn raw_setopt_fd(fd: i32, level: i32, name: i32, bytes: &[u8]) -> io::Result<()> {
+        let rc = unsafe {
+            libc::setsockopt(
+                fd,
+                level,
+                name,
+                bytes.as_ptr() as *const libc::c_void,
+                bytes.len() as libc::socklen_t,
+            )
+        };
+        cvt(rc)
+    }
+
+    fn in_addr_bytes(ip: Ipv4Addr) -> [u8; 4] {
+        // s_addr holds the address in network byte order (the four octets).
+        ip.octets()
+    }
+
+    pub fn join_group(sock: &UdpSocket, iface: Ipv4Addr) -> io::Result<()> {
+        let mut bytes = [0u8; 8];
+        bytes[0..4].copy_from_slice(&in_addr_bytes(super::MDNS_GROUP));
+        bytes[4..8].copy_from_slice(&in_addr_bytes(iface));
+        raw_setopt(sock, libc::IPPROTO_IP, libc::IP_ADD_MEMBERSHIP, &bytes)
+    }
+
+    pub fn set_multicast_if(sock: &UdpSocket, iface: Ipv4Addr) -> io::Result<()> {
+        raw_setopt(sock, libc::IPPROTO_IP, libc::IP_MULTICAST_IF, &in_addr_bytes(iface))
+    }
+
+    /// IPv4 addresses of the up interfaces, from getifaddrs.
+    pub fn local_ipv4_ifaces() -> Vec<Ipv4Addr> {
+        let mut out = Vec::new();
+        let mut head: *mut libc::ifaddrs = ptr::null_mut();
+        if unsafe { libc::getifaddrs(&mut head) } != 0 {
+            return out;
+        }
+        let mut cur = head;
+        while !cur.is_null() {
+            let ifa = unsafe { &*cur };
+            cur = ifa.ifa_next;
+            if ifa.ifa_addr.is_null() || (ifa.ifa_flags & libc::IFF_UP as u32) == 0 {
+                continue;
+            }
+            let sa = unsafe { &*ifa.ifa_addr };
+            if sa.sa_family as i32 != libc::AF_INET {
+                continue;
+            }
+            let sin = unsafe { &*(ifa.ifa_addr as *const libc::sockaddr_in) };
+            let ip = Ipv4Addr::from(sin.sin_addr.s_addr.to_ne_bytes());
+            if super::usable_ipv4(ip) && !out.contains(&ip) {
+                out.push(ip);
+            }
+        }
+        unsafe { libc::freeifaddrs(head) };
+        out
+    }
+}
+
+/// Addresses worth trying for LAN multicast: real unicast IPv4 addresses of
+/// active interfaces (no loopback, link-local, multicast or broadcast).
+fn usable_ipv4(ip: Ipv4Addr) -> bool {
+    !ip.is_loopback() && !ip.is_link_local() && !ip.is_unspecified() && !ip.is_multicast() && !ip.is_broadcast()
+}
+
+/// Sends a PTR query for `_orbolink._tcp.local` from UDP port 5353 on every
+/// active IPv4 interface (resending every 700 ms) and collects the multicast
+/// answers for up to `timeout`.
 pub fn browse(timeout: Duration) -> Result<Vec<DiscoveredPhone>, OpError> {
     let timeout = timeout.max(Duration::from_millis(200));
-    let socket = UdpSocket::bind(SocketAddr::from(([0, 0, 0, 0], 0)))
-        .map_err(|e| OpError::Msg(format!("could not open a local UDP socket for LAN discovery: {e}")))?;
-    let group = SocketAddr::V4(SocketAddrV4::new(MDNS_GROUP, MDNS_PORT));
-    let query = build_query();
-    socket.send_to(&query, group).map_err(|e| {
+    let (socket, _on_mdns_port) = sys::open_udp_bound().map_err(|e| {
         OpError::Msg(format!(
-            "could not send the LAN discovery query to {group}: {e}. Check that Wi-Fi/Ethernet is connected, or pass --endpoint host:port."
+            "could not open a local UDP socket for LAN discovery: {e}. Check that Wi-Fi/Ethernet is connected, or pass --endpoint host:port."
         ))
     })?;
 
-    let deadline = Instant::now() + timeout;
-    let resend_at = Instant::now() + Duration::from_millis(700);
-    let mut resent = false;
+    // Join the group on each local interface, so answers arriving on any of
+    // them are delivered to this socket. If no interface can be listed or
+    // joined, fall back to the OS default interface.
+    let ifaces = sys::local_ipv4_ifaces();
+    let mut joined: Vec<Ipv4Addr> = Vec::new();
+    for ip in &ifaces {
+        if sys::join_group(&socket, *ip).is_ok() {
+            joined.push(*ip);
+        }
+    }
+    if joined.is_empty() && sys::join_group(&socket, Ipv4Addr::UNSPECIFIED).is_ok() {
+        joined.push(Ipv4Addr::UNSPECIFIED);
+    }
+
+    let group = SocketAddr::V4(SocketAddrV4::new(MDNS_GROUP, MDNS_PORT));
+    let query = build_query();
+    let send_queries = || -> bool {
+        let mut sent = false;
+        // With no joined interface at all, try once with the OS default route.
+        let targets: Vec<Ipv4Addr> = if joined.is_empty() { vec![Ipv4Addr::UNSPECIFIED] } else { joined.clone() };
+        for ip in targets {
+            if !ip.is_unspecified() && sys::set_multicast_if(&socket, ip).is_err() {
+                continue;
+            }
+            if socket.send_to(&query, group).is_ok() {
+                sent = true;
+            }
+        }
+        sent
+    };
+
+    let first_sent = send_queries();
+    if !first_sent && ifaces.is_empty() {
+        return Err(OpError::Msg(format!(
+            "could not send the LAN discovery query to {MDNS_GROUP}:{MDNS_PORT}. Check that Wi-Fi/Ethernet is connected, or pass --endpoint host:port."
+        )));
+    }
+
+    let start = Instant::now();
+    let deadline = start + timeout;
+    let mut next_send = start + Duration::from_millis(700);
     let mut collector = MdnsCollector::new();
     let mut buf = [0u8; 9000];
     loop {
@@ -357,12 +697,12 @@ pub fn browse(timeout: Duration) -> Result<Vec<DiscoveredPhone>, OpError> {
         if now >= deadline {
             break;
         }
-        if !resent && now >= resend_at {
-            // One retry in case the first UDP datagram was lost.
-            let _ = socket.send_to(&query, group);
-            resent = true;
+        if now >= next_send {
+            let _ = send_queries(); // retry in case a UDP datagram was lost
+            next_send = now + Duration::from_millis(700);
         }
-        let wait = (deadline - now).min(Duration::from_millis(200));
+        let until_send = next_send.saturating_duration_since(now);
+        let wait = (deadline - now).min(until_send).min(Duration::from_millis(200)).max(Duration::from_millis(10));
         if socket.set_read_timeout(Some(wait)).is_err() {
             break;
         }
@@ -627,6 +967,16 @@ mod tests {
         let mut bad_label = vec![0, 0, 0x84, 0x00, 0, 0, 0, 1, 0, 0, 0, 0];
         bad_label.extend_from_slice(&[63, b'a', b'b']);
         assert!(!c.feed(&bad_label));
+    }
+
+    #[test]
+    fn usable_ipv4_skips_non_lan_addresses() {
+        for skip in ["127.0.0.1", "169.254.10.20", "0.0.0.0", "224.0.0.251", "255.255.255.255"] {
+            assert!(!usable_ipv4(skip.parse().unwrap()), "{skip} should be skipped");
+        }
+        for keep in ["192.168.18.94", "10.0.0.7", "172.16.5.4"] {
+            assert!(usable_ipv4(keep.parse().unwrap()), "{keep} should be kept");
+        }
     }
 
     #[test]
