@@ -106,6 +106,18 @@ eight screenshots; each app row on `apps.html` shows its own.
    GitHub Pages, verify live URL. **Done 2026-12-29:**
    <https://jojin1709.github.io/orbo-site/>. To redeploy, copy `website/`
    minus `PLAN.md` into `orbo-site` and push to `main`.
+6. **Post-publish layout polish (2026-12-29):** a width sweep (320–1440px,
+   5 pages) found the hero and page-head coral circles could sit under text
+   at some widths. Fixed in `assets/css/orbo.css`: below 900px the hero
+   circles sit in a band under the copy, the page-head dot stays in the
+   top-right corner above the heading, and above 900px the heading column
+   leaves room for the circle; the wider heading sizes were trimmed so the
+   hero stays clear of the circles. Re-verified: 31-job matrix (light/dark,
+   desktop/mobile, JS on/off, contrast ≥ 6.27:1) all pass, 55-job width
+   sweep has zero text/circle overlaps, overflow, small controls or broken
+   images, 28/28 files 200. README's `docs/assets/screens/orbo-light.png`
+   was replaced with an actual light-theme capture. Republished to
+   `orbo-site`.
 
 ## Out of scope (v1)
 

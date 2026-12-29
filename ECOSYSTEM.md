@@ -334,11 +334,13 @@ of need with a working denied-state.
   **Published at <https://jojin1709.github.io/orbo-site/>** (public
   `orbo-site` repo, copy of `website/` without `PLAN.md`, Pages from `main`
   root, HTTPS enforced). Verified locally in headless Chromium/Edge (1440px
-  + 390px, light + dark, JS on + off): all pages and 28 files return 200
+  + 390px, light + dark, JS on + off, plus a layout sweep of all five pages
+  at 11 widths from 320px to 1440px): all pages and 28 files return 200
   under the `/orbo-site/` prefix, zero external requests, no horizontal
-  overflow, all images load, contrast ≥ 6.27:1, no console errors; the live
-  deployment was checked the same way plus its 404 page. **Firefox, Safari,
-  and physical-phone checks are not done; no CI.**
+  overflow, all images load, decorative circles never sit under text,
+  contrast ≥ 6.27:1, no console errors; the live deployment was checked the
+  same way plus its 404 page. **Firefox, Safari, and physical-phone checks
+  are not done; no CI.**
 
 ## 6. Installer
 
