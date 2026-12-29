@@ -8,6 +8,7 @@
 pub mod catalog;
 pub mod devices;
 pub mod fetch;
+pub mod flash;
 pub mod manifest;
 pub mod runner;
 pub mod sideload;

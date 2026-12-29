@@ -4,19 +4,21 @@
 use orbo_installer::catalog;
 use orbo_installer::devices;
 use orbo_installer::fetch::{self, FetchOptions};
+use orbo_installer::flash::{self, FlashRequest};
 use orbo_installer::manifest::{self, MAX_MANIFEST_BYTES};
 use orbo_installer::runner::ProcessRunner;
 use orbo_installer::sideload::{self, SideloadOptions};
 use orbo_installer::verify;
 use orbo_installer::{read_file_limited, Error};
 use std::collections::{BTreeMap, BTreeSet};
+use std::io::{BufRead, Write};
 use std::path::Path;
 use std::process::ExitCode;
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 const USAGE: &str = "USAGE:
-    orbo-installer <verify|fetch|catalog|devices|sideload> [OPTIONS]
+    orbo-installer <verify|fetch|catalog|devices|sideload|flash> [OPTIONS]
     orbo-installer --help";
 
 fn help_text() -> String {
@@ -31,6 +33,7 @@ COMMANDS:
     catalog              Verify and list a signed Store catalog (local files or URL)
     devices              List adb and fastboot devices with plain-language hints
     sideload             Install a Store package on a device over adb after verifying it
+    flash                Verify and flash an Orbo OS system image with fastboot
 
 OPTIONS for verify:
     --file <path>        File to check
@@ -77,6 +80,19 @@ OPTIONS for sideload:
     --adb <path>         adb executable (env ORBO_ADB; ANDROID_HOME; default adb on PATH)
     --curl <path>        curl executable (env ORBO_CURL; default curl on PATH)
 
+OPTIONS for flash (always fully offline; requires an unlocked bootloader):
+    --image <path>       Raw system image to flash with `fastboot flash system`
+    --manifest <path>    Signed OS-image manifest (orbo-os-image/v1)
+    --sig <file>         Detached manifest signature (base64 DER)
+    --pubkey <key>       Public key (required with --manifest)
+    --sha256 <hex>       Instead of a manifest: expected SHA-256 of the image
+    --size <bytes>       With --sha256: expected exact image size
+    --product <name>     With --sha256: require this fastboot product name
+    --serial <serial>    Device serial (required when several fastboot devices are connected)
+    --fastboot <path>    fastboot executable (env ORBO_FASTBOOT; ANDROID_HOME; default fastboot)
+    --yes                Skip the typed FLASH confirmation (only when you mean it)
+    --reboot             Run `fastboot reboot` after a successful flash (default: leave in fastboot)
+
 GENERAL:
     -h, --help           Show this help
     -V, --version        Show the version
@@ -84,6 +100,11 @@ GENERAL:
 Network access happens only when you pass a URL to fetch, catalog or sideload.
 Plain http:// is allowed only for loopback hosts (127.0.0.1, localhost, [::1]);
 everything else must use https://. No telemetry, no automatic downloads.
+
+flash never unlocks a bootloader, never wipes or erases anything, and never
+flashes without verifying the image (signed manifest or --sha256), a matching
+product check when the manifest/--product restricts it, an unlocked bootloader
+(`getvar unlocked` = yes), and typed confirmation unless --yes is given.
 "
     )
 }
@@ -540,6 +561,140 @@ fn cmd_catalog(args: &[String]) -> Result<(), CliError> {
     Ok(())
 }
 
+fn cmd_flash(args: &[String]) -> Result<(), CliError> {
+    let opts = parse_opts(
+        args,
+        &[
+            "image", "manifest", "sig", "pubkey", "sha256", "size", "product", "serial", "fastboot",
+        ],
+        &["yes", "reboot"],
+    )
+    .map_err(CliError::Usage)?;
+    if let Some(extra) = opts.positional.first() {
+        return usage(format!("unexpected argument `{extra}` for flash"));
+    }
+    let image = match opts.get("image") {
+        Some(i) => i,
+        None => return usage("flash needs --image <path>"),
+    };
+    let fastboot = devices::resolve_fastboot(opts.get("fastboot"));
+    let reboot = opts.has("reboot");
+    let yes = opts.has("yes");
+
+    // Either a signed manifest or an explicit --sha256; never both.
+    let manifest = if let Some(manifest_path) = opts.get("manifest") {
+        for (flag, present) in [
+            ("--sha256", opts.get("sha256").is_some()),
+            ("--size", opts.get("size").is_some()),
+            ("--product", opts.get("product").is_some()),
+        ] {
+            if present {
+                return usage(format!(
+                    "{flag} cannot be combined with --manifest (the signed manifest already carries the image hash, size and product list)"
+                ));
+            }
+        }
+        let sig = match opts.get("sig") {
+            Some(s) => s,
+            None => return usage("--manifest needs --sig <manifest.sig>"),
+        };
+        let pubkey = match opts.get("pubkey") {
+            Some(k) => k,
+            None => return usage("--manifest needs --pubkey <key>"),
+        };
+        let m = manifest::load_signed_manifest(Path::new(manifest_path), Path::new(sig), pubkey)?;
+        println!("Manifest signature OK (ECDSA P-256 / SHA-256)");
+        print!("{}", m.summary());
+        if m.image_name != Path::new(image).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default() {
+            println!(
+                "Note: the file name `{}` differs from the manifest imageName `{}`; the image is matched by size and SHA-256, not by name.",
+                Path::new(image).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(),
+                m.image_name
+            );
+        }
+        Some(m)
+    } else {
+        if opts.get("sig").is_some() || opts.get("pubkey").is_some() {
+            return usage("--sig and --pubkey are only used together with --manifest <orbo-os.json>");
+        }
+        if opts.get("sha256").is_none() {
+            return usage(
+                "flash needs --manifest <orbo-os.json> --sig <file> --pubkey <key>, or --sha256 <hex>",
+            );
+        }
+        None
+    };
+    let expected_size = match opts.get("size") {
+        Some(s) => Some(parse_size(s).map_err(CliError::Usage)?),
+        None => None,
+    };
+    if expected_size.is_some() && manifest.is_some() {
+        return usage("--size cannot be combined with --manifest");
+    }
+
+    let request = FlashRequest {
+        image: Path::new(image),
+        manifest: manifest.as_ref(),
+        expected_sha256: opts.get("sha256"),
+        expected_size,
+        expected_product: opts.get("product"),
+        serial: opts.get("serial"),
+        fastboot: &fastboot,
+    };
+
+    // Read-only phase: verify the image, then inspect the device. Nothing is
+    // written until the user has seen the plan and confirmed.
+    let hash = flash::verify_image_for_flash(&request)?;
+    println!(
+        "Image OK: {image} ({} bytes, SHA-256 {}) {}",
+        hash.size,
+        hash.sha256,
+        if manifest.is_some() {
+            "— matches the signed manifest"
+        } else {
+            "— matches --sha256"
+        }
+    );
+    let plan = flash::prepare_flash(&ProcessRunner, &request)?;
+    print!("\n{}", flash::flash_plan_text(&fastboot, &plan, reboot));
+
+    if yes {
+        println!("\nConfirmation skipped because --yes was given.");
+    } else {
+        print!("\nType FLASH (in capitals) and press Enter to continue; anything else cancels: ");
+        let _ = std::io::stdout().flush();
+        let mut line = String::new();
+        let read = std::io::stdin().lock().read_line(&mut line).unwrap_or(0);
+        if read == 0 || line.trim() != "FLASH" {
+            return Err(CliError::Op(Error::Msg(
+                "Cancelled — nothing was flashed. The device was not changed.".to_string(),
+            )));
+        }
+    }
+
+    let outcome = flash::execute_flash(&ProcessRunner, &fastboot, &plan, reboot)?;
+    println!("\nfastboot output:");
+    for line in outcome.flash_output.lines() {
+        println!("  {line}");
+    }
+    println!(
+        "Flashing finished successfully: the system image was written to {} (product {}).",
+        plan.serial, plan.product
+    );
+    if let Some(reboot_output) = &outcome.reboot_output {
+        for line in reboot_output.lines() {
+            println!("  {line}");
+        }
+        println!("Device rebooted.");
+    } else {
+        println!(
+            "The device was not rebooted (no --reboot given). Reboot it yourself when ready, for example: `{fastboot} -s {} reboot`.",
+            plan.serial
+        );
+    }
+    Ok(())
+}
+
 fn run() -> Result<(), CliError> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.is_empty() || args.iter().any(|a| a == "-h" || a == "--help") {
@@ -558,6 +713,7 @@ fn run() -> Result<(), CliError> {
         "catalog" => cmd_catalog(rest),
         "devices" => cmd_devices(rest),
         "sideload" => cmd_sideload(rest),
+        "flash" => cmd_flash(rest),
         other => usage(format!("unknown command `{other}`")),
     }
 }
