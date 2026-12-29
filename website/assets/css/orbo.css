@@ -785,6 +785,16 @@ code {
   line-height: 1.05;
 }
 
+.app-title .app-icon {
+  flex: none;
+  width: 64px;
+  height: 64px;
+}
+
+.app-copy .note {
+  line-height: 1.6;
+}
+
 .app-copy p,
 .app-copy li {
   color: var(--muted);

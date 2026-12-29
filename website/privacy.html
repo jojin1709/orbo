@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Privacy — Orbo</title>
+  <meta name="description" content="Orbo privacy rules: no analytics, ads, accounts, or Google Play services; one declared-Internet app; per-app permissions and the full internet register; and what this website stores.">
+  <meta name="theme-color" content="#F5F3EE" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+  <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/css/orbo.css">
+  <script>try{var t=localStorage.getItem("orbo-theme");if(t==="dark"||t==="light")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+  <script src="assets/js/orbo.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="index.html">
+        <img src="assets/logo.svg" width="40" height="40" alt="">
+        <span>Orbo</span>
+      </a>
+      <nav class="site-nav" aria-label="Primary">
+        <ul class="nav-list">
+          <li><a href="index.html">Home</a></li>
+          <li><a href="apps.html">Apps</a></li>
+          <li><a href="privacy.html" aria-current="page">Privacy</a></li>
+          <li><a href="roadmap.html">Roadmap</a></li>
+        </ul>
+      </nav>
+      <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch to dark theme" title="Switch to dark theme">
+        <svg class="icon-moon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false">
+          <path d="M20.5 14.5A8.5 8.5 0 1 1 9.5 3.5a7 7 0 0 0 11 11Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+        </svg>
+        <svg class="icon-sun" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false">
+          <circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2"/>
+          <path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="page-head">
+      <span class="dot" aria-hidden="true"></span>
+      <div class="container page-head-inner">
+        <p class="eyebrow">Privacy</p>
+        <h1>Private by construction.</h1>
+        <p class="lede">Orbo's privacy rules are structural, not a setting. Permissions are declared only where there is no way around them, every app keeps working when you say no, and nothing phones home. No analytics, ads, accounts, or Google Play services anywhere in the ecosystem.</p>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="stats-title">
+      <div class="container">
+        <h2 class="visually-hidden" id="stats-title">Privacy at a glance</h2>
+        <div class="stats">
+          <div class="stat"><strong>1</strong><span>Orbo app with declared <code>INTERNET</code>: the Store — for user-initiated catalog and APK downloads only.</span></div>
+          <div class="stat"><strong>0</strong><span>analytics, trackers, ads, accounts, or Google Play services in any Orbo app.</span></div>
+          <div class="stat"><strong>0</strong><span>cookies, beacons, or third-party requests on this website.</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="permissions-title">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">The apps</p>
+            <h2 id="permissions-title">Permissions at a glance</h2>
+            <p class="lede">Every Orbo app sets <code>allowBackup="false"</code>, so Android cloud backup does not copy its data off the device. Optional permissions are requested only when you open the feature that needs them, with a working denied state.</p>
+          </div>
+        </div>
+        <div class="table-wrap" role="region" aria-label="App permissions table" tabindex="0">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">App</th>
+                <th scope="col">Declared permissions</th>
+                <th scope="col">If you say no</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">Orbo Launcher</th>
+                <td>None. No <code>INTERNET</code>.</td>
+                <td>Nothing to ask for: most-used counts and settings stay on the device.</td>
+              </tr>
+              <tr>
+                <th scope="row">Orbo Notes</th>
+                <td>None. No <code>INTERNET</code>.</td>
+                <td>Nothing to ask for: notes live in a local database; export and import use the system file picker.</td>
+              </tr>
+              <tr>
+                <th scope="row">Orbo Files</th>
+                <td>None. No <code>INTERNET</code>.</td>
+                <td>It can only see folders you pick with Android's Storage Access Framework.</td>
+              </tr>
+              <tr>
+                <th scope="row">Orbo Gallery</th>
+                <td><code>READ_MEDIA_IMAGES</code>, <code>READ_MEDIA_VIDEO</code> (Android 13+); read-only <code>READ_EXTERNAL_STORAGE</code> on older versions.</td>
+                <td>Falls back to a zero-permission folder picker so you can still browse media you choose.</td>
+              </tr>
+              <tr>
+                <th scope="row">Orbo Dialer</th>
+                <td><code>READ_CONTACTS</code>, <code>READ_CALL_LOG</code> — optional, read-only. No <code>CALL_PHONE</code>.</td>
+                <td>The dial pad still works with zero permissions; Contacts and Recents show clear denied states. Calls are placed by your default phone app through <code>ACTION_DIAL</code>.</td>
+              </tr>
+              <tr>
+                <th scope="row">Orbo Messages</th>
+                <td><code>READ_SMS</code> — optional, read-only. No <code>SEND_SMS</code>.</td>
+                <td>Shows a denied state with a retry option. Replying hands off to your default SMS app through <code>ACTION_SENDTO</code>.</td>
+              </tr>
+              <tr>
+                <th scope="row">Orbo Store</th>
+                <td><code>INTERNET</code>; <code>REQUEST_INSTALL_PACKAGES</code> for the system-installer hand-off.</td>
+                <td>If install permission is off, it explains why and opens the settings screen. With no catalog loaded, it makes no network requests.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="register-title">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">Internet register</p>
+            <h2 id="register-title">Who may touch the network, and why</h2>
+            <p class="lede">Anything not listed as using the internet must not touch the network. This is the same register that lives in the project's ecosystem document.</p>
+          </div>
+        </div>
+        <div class="table-wrap" role="region" aria-label="Internet register table" tabindex="0">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Component</th>
+                <th scope="col">Runtime internet?</th>
+                <th scope="col">Why / hard limit</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">Launcher</th>
+                <td>No — no <code>INTERNET</code> permission.</td>
+                <td>Local home screen only.</td>
+              </tr>
+              <tr>
+                <th scope="row">Design Kit</th>
+                <td>No</td>
+                <td>Shared UI library; apps decide what they declare.</td>
+              </tr>
+              <tr>
+                <th scope="row">Files, Gallery, Notes</th>
+                <td>No — no <code>INTERNET</code> permission.</td>
+                <td>Local storage only.</td>
+              </tr>
+              <tr>
+                <th scope="row">Dialer</th>
+                <td>No</td>
+                <td>Cellular calls through the system dialer; no VoIP in v1.</td>
+              </tr>
+              <tr>
+                <th scope="row">Messages</th>
+                <td>No for SMS</td>
+                <td>RCS is excluded from v1 because it would need declared internet and endpoints.</td>
+              </tr>
+              <tr>
+                <th scope="row">Store</th>
+                <td>Yes — declared.</td>
+                <td>Fetches the signed catalog and APK updates from the URL you configure, only when you tap. Declared URLs only, no automatic redirects, verified before install.</td>
+              </tr>
+              <tr>
+                <th scope="row">Website (this site)</th>
+                <td>Yes — it is a hosted website.</td>
+                <td>The site itself loads nothing from third parties: no analytics, cookies, trackers, or external fonts and scripts.</td>
+              </tr>
+              <tr>
+                <th scope="row">Installer (planned)</th>
+                <td>Optional</td>
+                <td>Only to download an image or catalog you explicitly ask for; verifying and flashing a local file works fully offline.</td>
+              </tr>
+              <tr>
+                <th scope="row">PC Link (planned)</th>
+                <td>No external internet</td>
+                <td>USB first with no internet permission; a later LAN phase may declare <code>INTERNET</code> solely for the paired-PC socket — no relay, cloud, or analytics.</td>
+              </tr>
+              <tr>
+                <th scope="row">OS (planned)</th>
+                <td>No</td>
+                <td>Updates flow through the Store and Installer; no Google Mobile Services bundled.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="store-rules-title">
+      <div class="container">
+        <div class="split">
+          <div class="split-copy">
+            <p class="eyebrow">The Store</p>
+            <h2 id="store-rules-title">Rules that keep downloads honest</h2>
+            <p class="lede">The Store is the one place Orbo talks to a server, so it carries the strictest rules in the project.</p>
+          </div>
+          <div class="prose">
+            <ul>
+              <li><strong>Only on your tap.</strong> Nothing is fetched when the app opens; loading a catalog and downloading an APK each require an explicit tap. No background update checks in v1.</li>
+              <li><strong>Only declared URLs.</strong> Requests go to the catalog URL you entered and the <code>apkUrl</code> entries in the signed catalog — never to an ad, tracker, or analytics endpoint.</li>
+              <li><strong>No automatic redirects.</strong> A server cannot bounce the Store to some other address.</li>
+              <li><strong>Signed catalog first.</strong> <code>catalog.json</code> must match its detached ECDSA P-256 signature (<code>catalog.json.sig</code>) under the public key built into the app. A tampered catalog shows an error and loads nothing.</li>
+              <li><strong>SHA-256 before install.</strong> The APK is streamed to app-private cache (100 MB cap) while its SHA-256 is computed. A mismatch deletes the file and is never handed to the installer.</li>
+              <li><strong>Offline signing key.</strong> The catalog signing key is generated offline and never committed to the repository.</li>
+              <li><strong>System installer decides.</strong> Verified APKs are handed to Android's own installer; the final install is always your confirmation.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="site-data-title">
+      <div class="container">
+        <div class="split">
+          <div class="split-copy">
+            <p class="eyebrow">This website</p>
+            <h2 id="site-data-title">What this site stores about you</h2>
+            <p class="lede">Nothing that identifies you — and no third-party code watching what you read.</p>
+          </div>
+          <div class="prose">
+            <ul>
+              <li><strong>No cookies, analytics, or beacons.</strong> No advertising, no social embeds, no tracking pixels.</li>
+              <li><strong>No third-party requests.</strong> The Manrope font, stylesheet, script, logo, icons, and screenshots are all served from this site. There are no CDNs, external font hosts, or remote images.</li>
+              <li><strong>Optional theme preference.</strong> The light/dark toggle saves one value under <code>orbo-theme</code> in this browser's local storage. It never leaves your device and clearing site data removes it. With JavaScript off, the site simply follows your system theme.</li>
+              <li><strong>Hosting logs.</strong> Like any web host, GitHub Pages receives standard request logs (such as IP address, user agent, and requested page) when it serves a page. Orbo adds no tracking of its own on top of that.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="licence-title">
+      <div class="container">
+        <div class="prose">
+          <p class="eyebrow">Licences</p>
+          <h2 id="licence-title">Open source, open font</h2>
+          <p>Orbo's source code is licensed under <strong>GPL-3.0</strong>. Website content is licensed under <strong>CC BY 4.0</strong>. The bundled <strong>Manrope</strong> font is under the <a class="text-link" href="assets/fonts/manrope_ofl.txt">SIL Open Font License 1.1</a>.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>
+        <a class="footer-brand" href="index.html">
+          <img src="assets/logo.svg" width="32" height="32" alt="">
+          <span>Orbo</span>
+        </a>
+        <p class="footer-note">An independent project, not affiliated with Google, LineageOS, or Apple.</p>
+      </div>
+      <nav class="footer-nav" aria-label="Footer">
+        <a href="index.html">Home</a>
+        <a href="apps.html">Apps</a>
+        <a href="privacy.html" aria-current="page">Privacy</a>
+        <a href="roadmap.html">Roadmap</a>
+      </nav>
+      <p class="footer-legal">Code GPL-3.0 · Site content CC BY 4.0 · Manrope SIL OFL 1.1 · No cookies or analytics.</p>
+    </div>
+  </footer>
+</body>
+</html>

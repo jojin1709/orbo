@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Roadmap — Orbo</title>
+  <meta name="description" content="Orbo build order: what is shipped and emulator-verified, what is next (website, PC Link, Installer, OS), which decisions are open, and what is not tested yet.">
+  <meta name="theme-color" content="#F5F3EE" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+  <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/css/orbo.css">
+  <script>try{var t=localStorage.getItem("orbo-theme");if(t==="dark"||t==="light")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+  <script src="assets/js/orbo.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="index.html">
+        <img src="assets/logo.svg" width="40" height="40" alt="">
+        <span>Orbo</span>
+      </a>
+      <nav class="site-nav" aria-label="Primary">
+        <ul class="nav-list">
+          <li><a href="index.html">Home</a></li>
+          <li><a href="apps.html">Apps</a></li>
+          <li><a href="privacy.html">Privacy</a></li>
+          <li><a href="roadmap.html" aria-current="page">Roadmap</a></li>
+        </ul>
+      </nav>
+      <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch to dark theme" title="Switch to dark theme">
+        <svg class="icon-moon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false">
+          <path d="M20.5 14.5A8.5 8.5 0 1 1 9.5 3.5a7 7 0 0 0 11 11Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+        </svg>
+        <svg class="icon-sun" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false">
+          <circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2"/>
+          <path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="page-head">
+      <span class="dot" aria-hidden="true"></span>
+      <div class="container page-head-inner">
+        <p class="eyebrow">Roadmap</p>
+        <h1>Built in dependency order.</h1>
+        <p class="lede">Each piece ships only when the one it depends on works. Everything marked shipped was built and verified on the <code>orbo-test</code> emulator; full real-phone QA is still pending. Last updated 28 December 2026.</p>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="phases-title">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">The build order</p>
+            <h2 id="phases-title">Eight phases, in order</h2>
+          </div>
+        </div>
+        <div class="table-wrap" role="region" aria-label="Build order table" tabindex="0">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Phase</th>
+                <th scope="col">Ships</th>
+                <th scope="col">Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">0</th>
+                <td><strong>Design Kit</strong> — shared tokens, theme, bundled Manrope, coral circle background.</td>
+                <td><span class="tag tag-coral">Shipped</span></td>
+              </tr>
+              <tr>
+                <th scope="row">1</th>
+                <td><strong>Launcher v1</strong> — home screen, swipe-up search, half-circle app dial, settings, real Home app.</td>
+                <td><span class="tag tag-coral">Shipped</span> Emulator-verified.</td>
+              </tr>
+              <tr>
+                <th scope="row">2</th>
+                <td><strong>Core apps</strong> — Notes, Files, Gallery, Dialer, and Messages as separate APKs.</td>
+                <td><span class="tag tag-coral">Shipped</span> Emulator-verified; real-phone QA pending.</td>
+              </tr>
+              <tr>
+                <th scope="row">3</th>
+                <td><strong>Store</strong> — signed static catalog format, offline ECDSA generator/signer/verifier, and the Android client with SHA-256 verified download and installer hand-off.</td>
+                <td><span class="tag tag-coral">Client + tooling shipped</span> Emulator-verified against a local signed catalog. Production signing key, signed releases, and public hosting pending.</td>
+              </tr>
+              <tr>
+                <th scope="row">4</th>
+                <td><strong>Website</strong> — this static, zero-tracking site.</td>
+                <td><span class="tag">Built locally</span> Verified in headless browsers; awaiting publication to the public <code>orbo-site</code> Pages repo.</td>
+              </tr>
+              <tr>
+                <th scope="row">5</th>
+                <td><strong>PC Link</strong> — Android companion plus Windows desktop tool: USB first, then LAN.</td>
+                <td><span class="tag tag-quiet">Planned</span></td>
+              </tr>
+              <tr>
+                <th scope="row">6</th>
+                <td><strong>Installer</strong> — Rust CLI for Windows to verify, flash, and sideload, with plain-language checks at every destructive step.</td>
+                <td><span class="tag tag-quiet">Planned</span></td>
+              </tr>
+              <tr>
+                <th scope="row">7</th>
+                <td><strong>OS</strong> — LineageOS-based system image with Orbo preinstalled. Prebuilt-GSI validation comes first; a full source build needs a Linux builder with at least 32 GB RAM and 400 GB free disk.</td>
+                <td><span class="tag tag-quiet">Planned</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="decisions-title">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">Open decisions</p>
+            <h2 id="decisions-title">What still needs answering</h2>
+            <p class="lede">Each decision gates the component it belongs to. Answered items stay listed so the reasoning is visible.</p>
+          </div>
+        </div>
+        <div class="grid grid-2">
+          <article class="card">
+            <div class="app-meta"><span class="tag tag-coral">Answered</span></div>
+            <h3>1 · Public channel</h3>
+            <p>A small public <code>orbo-site</code> repository holding only the published website, served by GitHub Pages with no custom domain for now. Free Pages cannot serve the private source repository.</p>
+          </article>
+          <article class="card">
+            <div class="app-meta"><span class="tag">Open</span></div>
+            <h3>2 · PC Link scope and pairing</h3>
+            <p>Notification mirroring scope (files-only v1 is recommended) and the pairing cryptography choice.</p>
+          </article>
+          <article class="card">
+            <div class="app-meta"><span class="tag">Open</span></div>
+            <h3>3 · Dialer and Messages default roles</h3>
+            <p>A review of the default-app responsibilities is needed before either app claims a platform role. Neither does in v1.</p>
+          </article>
+          <article class="card">
+            <div class="app-meta"><span class="tag">Open</span></div>
+            <h3>4 · OS target and builder</h3>
+            <p>Target device(s) and GSI variant for phase 7, plus the Linux builder with enough RAM and disk for a full source build. Until then, only prebuilt-GSI validation.</p>
+          </article>
+          <article class="card">
+            <div class="app-meta"><span class="tag tag-coral">Answered</span></div>
+            <h3>5 · Source and content licence</h3>
+            <p>GPL-3.0 for Orbo's source code; CC BY 4.0 for website content. Manrope remains under the SIL Open Font License 1.1.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="untested-title">
+      <div class="container">
+        <div class="split">
+          <div class="split-copy">
+            <p class="eyebrow">Honest status</p>
+            <h2 id="untested-title">What is not tested yet</h2>
+            <p class="lede">If it is not on the tested list, it is on this one. Nothing here is claimed to work until it has actually been run.</p>
+          </div>
+          <div class="prose">
+            <ul>
+              <li><strong>Real-phone QA</strong> for Notes, Files, Gallery, Dialer, Messages, and Store. Only Dialer's dial pad has been checked on a physical phone so far (no calls placed; contacts and call log denied).</li>
+              <li><strong>Accessibility and device variation</strong> — no TalkBack pass has been run; rotation, process death, display-size changes, and the animations-off toggle have not been exercised on a physical device.</li>
+              <li><strong>Gallery video playback</strong> — no dummy-video test yet because the dev machine has no video encoder.</li>
+              <li><strong>Dialer and Messages v1 gaps</strong> — default roles, in-call UI, and SMS sending are not implemented.</li>
+              <li><strong>Store</strong> — real-phone install, the production signing-key ceremony, public HTTPS catalog hosting, and installing a real signed APK. Only a dummy APK was tested; Android's installer rejected it as unparseable, which is the expected result.</li>
+              <li><strong>Website</strong> — verified locally in headless Chromium at phone and desktop widths in light and dark; not yet tested in Safari, Firefox, or on a physical phone, and not yet published.</li>
+              <li><strong>PC Link, Installer, and OS</strong> — not built yet. Never claim a GSI works without flashing it.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="releases-title">
+      <div class="container">
+        <div class="card">
+          <p class="eyebrow">Downloads</p>
+          <h2 id="releases-title">No public APK downloads yet</h2>
+          <p class="lede">Nothing is published for download while the production signing key, signed releases, and public catalog hosting are still open. When they exist, they will be listed here and served by the signed catalog the Store verifies.</p>
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="apps.html">See what is built</a>
+            <a class="btn btn-secondary" href="privacy.html">Read the privacy rules</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>
+        <a class="footer-brand" href="index.html">
+          <img src="assets/logo.svg" width="32" height="32" alt="">
+          <span>Orbo</span>
+        </a>
+        <p class="footer-note">An independent project, not affiliated with Google, LineageOS, or Apple.</p>
+      </div>
+      <nav class="footer-nav" aria-label="Footer">
+        <a href="index.html">Home</a>
+        <a href="apps.html">Apps</a>
+        <a href="privacy.html">Privacy</a>
+        <a href="roadmap.html" aria-current="page">Roadmap</a>
+      </nav>
+      <p class="footer-legal">Code GPL-3.0 · Site content CC BY 4.0 · Manrope SIL OFL 1.1 · No cookies or analytics.</p>
+    </div>
+  </footer>
+</body>
+</html>
