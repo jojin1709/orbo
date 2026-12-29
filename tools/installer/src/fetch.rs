@@ -9,7 +9,7 @@
 
 use crate::runner::{RunSpec, Runner};
 use crate::urlcheck::validate_download_url;
-use crate::verify::{self, valid_sha256_hex};
+use crate::verify::{self, valid_sha256_hex, FileHash};
 use crate::{fail, Error, Result};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -74,17 +74,26 @@ pub fn build_curl_args(url: &str, dest: &Path, max_bytes: u64) -> Result<Vec<Str
     Ok(args)
 }
 
-fn unique_temp_path(dir: &Path) -> PathBuf {
+fn unique_temp_path(dir: &Path, extension: &str) -> PathBuf {
     loop {
         let n = TEMP_COUNTER.fetch_add(1, Ordering::Relaxed);
         let nanos = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map(|d| d.as_nanos())
             .unwrap_or(0);
-        let candidate = dir.join(format!(
-            ".orbo-installer-{}-{nanos}-{n}.part",
-            std::process::id()
-        ));
+        // Partial downloads are hidden dot-files; a verified APK keeps a
+        // visible `.apk` name (adb refuses to install anything else).
+        let candidate = if extension == "apk" {
+            dir.join(format!(
+                "orbo-installer-{}-{nanos}-{n}.apk",
+                std::process::id()
+            ))
+        } else {
+            dir.join(format!(
+                ".orbo-installer-{}-{nanos}-{n}.{extension}",
+                std::process::id()
+            ))
+        };
         if fs::symlink_metadata(&candidate).is_err() {
             return candidate;
         }
@@ -125,8 +134,9 @@ fn download_to_temp(
     dir: &Path,
     max_bytes: u64,
     what: &str,
+    extension: &str,
 ) -> Result<TempFile> {
-    let dest = unique_temp_path(dir);
+    let dest = unique_temp_path(dir, extension);
     let args = build_curl_args(url, &dest, max_bytes).map_err(|e| {
         Error::Msg(format!("{what} URL is not allowed: {e}"))
     })?;
@@ -254,6 +264,7 @@ pub fn fetch_verified(runner: &dyn Runner, opts: &FetchOptions) -> Result<FetchR
             &parent,
             MAX_SIGNATURE_DOWNLOAD_BYTES,
             "signature",
+            "part",
         )?;
         let bytes = fs::read(temp.path())
             .map_err(|e| Error::Msg(format!("could not read downloaded signature: {e}")))?;
@@ -265,7 +276,7 @@ pub fn fetch_verified(runner: &dyn Runner, opts: &FetchOptions) -> Result<FetchR
         None
     };
 
-    let temp = download_to_temp(runner, opts.curl, opts.url, &parent, max_bytes, "file")?;
+    let temp = download_to_temp(runner, opts.curl, opts.url, &parent, max_bytes, "file", "part")?;
     let actual = verify::hash_file(temp.path())?;
     if let Some(size) = opts.size {
         if actual.size != size {
@@ -318,6 +329,56 @@ pub fn fetch_verified(runner: &dyn Runner, opts: &FetchOptions) -> Result<FetchR
     })
 }
 
+/// A verified download that lives in a temporary file and is deleted when
+/// dropped (used for APKs installed via sideload).
+pub struct TempDownload {
+    guard: TempFile,
+}
+
+impl TempDownload {
+    pub fn path(&self) -> &Path {
+        self.guard.path()
+    }
+}
+
+/// Downloads `url` into a fresh temporary file in `dir`, checks its SHA-256
+/// against `expected_sha256`, and returns the still-temporary file plus its
+/// hash and size. The file is deleted on any failure and when the guard is
+/// dropped.
+pub fn download_verified_to_temp(
+    runner: &dyn Runner,
+    curl: &str,
+    url: &str,
+    dir: &Path,
+    max_bytes: u64,
+    expected_sha256: &str,
+    what: &str,
+) -> Result<(TempDownload, FileHash)> {
+    if !valid_sha256_hex(expected_sha256) {
+        return fail(format!(
+            "invalid expected SHA-256 `{expected_sha256}` for {what}"
+        ));
+    }
+    validate_download_url(url)?;
+    if max_bytes == 0 {
+        return fail("download size cap must be at least 1 byte");
+    }
+    fs::create_dir_all(dir)
+        .map_err(|e| Error::Msg(format!("could not open temporary folder `{}`: {e}", dir.display())))?;
+    // The temp file must end in `.apk`: adb refuses to install any other name.
+    let temp = download_to_temp(runner, curl, url, dir, max_bytes, what, "apk")?;
+    let actual = verify::hash_file(temp.path())?;
+    if let Err(e) = verify::check_against_expected(
+        &actual,
+        expected_sha256,
+        None,
+        &format!("downloaded {what}"),
+    ) {
+        return fail(format!("{e}. The downloaded file was discarded."));
+    }
+    Ok((TempDownload { guard: temp }, actual))
+}
+
 /// Downloads `url` (size-capped) into a temporary file, reads it into memory,
 /// and removes the temp file. Used for catalogs/signatures fetched by URL.
 pub fn download_bytes(runner: &dyn Runner, curl: &str, url: &str, max_bytes: u64, what: &str) -> Result<Vec<u8>> {
@@ -325,7 +386,7 @@ pub fn download_bytes(runner: &dyn Runner, curl: &str, url: &str, max_bytes: u64
     let dir = std::env::temp_dir();
     fs::create_dir_all(&dir)
         .map_err(|e| Error::Msg(format!("could not open temporary folder `{}`: {e}", dir.display())))?;
-    let temp = download_to_temp(runner, curl, url, &dir, max_bytes, what)?;
+    let temp = download_to_temp(runner, curl, url, &dir, max_bytes, what, "part")?;
     fs::read(temp.path()).map_err(|e| Error::Msg(format!("could not read downloaded {what}: {e}")))
 }
 

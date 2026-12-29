@@ -2,9 +2,11 @@
 //! no automatic downloads, no device changes without explicit confirmation.
 
 use orbo_installer::catalog;
+use orbo_installer::devices;
 use orbo_installer::fetch::{self, FetchOptions};
 use orbo_installer::manifest::{self, MAX_MANIFEST_BYTES};
 use orbo_installer::runner::ProcessRunner;
+use orbo_installer::sideload::{self, SideloadOptions};
 use orbo_installer::verify;
 use orbo_installer::{read_file_limited, Error};
 use std::collections::{BTreeMap, BTreeSet};
@@ -14,7 +16,7 @@ use std::process::ExitCode;
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 const USAGE: &str = "USAGE:
-    orbo-installer <verify|fetch|catalog> [OPTIONS]
+    orbo-installer <verify|fetch|catalog|devices|sideload> [OPTIONS]
     orbo-installer --help";
 
 fn help_text() -> String {
@@ -27,6 +29,8 @@ COMMANDS:
     verify               Check a file's SHA-256/signature or a signed OS manifest
     fetch <url>          Download a file the user names and verify it before saving
     catalog              Verify and list a signed Store catalog (local files or URL)
+    devices              List adb and fastboot devices with plain-language hints
+    sideload             Install a Store package on a device over adb after verifying it
 
 OPTIONS for verify:
     --file <path>        File to check
@@ -56,12 +60,29 @@ OPTIONS for catalog:
     --package <pkg>      Show one app in detail (default: list all apps)
     --curl <path>        curl executable (env ORBO_CURL; default curl on PATH)
 
+OPTIONS for devices:
+    --adb <path>         adb executable (env ORBO_ADB; ANDROID_HOME platform-tools; default adb)
+    --fastboot <path>    fastboot executable (env ORBO_FASTBOOT; ANDROID_HOME; default fastboot)
+
+OPTIONS for sideload:
+    --catalog <path>     Local catalog.json (needs --sig)
+    --sig <file>         Local catalog.json.sig (with --catalog)
+    --catalog-url <url>  Download the catalog (https; loopback http allowed)
+    --sig-url <url>      Signature URL for --catalog-url (default: <catalog-url>.sig)
+    --pubkey <key>       Public key (required)
+    --package <pkg>      Package to install (required)
+    --apk <file>         Local APK to install (must match the catalog SHA-256); when omitted
+                         the APK is downloaded from the catalog's apkUrl and verified
+    --serial <serial>    Device serial (required when several devices are connected)
+    --adb <path>         adb executable (env ORBO_ADB; ANDROID_HOME; default adb on PATH)
+    --curl <path>        curl executable (env ORBO_CURL; default curl on PATH)
+
 GENERAL:
     -h, --help           Show this help
     -V, --version        Show the version
 
-Network access happens only when you pass a URL to fetch or catalog. Plain
-http:// is allowed only for loopback hosts (127.0.0.1, localhost, [::1]);
+Network access happens only when you pass a URL to fetch, catalog or sideload.
+Plain http:// is allowed only for loopback hosts (127.0.0.1, localhost, [::1]);
 everything else must use https://. No telemetry, no automatic downloads.
 "
     )
@@ -292,6 +313,186 @@ fn cmd_fetch(args: &[String]) -> Result<(), CliError> {
     Ok(())
 }
 
+struct CatalogSource<'a> {
+    catalog: Option<&'a str>,
+    sig: Option<&'a str>,
+    url: Option<&'a str>,
+    sig_url: Option<&'a str>,
+    pubkey: &'a str,
+    curl: Option<&'a str>,
+}
+
+/// Loads and signature-verifies a Store catalog from local files or a URL.
+fn load_catalog(source: CatalogSource) -> Result<catalog::Catalog, CliError> {
+    match (source.catalog, source.url) {
+        (Some(_), Some(_)) => usage("use either --catalog <file> (with --sig) or --url <url>, not both"),
+        (None, None) => usage("needs a catalog: --catalog <catalog.json> --sig <file> or --url <url>"),
+        (Some(catalog_path), None) => {
+            if source.sig_url.is_some() {
+                return usage("--sig-url is only used with --url; use --sig <file> with --catalog");
+            }
+            let sig = match source.sig {
+                Some(s) => s,
+                None => return usage("--catalog needs --sig <catalog.json.sig>"),
+            };
+            Ok(catalog::load_signed_catalog(
+                Path::new(catalog_path),
+                Path::new(sig),
+                source.pubkey,
+            )?)
+        }
+        (None, Some(url)) => {
+            if source.sig.is_some() {
+                return usage("--sig is a local file; use --sig-url <url> with --url");
+            }
+            let curl = fetch::resolve_curl(source.curl);
+            let runner = ProcessRunner;
+            let sig_url = match source.sig_url {
+                Some(s) => s.to_string(),
+                None => format!("{url}.sig"),
+            };
+            let raw = fetch::download_bytes(
+                &runner,
+                &curl,
+                url,
+                catalog::MAX_CATALOG_BYTES,
+                "catalog",
+            )?;
+            let sig_bytes = fetch::download_bytes(
+                &runner,
+                &curl,
+                &sig_url,
+                fetch::MAX_SIGNATURE_DOWNLOAD_BYTES,
+                "signature",
+            )?;
+            let sig_text = String::from_utf8(sig_bytes)
+                .map_err(|_| Error::Msg("downloaded signature is not UTF-8 text".into()))?;
+            Ok(catalog::verify_catalog(&raw, &sig_text, source.pubkey)?)
+        }
+    }
+}
+
+fn cmd_devices(args: &[String]) -> Result<(), CliError> {
+    let opts = parse_opts(args, &["adb", "fastboot"], &[]).map_err(CliError::Usage)?;
+    if let Some(extra) = opts.positional.first() {
+        return usage(format!("unexpected argument `{extra}` for devices"));
+    }
+    let adb = devices::resolve_adb(opts.get("adb"));
+    let fastboot = devices::resolve_fastboot(opts.get("fastboot"));
+    let report = devices::list_devices(&ProcessRunner, &adb, &fastboot);
+    print!("{}", devices::format_devices_report(&report));
+    if !report.adb_ok && !report.fastboot_ok {
+        return Err(CliError::Op(Error::Msg(
+            "neither adb nor fastboot could be run — install Android platform-tools or pass --adb/--fastboot <path>"
+                .to_string(),
+        )));
+    }
+    Ok(())
+}
+
+fn app_title(name: &str, version_name: &str) -> String {
+    if version_name.trim().is_empty() {
+        name.to_string()
+    } else {
+        format!("{name} {version_name}")
+    }
+}
+
+fn cmd_sideload(args: &[String]) -> Result<(), CliError> {
+    let opts = parse_opts(
+        args,
+        &[
+            "catalog",
+            "sig",
+            "catalog-url",
+            "sig-url",
+            "pubkey",
+            "package",
+            "apk",
+            "serial",
+            "adb",
+            "curl",
+        ],
+        &[],
+    )
+    .map_err(CliError::Usage)?;
+    if let Some(extra) = opts.positional.first() {
+        return usage(format!("unexpected argument `{extra}` for sideload"));
+    }
+    let pubkey = match opts.get("pubkey") {
+        Some(k) => k,
+        None => return usage("sideload needs --pubkey <key>"),
+    };
+    let package = match opts.get("package") {
+        Some(p) => p,
+        None => return usage("sideload needs --package <package-name>"),
+    };
+    if opts.get("catalog").is_some() && opts.get("catalog-url").is_some() {
+        return usage("use either --catalog <file> with --sig <file>, or --catalog-url <url>, not both");
+    }
+    if opts.get("catalog-url").is_some() && opts.get("sig").is_some() {
+        return usage("--sig is a local file; use --sig-url <url> (or omit it) with --catalog-url");
+    }
+    let parsed = load_catalog(CatalogSource {
+        catalog: opts.get("catalog"),
+        sig: opts.get("sig"),
+        url: opts.get("catalog-url"),
+        sig_url: opts.get("sig-url"),
+        pubkey,
+        curl: opts.get("curl"),
+    })?;
+    let app = parsed.find(package)?;
+    println!(
+        "Catalog signature OK (ECDSA P-256 / SHA-256): {} app(s)",
+        parsed.apps.len()
+    );
+    println!(
+        "Sideloading {} (package {})",
+        app_title(app.display_name(), &app.version_name),
+        app.package
+    );
+    if opts.get("apk").is_none() {
+        println!(
+            "No --apk given: downloading the APK from the catalog URL and checking it against SHA-256 {}",
+            app.sha256
+        );
+    }
+    let adb = devices::resolve_adb(opts.get("adb"));
+    let curl = fetch::resolve_curl(opts.get("curl"));
+    let report = sideload::sideload(
+        &ProcessRunner,
+        &SideloadOptions {
+            catalog: &parsed,
+            package,
+            apk: opts.get("apk").map(Path::new),
+            serial: opts.get("serial"),
+            adb: &adb,
+            curl: &curl,
+        },
+    )?;
+    println!(
+        "APK verified: SHA-256 {} ({} bytes, {})",
+        report.apk_sha256,
+        report.apk_size,
+        if report.downloaded {
+            "downloaded from the catalog URL"
+        } else {
+            "local file"
+        }
+    );
+    println!("Device: {} [{}]", report.device_label, report.serial);
+    for line in report.adb_output.lines() {
+        println!("  adb: {line}");
+    }
+    println!(
+        "Installed {} ({}) on {}.",
+        app_title(&report.name, &report.version_name),
+        report.package,
+        report.serial
+    );
+    Ok(())
+}
+
 fn cmd_catalog(args: &[String]) -> Result<(), CliError> {
     let opts = parse_opts(
         args,
@@ -306,43 +507,17 @@ fn cmd_catalog(args: &[String]) -> Result<(), CliError> {
         Some(k) => k,
         None => return usage("catalog needs --pubkey <key>"),
     };
-    let parsed = match (opts.get("catalog"), opts.get("url")) {
-        (Some(_), Some(_)) => return usage("use either --catalog <file> or --url <url>, not both"),
-        (None, None) => return usage("catalog needs --catalog <catalog.json> --sig <file> or --url <url>"),
-        (Some(catalog_path), None) => {
-            if opts.get("sig-url").is_some() {
-                return usage("--sig-url is only used with --url; use --sig <file> with --catalog");
-            }
-            let sig = match opts.get("sig") {
-                Some(s) => s,
-                None => return usage("--catalog needs --sig <catalog.json.sig>"),
-            };
-            catalog::load_signed_catalog(Path::new(catalog_path), Path::new(sig), pubkey)?
-        }
-        (None, Some(url)) => {
-            if opts.get("sig").is_some() {
-                return usage("--sig is a local file; use --sig-url <url> with --url");
-            }
-            let curl = fetch::resolve_curl(opts.get("curl"));
-            let runner = ProcessRunner;
-            let sig_url = match opts.get("sig-url") {
-                Some(s) => s.to_string(),
-                None => format!("{url}.sig"),
-            };
-            let raw = fetch::download_bytes(
-                &runner,
-                &curl,
-                url,
-                catalog::MAX_CATALOG_BYTES,
-                "catalog",
-            )?;
-            let sig_bytes =
-                fetch::download_bytes(&runner, &curl, &sig_url, fetch::MAX_SIGNATURE_DOWNLOAD_BYTES, "signature")?;
-            let sig_text = String::from_utf8(sig_bytes)
-                .map_err(|_| Error::Msg("downloaded signature is not UTF-8 text".into()))?;
-            catalog::verify_catalog(&raw, &sig_text, pubkey)?
-        }
-    };
+    if opts.get("catalog").is_none() && opts.get("url").is_none() {
+        return usage("catalog needs --catalog <catalog.json> --sig <file> or --url <url>");
+    }
+    let parsed = load_catalog(CatalogSource {
+        catalog: opts.get("catalog"),
+        sig: opts.get("sig"),
+        url: opts.get("url"),
+        sig_url: opts.get("sig-url"),
+        pubkey,
+        curl: opts.get("curl"),
+    })?;
 
     let updated = if parsed.updated.trim().is_empty() {
         String::new()
@@ -381,6 +556,8 @@ fn run() -> Result<(), CliError> {
         "verify" => cmd_verify(rest),
         "fetch" => cmd_fetch(rest),
         "catalog" => cmd_catalog(rest),
+        "devices" => cmd_devices(rest),
+        "sideload" => cmd_sideload(rest),
         other => usage(format!("unknown command `{other}`")),
     }
 }

@@ -6,9 +6,11 @@
 //! in this library so device tools can be simulated without touching hardware.
 
 pub mod catalog;
+pub mod devices;
 pub mod fetch;
 pub mod manifest;
 pub mod runner;
+pub mod sideload;
 pub mod urlcheck;
 pub mod verify;
 
