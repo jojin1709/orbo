@@ -1,30 +1,82 @@
 package org.orbo.link.server
 
+import android.content.Context
 import android.net.LocalServerSocket
 import android.net.LocalSocket
 import android.net.LocalSocketAddress
+import android.util.Log
 import org.orbo.link.link.LinkLimits
+import java.net.InetSocketAddress
+import java.net.ServerSocket
+import java.net.Socket
+import java.net.SocketTimeoutException
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * USB transport listener: an Android abstract-namespace local socket named
- * [LinkLimits.SOCKET_NAME]. The desktop CLI reaches it through
- * `adb forward tcp:127.0.0.1:<port> localabstract:orbo_link_v1`; no network
- * permission is involved. The socket exists only while this server is open.
+ * Phone-side listeners for the two transports of the same protocol:
+ *
+ * - **USB:** an Android abstract-namespace local socket named
+ *   [LinkLimits.SOCKET_NAME]. The desktop CLI reaches it through
+ *   `adb forward tcp:127.0.0.1:<port> localabstract:orbo_link_v1`.
+ * - **LAN:** a TCP listener on [LinkLimits.LAN_PORT] (or an ephemeral port if
+ *   that port is busy) advertised over NSD/mDNS as `_orbolink._tcp.` with TXT
+ *   `v=1` and `id=<device_id>`. Only the user's own network is involved; the
+ *   Android `INTERNET` permission is declared solely for this socket.
+ *
+ * Both listeners exist only while this server is open (the Orbo Link screen
+ * is visible or its file picker is open, and PC Link is on).
  */
-class LinkServer(private val handler: (LocalSocket) -> Unit) {
-    private val serverSocket = LocalServerSocket(LinkLimits.SOCKET_NAME)
+class LinkServer(
+    context: Context,
+    private val deviceId: String,
+    private val advertiseLabel: String,
+    private val handler: (LinkConnection) -> Unit,
+    private val onLanPort: (Int?) -> Unit = {},
+) {
+    private val appContext = context.applicationContext
+
+    // Created eagerly: a failure here fails the whole listener (reported by the engine).
+    private val usbSocket = LocalServerSocket(LinkLimits.SOCKET_NAME)
     private val running = AtomicBoolean(true)
     private val workers: ExecutorService = Executors.newCachedThreadPool { r ->
         Thread(r, "orbo-link-conn").apply { isDaemon = true }
     }
-    private val acceptThread: Thread = Thread({
+
+    @Volatile
+    private var lanSocket: ServerSocket? = null
+
+    @Volatile
+    private var advertiser: LanAdvertiser? = null
+
+    private val usbThread = Thread({ acceptUsb() }, "orbo-link-usb").apply { isDaemon = true }
+    private val lanThread = Thread({ acceptLan() }, "orbo-link-lan").apply { isDaemon = true }
+
+    fun start() {
+        usbThread.start()
+        lanThread.start()
+    }
+
+    private fun submit(conn: LinkConnection) {
+        try {
+            workers.execute {
+                try {
+                    handler(conn)
+                } catch (_: Exception) {
+                    conn.close()
+                }
+            }
+        } catch (_: Exception) {
+            conn.close()
+        }
+    }
+
+    private fun acceptUsb() {
         try {
             while (running.get()) {
                 val client = try {
-                    serverSocket.accept()
+                    usbSocket.accept()
                 } catch (_: Exception) {
                     break
                 }
@@ -32,45 +84,100 @@ class LinkServer(private val handler: (LocalSocket) -> Unit) {
                     runCatching { client?.close() }
                     break
                 }
-                try {
-                    workers.execute {
-                        try {
-                            handler(client)
-                        } catch (_: Exception) {
-                            runCatching { client.close() }
-                        }
-                    }
+                val conn = try {
+                    LocalLinkConnection(client)
                 } catch (_: Exception) {
                     runCatching { client.close() }
+                    continue
                 }
+                submit(conn)
             }
         } finally {
             // Closing the listening socket only after accept() has returned
             // releases the abstract name reliably. Closing it while another
             // thread is still blocked in accept() can leave the name bound
             // until a connection arrives, which breaks turning PC Link off/on.
-            runCatching { serverSocket.close() }
+            runCatching { usbSocket.close() }
         }
-    }, "orbo-link-accept").apply { isDaemon = true }
-
-    fun start() {
-        acceptThread.start()
     }
 
-    /** Stops accepting, closes the listening socket and interrupts active handlers. */
+    private fun acceptLan() {
+        val server = openLanSocket() ?: return
+        lanSocket = server
+        try {
+            server.soTimeout = ACCEPT_POLL_MS
+            val adv = LanAdvertiser(appContext, advertiseLabel, server.localPort, deviceId)
+            advertiser = adv
+            if (running.get()) {
+                adv.start()
+                onLanPort(server.localPort)
+            }
+            while (running.get()) {
+                val client: Socket = try {
+                    server.accept()
+                } catch (_: SocketTimeoutException) {
+                    continue
+                } catch (_: Exception) {
+                    break
+                }
+                if (!running.get()) {
+                    runCatching { client.close() }
+                    break
+                }
+                val conn = try {
+                    TcpLinkConnection(client)
+                } catch (_: Exception) {
+                    runCatching { client.close() }
+                    continue
+                }
+                submit(conn)
+            }
+        } finally {
+            advertiser?.stop()
+            advertiser = null
+            lanSocket = null
+            onLanPort(null)
+            runCatching { server.close() }
+        }
+    }
+
+    private fun openLanSocket(): ServerSocket? {
+        try {
+            val s = ServerSocket()
+            s.reuseAddress = true
+            s.bind(InetSocketAddress(LinkLimits.LAN_PORT))
+            return s
+        } catch (e: Exception) {
+            Log.w(TAG, "LAN port ${LinkLimits.LAN_PORT} unavailable; using an ephemeral port", e)
+        }
+        return try {
+            ServerSocket(0)
+        } catch (e: Exception) {
+            Log.w(TAG, "Could not open the LAN listener", e)
+            null
+        }
+    }
+
+    /** Stops accepting, releases both listening sockets and interrupts active handlers. */
     fun close() {
         if (!running.compareAndSet(true, false)) return
-        // Wake the blocking accept() with a throwaway connection.
+        advertiser?.stop()
+        // Wake the blocking USB accept() with a throwaway connection; the
+        // accept thread itself closes usbSocket after returning.
         runCatching {
             val wake = LocalSocket()
             wake.connect(LocalSocketAddress(LinkLimits.SOCKET_NAME))
             wake.close()
         }
-        runCatching { acceptThread.join(WAKE_JOIN_MS) }
+        runCatching { lanSocket?.close() }
+        runCatching { usbThread.join(WAKE_JOIN_MS) }
+        runCatching { lanThread.join(WAKE_JOIN_MS) }
         workers.shutdownNow()
     }
 
     private companion object {
         const val WAKE_JOIN_MS = 1_000L
+        const val ACCEPT_POLL_MS = 500
+        const val TAG = "OrboLink"
     }
 }

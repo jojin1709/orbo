@@ -6,6 +6,13 @@
          (orbo_link_v1) reachable only through the user's own `adb forward`, and
          it only exists while this app's screen is open and PC Link is on. -->
 
+    <!-- LAN phase: Android requires INTERNET for any socket, including a LAN-only
+         listener. It is used only for the direct link to the paired PC on the
+         user's own network: LAN/USB peer link only; no external endpoints, no
+         relay, no analytics. USB (adb forward) uses LocalServerSocket orbo_link_v1;
+         LAN uses a TCP listener + NSD (mDNS) service _orbolink._tcp. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <application
         android:name=".LinkApp"
         android:allowBackup="false"

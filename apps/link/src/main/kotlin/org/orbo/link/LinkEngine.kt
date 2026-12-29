@@ -1,7 +1,6 @@
 package org.orbo.link
 
 import android.content.Context
-import android.net.LocalSocket
 import android.net.Uri
 import android.os.Build
 import android.provider.OpenableColumns
@@ -16,6 +15,7 @@ import org.orbo.link.data.StoredText
 import org.orbo.link.link.HandshakeOutcome
 import org.orbo.link.link.HelloInfo
 import org.orbo.link.link.IncomingHandle
+import org.orbo.link.link.LinkCrypto
 import org.orbo.link.link.LinkInbox
 import org.orbo.link.link.LinkLimits
 import org.orbo.link.link.LinkProtocol
@@ -25,6 +25,8 @@ import org.orbo.link.link.PairingRecord
 import org.orbo.link.link.PhoneHandshake
 import org.orbo.link.link.SessionEvents
 import org.orbo.link.link.StoredFile
+import org.orbo.link.server.LanAddress
+import org.orbo.link.server.LinkConnection
 import org.orbo.link.server.LinkServer
 import java.io.File
 import java.io.IOException
@@ -58,12 +60,14 @@ data class LinkUiState(
     val files: List<StoredInboxFile> = emptyList(),
     val incoming: IncomingUi? = null,
     val outgoing: OutgoingUi? = null,
+    /** e.g. "LAN: 192.168.1.20:47821" while the LAN listener is up. */
+    val lanStatus: String? = null,
 )
 
 /**
- * App-scoped link engine: owns the USB listener, pairing prompt state and the
- * inbox. The listener exists only while the Orbo Link screen is visible and
- * the PC Link switch is on.
+ * App-scoped link engine: owns the USB + LAN listeners, pairing prompt state
+ * and the inbox. The listeners exist only while the Orbo Link screen is
+ * visible (or its file picker is open) and the PC Link switch is on.
  */
 class LinkEngine(context: Context) {
     private val app = context.applicationContext
@@ -74,7 +78,7 @@ class LinkEngine(context: Context) {
     private var screenVisible = false
     private var pickerOpen = false
     private var server: LinkServer? = null
-    private val activeSockets = HashSet<LocalSocket>()
+    private val activeConnections = HashSet<LinkConnection>()
     private val sessions = LinkedHashMap<Long, ActiveSession>()
     private var nextSessionId = 1L
 
@@ -186,14 +190,30 @@ class LinkEngine(context: Context) {
         synchronized(lock) {
             if (server != null) return
             try {
-                val s = LinkServer(::handleConnection)
-                s.start()
-                server = s
-                _state.update { it.copy(listening = true) }
+                val deviceId = LinkCrypto.deviceId(store.identity().publicKey)
+                lateinit var created: LinkServer
+                created = LinkServer(
+                    context = app,
+                    deviceId = deviceId,
+                    advertiseLabel = LinkProtocol.lanServiceLabel(deviceName),
+                    handler = ::handleConnection,
+                    onLanPort = { port ->
+                        synchronized(lock) {
+                            // Ignore late callbacks from a server that was already stopped/replaced.
+                            if (server === created) {
+                                val text = port?.let { LanAddress.statusText(it, LanAddress.localIpv4()) }
+                                _state.update { it.copy(lanStatus = text) }
+                            }
+                        }
+                    },
+                )
+                server = created
+                created.start()
+                _state.update { it.copy(listening = true, lanStatus = null) }
             } catch (e: Exception) {
                 server = null
-                Log.w(TAG, "Could not open the USB link listener", e)
-                _state.update { it.copy(listening = false, notice = "Could not open the USB link listener.") }
+                Log.w(TAG, "Could not open the link listener", e)
+                _state.update { it.copy(listening = false, notice = "Could not open the link listener.") }
             }
         }
     }
@@ -211,23 +231,30 @@ class LinkEngine(context: Context) {
             pendingPairing = null
         }
         p?.cancel()
-        val sockets = synchronized(lock) { activeSockets.toList() }
+        val sockets = synchronized(lock) { activeConnections.toList() }
         for (sock in sockets) {
             runCatching { sock.close() }
         }
         _state.update {
-            it.copy(listening = false, pairing = null, connectedName = null, incoming = null, outgoing = null)
+            it.copy(
+                listening = false,
+                lanStatus = null,
+                pairing = null,
+                connectedName = null,
+                incoming = null,
+                outgoing = null,
+            )
         }
     }
 
     // ----- connections ----------------------------------------------------------------------------
 
-    private fun handleConnection(socket: LocalSocket) {
-        synchronized(lock) { activeSockets.add(socket) }
+    private fun handleConnection(conn: LinkConnection) {
+        synchronized(lock) { activeConnections.add(conn) }
         try {
-            socket.soTimeout = HANDSHAKE_READ_TIMEOUT_MS
-            val input = socket.inputStream
-            val output = socket.outputStream
+            conn.readTimeoutMs = HANDSHAKE_READ_TIMEOUT_MS
+            val input = conn.input
+            val output = conn.output
             val prompt = EnginePrompt()
             val outcome = PhoneHandshake.respond(
                 input = input,
@@ -240,24 +267,24 @@ class LinkEngine(context: Context) {
                     store.savePairing(PairingRecord(pc.id, pc.name, System.currentTimeMillis()))
                     refreshPairings()
                 },
-                setReadTimeout = { ms -> runCatching { socket.soTimeout = ms } },
+                setReadTimeout = { ms -> conn.readTimeoutMs = ms },
             )
             when (outcome) {
-                is HandshakeOutcome.Session -> runSession(socket, outcome)
+                is HandshakeOutcome.Session -> runSession(conn, outcome)
                 is HandshakeOutcome.Paired -> Unit
                 is HandshakeOutcome.Refused -> Unit
             }
         } catch (_: Exception) {
-            // The connection dropped. Local socket failures are expected when
-            // the cable is unplugged, the screen closes or PC Link is turned off.
+            // The connection dropped: USB unplugged, screen closed, PC Link
+            // turned off or the network went away.
         } finally {
-            synchronized(lock) { activeSockets.remove(socket) }
-            runCatching { socket.close() }
+            synchronized(lock) { activeConnections.remove(conn) }
+            conn.close()
         }
     }
 
-    private fun runSession(socket: LocalSocket, outcome: HandshakeOutcome.Session) {
-        runCatching { socket.soTimeout = 0 }
+    private fun runSession(conn: LinkConnection, outcome: HandshakeOutcome.Session) {
+        conn.readTimeoutMs = 0
         val listener = SessionListener(outcome.pc.name)
         val session = LinkSession(
             stream = outcome.stream,

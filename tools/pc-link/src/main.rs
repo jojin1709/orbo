@@ -1,7 +1,8 @@
-//! orbo-link — desktop CLI for Orbo Link (Android). Direct link over USB;
-//! no internet, no server, no account.
+//! orbo-link - desktop CLI for Orbo Link (Android). Direct link to your phone
+//! over USB or your own local network; no cloud, relay, server, or account.
 
 use orbo_link::adb::{AdbForward, AdbOptions};
+use orbo_link::lan;
 use orbo_link::ops::{self, DEFAULT_RECEIVE_TIMEOUT};
 use orbo_link::store::{date_string, find_peer, IdentityState, Store};
 use std::io::{self, BufRead, Write};
@@ -13,12 +14,12 @@ use std::time::Duration;
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 const USAGE: &str = "USAGE:
-    orbo-link <pair|peers|unpair|status|push|send|receive> [OPTIONS]
+    orbo-link <pair|peers|unpair|status|push|send|receive|discover> [OPTIONS]
     orbo-link --help";
 
 fn help_text() -> String {
     format!(
-        "orbo-link {VERSION} — direct USB link between Orbo Link on your phone and this PC
+        "orbo-link {VERSION} - direct link between Orbo Link on your phone and this PC (USB or LAN)
 
 {USAGE}
 
@@ -30,21 +31,27 @@ COMMANDS:
     push <text...>       Send text or a link to the phone's inbox (quote text with spaces)
     send <file>          Send one file (max 200 MiB) to the phone's inbox
     receive              Receive one file from the phone (tap \"Send a file to PC\" in Orbo Link)
+    discover             Find Orbo Link phones on the local network (mDNS _orbolink._tcp)
 
 OPTIONS:
     --state-dir <dir>    Where identity and pairings are stored
                          (env ORBO_LINK_STATE; default %APPDATA%\\orbo-link)
     --adb <path>         adb executable (env ORBO_ADB; default: adb on PATH or the Android SDK)
     --serial <serial>    Device serial for adb (when several devices are connected)
-    --endpoint <h:p>     Connect to host:port directly instead of using adb (advanced)
+    --lan                Use LAN discovery + TCP instead of USB/adb (mDNS _orbolink._tcp)
+    --endpoint <h:p>     Connect to host:port directly instead of using adb or discovery
     --name <name>        PC name shown on the phone (saved with the identity)
     --out <dir>          receive: directory for the received file (default: current directory)
     --timeout <seconds>  receive: idle timeout while waiting for the file (default: 1800)
+                         discover: how long to browse the local network (default: 3)
     -h, --help           Show this help
     -V, --version        Show the version
 
-The phone needs Orbo Link open with PC Link switched on, USB debugging
-enabled, and the USB cable connected. The link never uses the internet.
+USB (default): Orbo Link must be open with PC Link on, USB debugging enabled
+and the USB cable connected; the CLI connects through adb forward.
+LAN (--lan / discover): the phone and PC must be on the same Wi-Fi/Ethernet
+network with Orbo Link open and PC Link on. The link talks only to your phone
+directly over USB or your own local network: no cloud, relay, or analytics.
 "
     )
 }
@@ -55,6 +62,7 @@ struct Parsed {
     state_dir: Option<PathBuf>,
     adb: Option<String>,
     serial: Option<String>,
+    lan: bool,
     endpoint: Option<String>,
     name: Option<String>,
     out: Option<PathBuf>,
@@ -102,6 +110,7 @@ fn parse_args(args: &[String]) -> Result<Parsed, String> {
         state_dir: None,
         adb: None,
         serial: None,
+        lan: false,
         endpoint: None,
         name: None,
         out: None,
@@ -147,6 +156,12 @@ fn parse_args(args: &[String]) -> Result<Parsed, String> {
             "--state-dir" => p.state_dir = Some(PathBuf::from(next_value(flag, inline, args, &mut i)?)),
             "--adb" => p.adb = Some(next_value(flag, inline, args, &mut i)?),
             "--serial" => p.serial = Some(next_value(flag, inline, args, &mut i)?),
+            "--lan" => {
+                if inline.is_some() {
+                    return Err("--lan takes no value".into());
+                }
+                p.lan = true;
+            }
             "--endpoint" => p.endpoint = Some(next_value(flag, inline, args, &mut i)?),
             "--name" => p.name = Some(next_value(flag, inline, args, &mut i)?),
             "--out" => p.out = Some(PathBuf::from(next_value(flag, inline, args, &mut i)?)),
@@ -186,11 +201,29 @@ fn load_identity(store: &Store, name_override: Option<&str>) -> Result<IdentityS
     Ok(state)
 }
 
-/// Opens the transport: adb forward over USB, or a direct TCP endpoint.
+/// Opens the transport: a direct TCP endpoint, LAN discovery + TCP, or adb forward over USB.
 fn connect(p: &Parsed) -> Result<(TcpStream, Option<AdbForward>), ops::OpError> {
     if let Some(endpoint) = &p.endpoint {
         let stream = TcpStream::connect(endpoint.as_str())
             .map_err(|e| ops::OpError::Msg(format!("could not connect to {endpoint}: {e}")))?;
+        return Ok((stream, None));
+    }
+    if p.lan {
+        let phones = lan::browse(Duration::from_secs(3))?;
+        let phone = phones.into_iter().next().ok_or_else(|| {
+            ops::OpError::Msg(
+                "no Orbo Link phone answered on the local network. Check that Orbo Link is open with PC Link on, that the phone and this PC are on the same Wi-Fi/Ethernet network, and that the network allows multicast/mDNS. You can also pass --endpoint host:port."
+                    .into(),
+            )
+        })?;
+        let stream = TcpStream::connect_timeout(&phone.addr, Duration::from_secs(5)).map_err(|e| {
+            ops::OpError::Msg(format!(
+                "found {} ({}) on the local network but could not connect to {}: {e}",
+                phone.name,
+                phone.id.as_deref().unwrap_or("no id"),
+                phone.addr
+            ))
+        })?;
         return Ok((stream, None));
     }
     let guard = AdbForward::open(&AdbOptions { adb: p.adb.clone(), serial: p.serial.clone() })?;
@@ -337,6 +370,29 @@ fn cmd_receive(p: &Parsed) -> Result<(), CliError> {
     Ok(())
 }
 
+fn cmd_discover(p: &Parsed) -> Result<(), CliError> {
+    if !p.positional.is_empty() {
+        return usage("discover takes no arguments (use --timeout <seconds>)");
+    }
+    let secs = p.timeout.unwrap_or(3);
+    let phones = lan::browse(Duration::from_secs(secs))?;
+    if phones.is_empty() {
+        println!(
+            "No Orbo Link phones found on the local network (browsed for {secs} s). Make sure Orbo Link is open with PC Link on, and that the phone and this PC are on the same Wi-Fi/Ethernet network."
+        );
+        return Ok(());
+    }
+    for phone in phones {
+        println!(
+            "{}  {}  {}",
+            phone.id.as_deref().unwrap_or("-"),
+            phone.name,
+            phone.addr
+        );
+    }
+    Ok(())
+}
+
 fn run(p: &Parsed) -> Result<(), CliError> {
     match p.command.as_deref().unwrap_or("") {
         "pair" => cmd_pair(p),
@@ -346,6 +402,7 @@ fn run(p: &Parsed) -> Result<(), CliError> {
         "push" => cmd_push(p),
         "send" => cmd_send(p),
         "receive" => cmd_receive(p),
+        "discover" => cmd_discover(p),
         "help" => {
             print!("{}", help_text());
             Ok(())

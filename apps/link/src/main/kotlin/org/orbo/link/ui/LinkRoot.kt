@@ -96,6 +96,7 @@ fun LinkRoot(engine: LinkEngine, modifier: Modifier = Modifier) {
                         enabled = state.enabled,
                         listening = state.listening,
                         connectedName = state.connectedName,
+                        lanStatus = state.lanStatus,
                         onToggle = engine::setEnabled,
                     )
                 }
@@ -202,6 +203,7 @@ private fun PcLinkCard(
     enabled: Boolean,
     listening: Boolean,
     connectedName: String?,
+    lanStatus: String?,
     onToggle: (Boolean) -> Unit,
 ) {
     CardBox {
@@ -222,6 +224,13 @@ private fun PcLinkCard(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                if (listening && lanStatus != null) {
+                    Text(
+                        text = lanStatus,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
             Spacer(Modifier.width(12.dp))
             Switch(checked = enabled, onCheckedChange = onToggle)

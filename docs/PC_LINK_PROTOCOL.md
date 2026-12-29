@@ -11,7 +11,8 @@ anywhere in this protocol.
   `adb forward tcp:127.0.0.1:<port> localabstract:orbo_link_v1` and connects
   to that loopback port.
 - LAN transport (phase 5b): the same byte stream over TCP on the user's own
-  network. Nothing in the protocol below depends on the transport.
+  network (section 8). Nothing in the protocol below depends on the
+  transport.
 
 ## 1. Framing
 
@@ -235,3 +236,54 @@ Known-answer tests live next to the code (RFC 7748, RFC 5869, RFC 8439, and
 SHA-256 vectors in `tools/pc-link/src/crypto.rs`; cross-language framing and
 transcript checks in `apps/link` JVM tests). The two implementations must
 agree on every vector.
+
+## 8. LAN transport (phase 5b)
+
+Transport only: the framing, handshake, pairing and encrypted session above
+are byte-for-byte identical to USB. A connection arrives on exactly one
+transport and that transport ends the connection when the phone stops
+listening or the network path drops.
+
+- **Socket.** While the link is on, the phone also listens on TCP port
+  `47821` on all interfaces (IPv4 + IPv6). If that port cannot be bound the
+  phone falls back to an ephemeral port and advertises the real one. The
+  listener has no TLS and no application data before the handshake; every
+  byte after the handshake is ChaCha20-Poly1305 encrypted and both sides
+  authenticate each other (pairing) or prove possession of the paired keys
+  (session), so an on-path attacker can only drop connections, not read or
+  alter them.
+- **Discovery.** The phone registers an Android NSD (DNS-SD / mDNS) service
+  while the TCP listener is up, and unregisters it when the listener stops:
+  - service type `_orbolink._tcp.` (domain `local.`)
+  - instance name `Orbo Link <phone name>`, sanitised like a device name
+    and capped at 63 UTF-8 bytes (one DNS label, never splitting a code
+    point)
+  - port: the actual TCP listener port
+  - TXT: `v=1` (protocol version) and `id=<device_id>` (the phone's
+    16-hex-character device id, so a PC can recognise a phone it paired
+    over USB)
+  - The host target and A/AAAA records are whatever Android NSD emits.
+- **Desktop discovery.** `orbo-link discover [--timeout S]` and
+  `--lan` send one standard mDNS PTR query for `_orbolink._tcp.local`
+  from an ephemeral UDP port to the link-local multicast group
+  `224.0.0.251:5353`, repeating it once at 700 ms, and collect the unicast
+  answers (PTR, SRV, TXT, A/AAAA) for the timeout (default 3 s). It parses
+  compression pointers, ignores other services, prefers a non-loopback
+  IPv4 address, then non-link-local IPv6, and needs no fixed port, no
+  multicast group membership and no external service.
+- **Transport selection (CLI).** USB via `adb forward` is the default.
+  `--lan` uses discovery and connects to the first / matching phone;
+  `--endpoint host:port` dials a TCP address directly (advanced: a phone
+  whose address is shown or typed, or a test forward). All commands (`pair`,
+  `status`, `push`, `send`, `receive`, `peers`, `unpair`) accept the same
+  selection flags; `peers` and `unpair` never connect.
+- **Android permission.** `INTERNET` is declared by the app solely because
+  Android gates every TCP socket (and NSD) behind it. It is used only for
+  the direct link to the paired PC on the user's own network: LAN/USB peer
+  link only; no external endpoints, no relay, no analytics. If
+  NSD registration fails (for example multicast is blocked on the network)
+  the phone still listens on TCP and logs a warning; USB is unaffected.
+- **Lifecycle.** Same as USB: both listeners and the NSD registration exist
+  only while the Orbo Link screen is visible (or its system file picker is
+  open) and the PC Link switch is on. There is no background service and
+  no discovery/advertising outside that window.

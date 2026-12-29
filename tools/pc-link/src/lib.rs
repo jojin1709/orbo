@@ -3,6 +3,7 @@
 pub mod adb;
 pub mod crypto;
 pub mod frame;
+pub mod lan;
 pub mod ops;
 pub mod proto;
 pub mod store;

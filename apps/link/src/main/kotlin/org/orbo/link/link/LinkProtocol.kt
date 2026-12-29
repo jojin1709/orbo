@@ -83,6 +83,7 @@ sealed class SecureFrame {
 object LinkProtocol {
     const val PROTOCOL_VERSION = LinkLimits.PROTOCOL_VERSION
     const val MAX_NAME_CHARS = 64
+    const val MAX_LAN_LABEL_BYTES = 63
     val PAIR_LABEL = "orbo-link/v1 pair".toByteArray(Charsets.UTF_8)
     val SESSION_LABEL = "orbo-link/v1 session".toByteArray(Charsets.UTF_8)
     val SAS_LABEL = "orbo-link/v1 sas".toByteArray(Charsets.UTF_8)
@@ -95,6 +96,26 @@ object LinkProtocol {
 
     /** Strip control characters, trim and cap at 64 code points (same as the Rust side). */
     fun sanitizeName(raw: String): String = truncateCodePoints(stripControls(raw).trim(), MAX_NAME_CHARS).trim()
+
+    /**
+     * DNS-SD instance label advertised over NSD: "Orbo Link <phone name>",
+     * stripped of control characters and capped at 63 UTF-8 bytes (one DNS
+     * label) without splitting a code point.
+     */
+    fun lanServiceLabel(rawName: String): String {
+        val clean = sanitizeName(rawName).ifEmpty { "Phone" }
+        val full = "Orbo Link $clean"
+        val out = StringBuilder()
+        var bytes = 0
+        for (cp in full.codePoints().toArray()) {
+            val s = String(Character.toChars(cp))
+            val size = s.toByteArray(Charsets.UTF_8).size
+            if (bytes + size > MAX_LAN_LABEL_BYTES) break
+            out.append(s)
+            bytes += size
+        }
+        return out.toString().trimEnd().ifEmpty { "Orbo Link" }
+    }
 
     /**
      * Receiver-side file name rule: keep the final path component (both `/`
@@ -115,10 +136,10 @@ object LinkProtocol {
     }
 
     fun truncateCodePoints(text: String, max: Int): String {
-        val cps = text.codePoints()
-        if (cps.count() <= max) return text
+        val cps = text.codePoints().toArray()
+        if (cps.size <= max) return text
         val sb = StringBuilder()
-        cps.limit(max.toLong()).forEach { sb.appendCodePoint(it) }
+        for (i in 0 until max) sb.appendCodePoint(cps[i])
         return sb.toString()
     }
 

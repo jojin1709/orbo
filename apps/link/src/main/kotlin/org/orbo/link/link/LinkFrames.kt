@@ -18,6 +18,8 @@ object LinkLimits {
     const val MAX_FILE_BYTES = 200L * 1024 * 1024
     const val MAX_FILE_NAME_CHARS = 200
     const val SOCKET_NAME = "orbo_link_v1"
+    const val LAN_PORT = 47821
+    const val LAN_SERVICE_TYPE = "_orbolink._tcp."
 }
 
 class LinkFrameException(message: String) : IOException(message)
