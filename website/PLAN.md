@@ -4,9 +4,10 @@ Phase 4 of [`ECOSYSTEM.md`](../ECOSYSTEM.md), section 5. Static site source
 lives in `website/` inside this repo. **Status (2026-12-29): all steps done.**
 Built and verified locally, then published to the public `orbo-site` repo
 (GitHub Pages, `main` root) and verified live at
-<https://jojin1709.github.io/orbo-site/>. **Updated 2026-12-29** for the PC
-Link LAN phase (Orbo Link added as the eighth app, two declared-`INTERNET`
-apps, stale "site pending publication" text removed) and republished.
+<https://jojin1709.github.io/orbo-site/>. **Updated 2026-12-29** for the
+Installer v1 CLI (status wording on the home, roadmap and apps pages, plus a
+new Installer section and internet-register row on the privacy page) and
+republished.
 
 ## Decision gates (answered 2026-12-28)
 
@@ -162,6 +163,18 @@ its own.
    section. Republished to `orbo-site` (`6421d87`) and all 29 published
    files + 404 behaviour byte-matched live at
    <https://jojin1709.github.io/orbo-site/>.
+9. **Installer CLI status sync (2026-12-29):** after `tools/installer` v1
+   shipped (93 tests; real `adb`/`curl` on the emulator; fake `fastboot`
+   only, real flashing untested), updated `index.html` (roadmap lede,
+   shipped card, OS-only “Next” card), `roadmap.html` (meta description,
+   lede, phase 6 row now “CLI shipped” with the real-flashing caveat, split
+   the “not tested yet” Installer/OS bullet into Installer + OS bullets),
+   `apps.html` (Keep reading card), and `privacy.html` (internet-register
+   installer row rewritten from planned to shipped; new “The Installer”
+   section with download/verify/sideload/flash rules; Store lede now says
+   the one Orbo *app* that talks to an external server). No layout/CSS
+   changes. Verification: static audit PASS; live content check after
+   republishing to `orbo-site`.
 
 ## Out of scope (v1)
 

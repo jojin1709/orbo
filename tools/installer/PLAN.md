@@ -8,7 +8,13 @@ plain-language checks at every destructive step. Windows first (same
 toolchain and conventions as `tools/pc-link`); the library is portable Rust.
 Small steps; each builds, tests, commits and pushes.
 
-**Status (2026-12-29):** PLAN written — implementation starts at step 2.
+**Status (2026-12-29):** v1 implemented — steps 1–5 done (`orbo-installer`
+1.0.0, release binary 0.54 MB, 93 tests passing: 63 library unit tests + 30
+CLI integration tests). Verified with real `adb` and `curl` on the
+`orbo-test` emulator and with fake `fastboot`; **real flashing is NOT
+verified** (needs an unlocked device + a Phase 7 image). Step 6 docs and
+website in progress; see [Step log](#step-log) and
+[Verified / not verified](#verified--not-verified).
 
 ## Scope (v1)
 
@@ -127,17 +133,18 @@ Every download is hash- and/or signature-verified before use.
 orbo-installer verify   --file <path> [--sha256 <hex>] [--size <bytes>]
                         [--sig <path> --pubkey <key>]
 orbo-installer verify   --manifest <orbo-os.json> --sig <file.sig> --pubkey <key>
+                        [--image <path>]
 orbo-installer catalog  --catalog <catalog.json> --sig <catalog.json.sig> --pubkey <key>
 orbo-installer catalog  --url <https://…/catalog.json> [--sig-url <url>] --pubkey <key>
-                        [--list] [--package <pkg>]
+                        [--package <pkg>]
 orbo-installer fetch    <url> --out <file> [--sha256 <hex>] [--size <bytes>]
                         [--sig-url <url> | --sig <file>] [--pubkey <key>]
-                        [--max-bytes <n>]
+                        [--max-bytes <n>] [--curl <path>]
 orbo-installer devices  [--adb <path>] [--fastboot <path>]
 orbo-installer sideload --catalog <catalog.json> --sig <file.sig> --pubkey <key>
                         --package <pkg> [--apk <file>] [--serial <serial>]
-                        [--adb <path>]
-orbo-installer sideload --catalog-url <https://…/catalog.json> --sig-url <url>
+                        [--adb <path>] [--curl <path>]
+orbo-installer sideload --catalog-url <https://…/catalog.json> [--sig-url <url>]
                         --pubkey <key> --package <pkg> [--apk <file>]
                         [--serial <serial>] [--adb <path>] [--curl <path>]
 orbo-installer flash    --image <path> --manifest <orbo-os.json> --sig <file.sig>
@@ -152,7 +159,31 @@ orbo-installer flash    --image <path> --sha256 <hex> [--size <bytes>]
 string itself. `--sig`/`--sig-url` are UTF-8 base64 text. `verify --file
 --sig --pubkey` checks a detached signature directly over any file.
 `verify --manifest` checks the manifest signature and prints its fields.
-`catalog --list` prints the entries; `--package` selects one.
+`catalog` lists the entries by default; `--package` shows one. With `--url`,
+the signature comes from `--sig-url` or defaults to `<url>.sig`. `--curl`
+defaults to `ORBO_CURL` or `curl` on PATH.
+
+Implementation notes (2026-12-29):
+
+- A catalog v1 entry carries `sha256` but no file size, so `sideload` checks
+  the APK's SHA-256 only (and caps any download at 100 MB).
+- Downloaded APKs are saved to a temp file whose name ends in `.apk`
+  (`orbo-installer-<pid>-<nanos>-<n>.apk`), because real `adb install`
+  rejects other extensions; it is deleted when `sideload` returns. Other
+  temp downloads are hidden `.part` files. Both are removed on failure.
+- `adb devices` (tab-separated) is authoritative for serial + state because
+  a wireless-debugging serial can contain spaces; `adb devices -l` is only
+  used to add model/product names. `fastboot getvar` values are read from
+  combined stdout/stderr (`name: value`); `product` and `unlocked` are
+  required, `is-userspace` and `current-slot` are best-effort.
+- `flash` accepts success only when fastboot exits 0, prints a
+  `Writing … system … OKAY` line, and prints no `FAILED`.
+- `--product` is only valid in the `--sha256` mode; with `--manifest` the
+  manifest's `products` list is the allowlist. `--size` with a manifest is
+  rejected because the manifest already carries the size.
+- `devices` tolerates one missing/unrunnable tool (prints the reason and
+  still lists the other); it exits 1 only when neither tool can run.
+  `sideload`/`flash` failures exit 1; usage errors exit 2.
 
 Typical OS flow (signing key ceremony/GSI still pending):
 
@@ -198,16 +229,81 @@ target); automatic catalog subscriptions or update checks.
 
 ## Build steps (commit + push after each)
 
-1. This PLAN.
-2. Crate scaffold + verification core (`verify` for files and manifests):
-   SHA-256, ECDSA P-256, key parsing, OS manifest format, fixtures/tests.
-3. Process runner + downloader (curl, URL rules, caps, temp+rename) +
+1. ✅ This PLAN (`7929118`).
+2. ✅ Crate scaffold + verification core (`verify` for files and manifests):
+   SHA-256, ECDSA P-256, key parsing, OS manifest format, fixtures/tests
+   (`7f41107`).
+3. ✅ Process runner + downloader (curl, URL rules, caps, temp+rename) +
    catalog parsing/verification + `fetch` / `catalog` commands + tests
-   (mock runner, real curl loopback).
-4. `devices` + `sideload` (adb parsing/selection, catalog entry lookup, APK
-   hash check, install) + tests and a safe emulator sideload check.
-5. `flash` (fastboot parsing/getvar, product/unlock/confirmation gates,
-   fake-fastboot CLI E2E) + tests.
+   (mock runner, real curl loopback) (`ee3f582`).
+4. ✅ `devices` + `sideload` (adb parsing/selection, catalog entry lookup, APK
+   hash check, install) + tests and safe emulator sideload checks
+   (`ae37b95`).
+5. ✅ `flash` (fastboot parsing/getvar, product/unlock/confirmation gates,
+   fake-fastboot CLI E2E) + tests (`c94ba4b`).
 6. Docs/status: ECOSYSTEM §6/§7, README, Internet register note if wording
-   changes, website roadmap + verification/republish, PLAN status.
+   changes, website roadmap + verification/republish, PLAN status — this
+   step.
 7. Final checks and honest untested list.
+
+## Step log
+
+- **Step 1 (`7929118`)** — PLAN: scope, `orbo-os-image/v1` manifest,
+  download rules, flash safety gates, test strategy.
+- **Step 2 (`7f41107`)** — `src/{verify,manifest,urlcheck}.rs`, `verify`
+  command, fixtures signed with `tools/catalog/CatalogTool.java` using a
+  throwaway key (`test-public.{der,b64,pem,sec1}`, `os-manifest.json[.sig]`,
+  `catalog.json[.sig]`, `dummy-system.img`, `org.orbo.demo-1.0.apk`; the
+  private half stayed in `E:\dev\temp\installer-test-keys\`, never in git).
+  19 tests at that point.
+- **Step 3 (`ee3f582`)** — `src/{runner,catalog,fetch}.rs`, `fetch` and
+  `catalog` commands; real `curl.exe` against an in-test loopback HTTP server
+  (one test-server hang was fixed by ending header reads on the blank line).
+  44 tests.
+- **Step 4 (`ae37b95`)** — `src/{devices,sideload}.rs`, `devices` and
+  `sideload` commands, `download_verified_to_temp`. Real checks on
+  `emulator-5554`: `devices` with real adb/fastboot (phone over wireless
+  debugging + emulator listed); `sideload` of `link-debug.apk` with real
+  `adb install -r` through a throwaway signed catalog, first from a local
+  `--apk` (`lastUpdateTime` → 22:47:25) and then via `--catalog-url` on a
+  loopback server with real `curl` and a verified 15.7 MB download
+  (`lastUpdateTime` → 22:49:02, no temp files left). The download-path run
+  caught a real bug: adb rejects a temp file not ending in `.apk`, fixed by
+  naming APK temp files `orbo-installer-…apk` and asserting it in tests.
+  69 tests.
+- **Step 5 (`c94ba4b`)** — `src/flash.rs`, `flash` command,
+  `os-manifest-generic.json[.sig]` fixture (no product restriction). Unit
+  tests + fake `fastboot.cmd` CLI tests. 93 tests. Release build:
+  `orbo-installer.exe` 0.54 MB (`opt-level = "s"`, LTO, stripped).
+- **Step 6** — this docs/website update.
+
+## Verified / not verified
+
+**Verified (2026-12-29):**
+
+- `cargo test --offline` in `tools/installer`: **93 passed, 0 failed** — 63
+  library unit tests, 1 bin test, 7 `cli_fetch_catalog`, 5 `cli_verify`,
+  7 `cli_devices_sideload`, 10 `cli_flash` (all CLI mock-tool tests are
+  `#[cfg(windows)]` `.cmd` scripts).
+- `orbo-installer devices` with real `adb`/`fastboot`
+  (`E:\dev\android-sdk\platform-tools`): listed
+  `adb-R9ZT601N1ST-Fn8cmg (2)._adb-tls-connect._tcp (SM A032F)` and
+  `emulator-5554 (Android SDK built for x86 64)`, no fastboot devices + hint.
+- Real `sideload` on `emulator-5554` (see step 4): local APK and downloaded
+  APK paths both `Success`.
+- Release binary `E:\dev\temp\installer-target\release\orbo-installer.exe`
+  (0.54 MB) runs `--version` and `verify --manifest --image` on fixtures.
+
+**Not verified (do not claim):**
+
+- Flashing any image on any device; real `fastboot flash`; fastbootd /
+  dynamic partitions; A/B slots; real `fastboot getvar` output on physical
+  hardware (parse tests use documented output + fake tool).
+- Bootloader unlock (out of scope; never attempted) and any device with a
+  locked bootloader.
+- Production-key signing/pinning (fixtures use the throwaway test key;
+  `--pubkey` is explicit; no pinned production key yet).
+- Real HTTPS download from a public host (only loopback HTTP + real curl was
+  run; HTTPS enforcement is asserted on the curl argument list).
+- Non-Windows build/run (source is portable Rust; only Windows was built).
+- The phone's real `adb install` (phone was only listed, never modified).

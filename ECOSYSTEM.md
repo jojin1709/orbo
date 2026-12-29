@@ -11,7 +11,13 @@ socket) plus the **`orbo-link`** desktop CLI (`tools/pc-link`, Rust). All
 apps emulator-verified; PC Link's LAN path was also verified end-to-end on
 a physical Android 13 phone (`SM-A032F`) over Wi-Fi, while full real-phone
 QA stays pending (Dialer's dial pad was also checked on `SM-A032F`, no
-calls placed). Installer and OS are still proposals below, in dependency order. Licences decided: GPL-3.0 for source
+calls placed). **Installer v1** (`tools/installer`, Rust CLI
+`orbo-installer`) is shipped: offline verification, signed OS-image
+manifests, verified downloads, device listing, `sideload` (verified on the
+emulator with real `adb` and `curl`, local and downloaded APKs) and `flash`
+with safety gates (verified with fake `fastboot` only — real flashing is not
+claimed and awaits an unlocked device + a Phase 7 image). OS is still a
+proposal below, in dependency order. Licences decided: GPL-3.0 for source
 code, CC BY 4.0 for website content.
 
 Orbo is a full ecosystem, not only a launcher: a phone home screen, a set of
@@ -77,7 +83,7 @@ flowchart TD
 | 3 | Core apps | Kotlin + Compose, separate APKs | **No** (see per-app notes) | ✅ Yes (compile); role/device tests need phone |
 | 4 | Store | Android client + static signed catalog | **Yes — declared below** | ✅ Yes (client + catalog tooling) |
 | 5 | Website | Static HTML/CSS (GitHub Pages) | **Yes — it is a website** | ✅ Yes (trivial) |
-| 6 | Installer | Rust CLI for Windows (later: Linux/macOS) | **Optional, user-initiated only** | ✅ Yes |
+| 6 | Installer | Rust CLI for Windows (built: `tools/installer`, `orbo-installer`; library portable) | **Optional, user-initiated only** | ✅ Yes — built; verify/download/sideload verified (real `curl` loopback + emulator `adb`); `flash` verified with fake `fastboot` only, real flashing untested |
 | 7 | OS (LineageOS GSI) | AOSP/LineageOS tree, Linux build | No (build sync needs internet) | ❌ Not a full build — see §7 |
 | 8 | PC Link | Android app (`apps/link`) + Rust CLI (`tools/pc-link`) | **No external internet** (`INTERNET` declared solely for the local LAN socket) | ✅ Yes - emulator-verified end-to-end over `adb forward` and TCP; LAN path (mDNS discovery, pairing, transfers) verified on a physical Android 13 phone over Wi-Fi; physical USB cable pending |
 
@@ -363,19 +369,116 @@ of need with a working denied-state.
 - **Purpose:** the PC-side tool a user runs once: verify and flash the Orbo
   OS image (GSI) via fastboot, or sideload Store packages, with plain-language
   warnings and checks at every destructive step.
-- **Tech (proposed):** Rust CLI for Windows first (single static binary, no
-  runtime to install; shells out to `adb`/`fastboot` which the user/tool
-  provides), SHA-256 + signature verification built in. A GUI is a later
-  phase only if the CLI proves insufficient.
+- **Tech (built):** Rust CLI for Windows first (`tools/installer`, binary
+  `orbo-installer`, single ~0.5 MB release executable, no runtime to
+  install; the library is portable Rust; shells out to `adb`/`fastboot`/
+  `curl` which the user provides), SHA-256 + ECDSA P-256 (SHA256withECDSA
+  over the exact raw file bytes, base64 ASN.1 DER — the same scheme as the
+  Store catalog) verification built in. Commands: `verify`, `fetch`,
+  `catalog`, `devices`, `sideload`, `flash`. A GUI is a later phase only if
+  the CLI proves insufficient.
 - **Dependencies:** Store release artifacts + OS images (§4, §7), `adb`/
   `fastboot` binaries. Build order: after Store/OS artifacts exist to install.
 - **Internet: OPTIONAL — declared.** Why: only to *download* an image/catalog
-  the user explicitly asked for. Flashing/verifying a local file works fully
-  offline; the tool must never phone home, auto-update silently, or check
-  anything without being asked.
-- **Buildable here:** ✅ Yes — a Rust CLI is light on this machine. Flashing
-  can only be tested with a device + unlocked bootloader, never claimed
-  otherwise.
+  the user explicitly asked for. Implemented with the system `curl`, invoked
+  only by `fetch <url>`, `catalog --url`, `sideload` with `--catalog-url` or
+  without `--apk`, or an explicit download of a manifest/image. HTTPS is
+  enforced (curl `--proto =https --proto-redir =https`); plain `http://` is
+  accepted only for loopback hosts (`127.0.0.1`, `localhost`, `[::1]`) for
+  local servers/tests. Downloads are size-capped (catalog/manifest 1 MiB,
+  signature 4 KiB, APK 100 MB, default 8 GiB), streamed to a temp file,
+  hash- and/or signature-verified before the file appears, never overwrite,
+  and temp files are deleted on failure. Verifying, `devices`, sideloading a
+  local APK and flashing a local file are fully offline; no telemetry, no
+  update checks, no background or automatic network access, no state files.
+- **Buildable here:** ✅ shipped as `tools/installer` (`orbo-installer`
+  1.0.0; dependencies `p256`, `sha2`, `serde`, `serde_json`, `base64`,
+  `hex`). Flashing can only be tested with a device + unlocked bootloader,
+  and is never claimed without that.
+- **Status (2026-12-29):** **v1 CLI shipped; verified with unit/CLI tests,
+  real `adb`/`curl` on the emulator, and a fake `fastboot`; real flashing is
+  NOT verified.**
+  - `verify` — streaming SHA-256 + exact-size checks and detached ECDSA
+    P-256 signatures over any file; signed `orbo-os-image/v1` manifest
+    (`format`, `name`, `version`, `imageName` plain file name, `sha256`,
+    `size`, optional `products` fastboot-product allowlist where empty means
+    any product, `imageUrl`, `notes`; unknown fields rejected, size caps
+    enforced); `--image` checks an image against the manifest.
+  - `fetch` — explicit download verified by `--sha256` and/or a detached
+    signature (`--sig` local or `--sig-url`), `--size`/`--max-bytes` caps,
+    temp file + verify + rename, refuses to overwrite an existing file.
+  - `catalog` — verifies and lists a Store catalog v1 (same format and
+    strict rules as `apps/store` + `tools/catalog`), from local files or a
+    URL (`--url`; signature from `--sig-url` or `<url>.sig`).
+  - `devices` — lists `adb` and `fastboot` devices with plain-language state
+    and next-step hints (e.g. `unauthorized` → accept the USB debugging
+    prompt). Tools resolve from `--adb`/`--fastboot`, `ORBO_ADB`/
+    `ORBO_FASTBOOT`, `ANDROID_HOME`/`ANDROID_SDK_ROOT` `platform-tools/`,
+    then PATH; a missing tool is reported, never downloaded.
+  - `sideload` — verifies the signed catalog and the chosen app's SHA-256
+    (local `--apk` must match, or `apkUrl` is downloaded to an `.apk` temp
+    file capped at 100 MB), selects exactly one usable `adb` device
+    (`--serial`; refuses `unauthorized`/`offline`/ambiguous with hints),
+    runs `adb -s <serial> install -r <apk>`, deletes a downloaded APK
+    afterwards, and reports adb failures with hints (success only when adb
+    exits 0 and prints `Success`).
+  - `flash` — verifies the image (signed manifest, or explicit `--sha256`
+    with optional `--size`/`--product`) **before any device command**;
+    requires exactly one fastboot device (`--serial`); `getvar product` must
+    be readable and match the manifest's `products` allowlist (empty = any
+    product, warned) or `--product`; `getvar unlocked` must be `yes` (the
+    installer never unlocks, wipes, or bypasses a locked bootloader); shows a
+    plain-language plan (release, image, hash, products, device,
+    fastbootd/bootloader mode, slot when reported, exact commands, and a
+    fastbootd notice when `is-userspace: no`) and requires typing `FLASH`
+    unless `--yes` is given; runs only
+    `fastboot -s <serial> flash system <image>`, accepts success only on
+    exit 0 + a `Writing ... system ... OKAY` line + no `FAILED`, and runs
+    `fastboot -s <serial> reboot` only with `--reboot` and only after
+    success. Never erases, wipes, changes slots, or runs
+    `flashing unlock`/`oem unlock`.
+  - **Verified:** `cargo test --offline` — 63 library unit tests + 30 CLI
+    integration tests (see `tools/installer/PLAN.md` for the breakdown):
+    SHA-256 vectors; ECDSA P-256 accept/tamper/wrong-key/malformed; key
+    inputs as SPKI DER, PEM, base64 and raw SEC1; strict manifest and catalog
+    parsing; URL rules; curl TLS flags and size caps; download cleanup on
+    hash/size/signature/cap failure; real `curl` against a loopback HTTP
+    server for `catalog --url` and `fetch` (success, 404, mismatch,
+    `--max-bytes`, overwrite refusal); adb/fastboot/getvar parsing including
+    a real wireless serial that contains spaces; device selection; sideload
+    with a mocked runner and with fake `adb` `.cmd` tools; every `flash` gate
+    and failure path with a fake `fastboot` `.cmd` tool recording exact
+    arguments (typed `FLASH` vs cancel/EOF, `--yes`, `--reboot`, locked
+    bootloader, product mismatch, generic manifest notice, tampered image,
+    failed flash, exit 0 without write confirmation, failed reboot, usage
+    errors). Cross-language fixtures are signed with
+    `tools/catalog/CatalogTool.java`; only the throwaway test public key is
+    in the repo (private half stayed outside git). Release build:
+    `orbo-installer.exe` 0.54 MB, runs standalone.
+  - **Real-tool checks (2026-12-29):** `orbo-installer devices` against the
+    real `adb`/`fastboot` listed the physical phone over wireless debugging
+    (`adb-R9ZT601N1ST-Fn8cmg (2)._adb-tls-connect._tcp`, model SM-A032F) and
+    `emulator-5554`, and reported no fastboot devices with a hint. Real
+    `sideload` of `link-debug.apk` (15,710,035 bytes) to `emulator-5554`
+    through a throwaway signed catalog succeeded both from a local `--apk`
+    and through the download path (`--catalog-url` on a loopback server,
+    downloaded by real `curl`, SHA-256 verified, installed with
+    `adb install -r`, temp APK removed; the emulator's `lastUpdateTime`
+    advanced each time, to 22:47:25 and 22:49:02). That real check caught
+    and fixed a bug: downloaded APKs now use an `.apk` temp name because adb
+    refuses other extensions.
+  - **Not verified (do not claim):** an actual flash of any image on any
+    device (no unlocked test device; the daily phone must not be unlocked;
+    no Phase 7 GSI exists yet — open decision #4), fastbootd /
+    dynamic-partition flashing, A/B slot behaviour, real `fastboot getvar`
+    output on a physical device (parsing is tested against documented
+    fastboot output and the fake tool), bootloader unlock procedures,
+    hardware other than the emulator and the real phone over wireless adb,
+    production-key manifest signing/pinning (fixtures use the throwaway test
+    key; `--pubkey` is explicit and no production key is pinned yet), public
+    HTTPS hosting of a real catalog/manifest, and any non-Windows build/run
+    (the library is portable Rust but only Windows was built and executed).
+    Full step log: [`tools/installer/PLAN.md`](tools/installer/PLAN.md).
 
 ## 7. OS — LineageOS GSI
 
@@ -528,7 +631,7 @@ must not touch the network.
 | Messages | **No** for SMS/MMS | RCS excluded from v1 (would need declared internet + endpoints) |
 | Store | **Yes** | Fetch signed catalog + APK updates, user-initiated, declared URLs only, verified before install |
 | Website | **Yes** | It is hosted publicly (GitHub Pages); site itself: no analytics/cookies/trackers or third-party requests |
-| Installer | **Optional** | Only to download an image/catalog the user asked for; fully offline otherwise |
+| Installer | **Optional** | Only the system `curl`, only when the user passes a URL to `fetch`/`catalog --url`/`sideload` or downloads a catalog/manifest they named; HTTPS enforced (loopback `http://` only for local servers/tests); hash/signature verified before use; local verify/sideload/flash fully offline; no telemetry, no automatic checks |
 | OS (GSI) | **No** | Updates via Store/Installer; no GMS bundled |
 | PC Link | **No external internet** (`INTERNET` declared for the local socket only) | USB + LAN shipped: `INTERNET` is required by Android for the LAN TCP/NSD socket and is used solely for the direct link to the paired PC on the user's own network - no external endpoints, no relay, no cloud, no analytics |
 
@@ -542,7 +645,7 @@ must not touch the network.
 | 3 | Store: catalog format → generator → client (done); signed releases + public hosting pending | Signed releases from phases 1–2 |
 | 4 | Website — built locally, published to `main`/root of the public `orbo-site` Pages repo (https://jojin1709.github.io/orbo-site/) | Release artifacts from phase 3 |
 | 5 | PC Link: USB + LAN (shipped: `apps/link` + `tools/pc-link`; emulator-verified USB/TCP, LAN verified on a real Android 13 phone over Wi-Fi; physical USB cable pending) | Phase 0 (phone UI), protocol spec |
-| 6 | Installer (verify/flash/sideload) | Phase 3 artifacts, phase 7 images |
+| 6 | Installer: `tools/installer` v1 CLI shipped (verify, fetch, catalog, devices, sideload, flash with safety gates); verified with tests + real `adb`/`curl` on emulator + fake `fastboot`; **real flashing pending** an unlocked device + a Phase 7 image | Phase 3 artifacts, phase 7 images |
 | 7 | OS: prebuilt-GSI validation → full source build on a Linux builder | Phases 0–3 stable; §7 hardware gate |
 
 ## Open decisions (gate each before building that component)

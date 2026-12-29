@@ -182,9 +182,9 @@
                 <td>The site itself loads nothing from third parties: no analytics, cookies, trackers, or external fonts and scripts.</td>
               </tr>
               <tr>
-                <th scope="row">Installer (planned)</th>
-                <td>Optional</td>
-                <td>Only to download an image or catalog you explicitly ask for; verifying and flashing a local file works fully offline.</td>
+                <th scope="row">Installer (<code>orbo-installer</code> PC CLI, shipped)</th>
+                <td>Optional — only through your system <code>curl</code> when you pass a URL</td>
+                <td>Downloads a catalog, manifest, image, or APK only when you ask for it with a URL (<code>fetch</code>, <code>catalog --url</code>, <code>sideload</code>). HTTPS is enforced on requests and redirects; plain <code>http://</code> is accepted only for this computer (loopback) for local servers and tests. Downloads are size-capped, verified by SHA-256 and/or signature before they are saved, and never overwrite. Verifying, listing devices, sideloading a local APK, and flashing a local file are fully offline. No telemetry, no update checks, no state files.</td>
               </tr>
               <tr>
                 <th scope="row">PC Link (Orbo Link + <code>orbo-link</code>)</th>
@@ -208,7 +208,7 @@
           <div class="split-copy">
             <p class="eyebrow">The Store</p>
             <h2 id="store-rules-title">Rules that keep downloads honest</h2>
-            <p class="lede">The Store is the one place Orbo talks to an external server, so it carries the strictest rules in the project.</p>
+            <p class="lede">The Store is the one Orbo app that talks to an external server, so it carries the strictest rules in the project.</p>
           </div>
           <div class="prose">
             <ul>
@@ -239,6 +239,28 @@
               <li><strong>Your network only.</strong> The phone listens on a TCP port only while the Orbo Link screen is open and PC Link is on, and advertises <code>_orbolink._tcp</code> through Android NSD so the desktop CLI can find it. There is no cloud, relay, account, or external server.</li>
               <li><strong>Paired and encrypted.</strong> Pairing shows the same 6-digit code on both sides; the PC user types the phone's code and the phone user taps Approve (X25519 + HKDF-SHA256 + ChaCha20-Poly1305). Every session is authenticated and encrypted, and unpaired devices are refused.</li>
               <li><strong>Nothing runs in the background.</strong> Both USB and LAN listeners stop when you leave the screen or turn PC Link off, staying up only while the system file picker covers the screen for a file send. No notification access, no clipboard sync, no storage permission.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="installer-rules-title">
+      <div class="container">
+        <div class="split">
+          <div class="split-copy">
+            <p class="eyebrow">The Installer</p>
+            <h2 id="installer-rules-title">Checks before anything is written</h2>
+            <p class="lede">The <code>orbo-installer</code> PC CLI can download, sideload, and flash. Every one of those uses the network only when you ask, and writes to a device only after verification and a plain-language warning.</p>
+          </div>
+          <div class="prose">
+            <ul>
+              <li><strong>Network only on request.</strong> The Installer runs your system <code>curl</code> only when you pass a URL to <code>fetch</code>, <code>catalog --url</code>, or <code>sideload</code>. Verifying local files, listing devices, sideloading a local APK, and flashing a local image are fully offline: no telemetry, no update checks, no background requests, no state files.</li>
+              <li><strong>Verified before saved.</strong> Downloads are size-capped, streamed to a temporary file, checked against the expected SHA-256 and/or an ECDSA P-256 signature, and only then moved into place — an existing file is never overwritten, and a failed check leaves nothing behind.</li>
+              <li><strong>HTTPS only, except your own machine.</strong> Requests and redirects must be HTTPS; plain <code>http://</code> is allowed only for loopback hosts (<code>127.0.0.1</code>, <code>localhost</code>, <code>::1</code>) for local servers and tests.</li>
+              <li><strong>Safe sideload.</strong> The signed Store catalog and the APK's SHA-256 are always verified before <code>adb install</code>; a local APK that does not match the catalog is refused, and a downloaded APK is deleted after the install or on any failure.</li>
+              <li><strong>Safe flash.</strong> The image hash and size are verified against a signed manifest (or <code>--sha256</code>) before the device is even queried. Flashing then requires exactly one fastboot device, a readable and allowed product, and an already-unlocked bootloader — the Installer never unlocks, wipes, or bypasses a lock. You see the exact commands and must type <code>FLASH</code> unless you pass <code>--yes</code>; only <code>flash system</code> and an optional post-success reboot are ever run.</li>
+              <li><strong>Public keys only.</strong> The Installer only reads public keys; it never asks for, stores, or accepts a private signing key. The test key in the repository is a throwaway fixture; the production key is still pending.</li>
             </ul>
           </div>
         </div>
