@@ -5,10 +5,11 @@ last phase in the build order: a LineageOS-based system image with Orbo
 preinstalled (Launcher as default Home, core apps present), updatable through
 the Store/Installer path.
 
-**Status (2026-12-29):** PLAN written (step 1); validation kit in step 2.
-**Stage 7a is blocked on open decision #4** (an unlockable spare test device
-and a chosen GSI); stage 7b additionally needs a Linux builder. No OS image
-has been built or flashed yet, and nothing in Phase 7 is device-verified.
+**Status (2026-12-29):** PLAN written and validation kit built + tested
+(steps 1–2). **Stage 7a is blocked on open decision #4** (an unlockable spare
+test device and a chosen GSI); stage 7b additionally needs a Linux builder.
+No OS image has been built or flashed yet, and nothing in Phase 7 is
+device-verified.
 
 ## Two stages
 
@@ -175,12 +176,27 @@ These numbers are for **7b only**. Stage 7a needs a spare phone, a PC,
 Signing stays with `tools/catalog/CatalogTool.java sign` (the same ECDSA
 P-256 / SHA256withECDSA scheme as the Store catalog).
 
+**Tested (step 2, 2026-12-29, temp files only):** generated a throwaway
+ECDSA P-256 keypair with `CatalogTool genkey`; `gen` on the 4,096-byte
+`dummy-system.img` fixture produced a manifest with two products, an HTTPS
+`imageUrl` and escaped name/notes; `CatalogTool sign` produced the `.sig`;
+`check` against the release `orbo-installer.exe` reported `Manifest signature
+OK`, `Image OK` and `Pre-flight OK` (exit 0) — with the DER public key file,
+with the base64 key string, and with paths containing spaces. Negative
+checks behaved as specified: product not in the allowlist, mismatched image
+file name, tampered image (`SHA-256 mismatch`), manifest edited after
+signing, generic-manifest warnings, overwrite refusal, invalid image name /
+non-loopback `http://` / duplicate products / bad product / blank name /
+missing or empty image / 201-byte name / 4,097-char notes, missing installer,
+and usage errors (exit 2). 51/51 checks passed. Not yet run on a real GSI or
+with the production key.
+
 ## Build steps (commit + push after each)
 
-1. ✅ This PLAN + ECOSYSTEM/README links.
-2. Validation kit `os/OrboOsManifest.java` (`gen` + `check`) + E2E test with
-   a throwaway key against `CatalogTool` and `orbo-installer` on the test
-   image.
+1. ✅ This PLAN + ECOSYSTEM/README links (`09ece38`).
+2. ✅ Validation kit `os/OrboOsManifest.java` (`gen` + `check`) + E2E test
+   with a throwaway key against `CatalogTool` and `orbo-installer` on the
+   test image (51/51 checks).
 3. 7a runbook once 7-D1/7-D2 are answered: chosen GSI upstream source +
    checksum, device-specific unlock/restore notes, exact commands. No
    hardware needed.
@@ -195,3 +211,16 @@ P-256 / SHA256withECDSA scheme as the Store catalog).
 - Custom kernel or vendor modifications, device trees, an OTA update system,
   MicroG/GMS, production key ceremony (pending), public image hosting
   (pending), non-arm64 targets.
+
+## Verified / not verified
+
+**Verified (2026-12-29):** the validation kit (`os/OrboOsManifest.java`) on
+the 4,096-byte test image with a throwaway key — `gen` + `CatalogTool sign` +
+`check` against `orbo-installer` 1.0.0 release: 51/51 checks, including the
+negative cases above. Links/status in `ECOSYSTEM.md` and `README.md`.
+
+**Not verified (do not claim):** any GSI boot or flash, any real `fastboot`
+interaction, unlock/rollback, fastbootd/dynamic partitions, A/B slots, Orbo
+apps running on a GSI/LineageOS, the production signing key, public HTTPS
+hosting, any OS build. The kit has not been run on a real GSI image or with
+the production public key.
