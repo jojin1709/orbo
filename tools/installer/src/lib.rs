@@ -5,7 +5,10 @@
 //! The binary is `orbo-installer` (see `main.rs`); everything testable lives
 //! in this library so device tools can be simulated without touching hardware.
 
+pub mod catalog;
+pub mod fetch;
 pub mod manifest;
+pub mod runner;
 pub mod urlcheck;
 pub mod verify;
 
