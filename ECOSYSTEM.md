@@ -1,12 +1,15 @@
 # Orbo Ecosystem
 
-Status: **proposal + live status (updated 2026-12-28).** Shipped so far:
+Status: **proposal + live status (updated 2026-12-29).** Shipped so far:
 Launcher v1, `:design-kit`, **all five core apps** — **Notes**, **Files**,
-**Gallery**, **Dialer**, **Messages** — and the **Store client + catalog
-signing tool** (`apps/store`, `tools/catalog`). All emulator-verified, full
+**Gallery**, **Dialer**, **Messages** — the **Store client + catalog
+signing tool** (`apps/store`, `tools/catalog`), and the **static website**
+(`website/`, built and verified locally; publication to the public
+`orbo-site` Pages repo pending). All apps emulator-verified, full
 real-phone QA pending (Dialer's dial pad was also checked on `SM-A032F`,
-no calls placed). Website, Installer, PC Link, and OS are still proposals
-below, in dependency order.
+no calls placed). Installer, PC Link, and OS are still proposals below, in
+dependency order. Licences decided: GPL-3.0 for source code, CC BY 4.0 for
+website content.
 
 Orbo is a full ecosystem, not only a launcher: a phone home screen, a set of
 core apps, a design system shared by all of them, a store for updates, a
@@ -318,8 +321,21 @@ of need with a working denied-state.
   (self-host everything, Manrope included), no social-media trackers.
 - **Buildable here:** ✅ trivially (static files). ⚠️ Hosting note: GitHub
   Pages does not serve from *private* repos on free plans, so the site needs
-  either a small public Pages repo (recommended: `orbo-site`, website-only)
-  or a public release channel decision — flag before promising URLs.
+  a small public Pages repo — **decided (2026-12-28):** public `orbo-site`
+  repo holding only the published `website/` copy (no `PLAN.md`), Pages from
+  `main` root, no custom domain for now. Content licence: CC BY 4.0 (site
+  CSS/JS are code under GPL-3.0).
+- **Status (2026-12-29):** built locally as `website/` — `index.html`,
+  `apps.html`, `privacy.html`, `roadmap.html`, `404.html`; self-hosted
+  Manrope + OFL; original SVG icons from the app vector drawables; emulator
+  screenshots with dummy data; light/dark themes with system default and an
+  optional `orbo-theme` toggle; no analytics, cookies, beacons, ads, GMS, or
+  third-party requests; content and navigation work with JavaScript off.
+  Verified locally in headless Chromium/Edge (1440px + 390px, light + dark,
+  JS on + off): all pages and 28 files return 200 under the `/orbo-site/`
+  prefix, zero external requests, no horizontal overflow, all images load,
+  contrast ≥ 6.27:1, no console errors. **Not yet published; Firefox,
+  Safari, and physical-phone checks not done.**
 
 ## 6. Installer
 
@@ -413,7 +429,7 @@ must not touch the network.
 | Dialer | **No** | Cellular calls; no VoIP in v1 |
 | Messages | **No** for SMS/MMS | RCS excluded from v1 (would need declared internet + endpoints) |
 | Store | **Yes** | Fetch signed catalog + APK updates, user-initiated, declared URLs only, verified before install |
-| Website | **Yes** | It is hosted publicly; site itself: no analytics/cookies/trackers |
+| Website | **Yes** | It is hosted publicly (GitHub Pages); site itself: no analytics/cookies/trackers or third-party requests |
 | Installer | **Optional** | Only to download an image/catalog the user asked for; fully offline otherwise |
 | OS (GSI) | **No** | Updates via Store/Installer; no GMS bundled |
 | PC Link | **No external internet** | USB first (no permission); LAN phase declares `INTERNET` solely for the paired-PC socket, no relay/cloud |
@@ -426,21 +442,24 @@ must not touch the network.
 | 1 | Launcher v1 (Steps D–H) | Phase 0 |
 | 2 | Core apps: Notes + Files + Gallery + Dialer + Messages (all done) | Phase 0 (+ device for role apps) |
 | 3 | Store: catalog format → generator → client (done); signed releases + public hosting pending | Signed releases from phases 1–2 |
-| 4 | Website (public Pages repo decision) | Release artifacts from phase 3 |
+| 4 | Website (public Pages repo decided: `orbo-site`) | Release artifacts from phase 3 |
 | 5 | PC Link: USB phase, then LAN phase | Phase 0 (phone UI), protocol spec |
 | 6 | Installer (verify/flash/sideload) | Phase 3 artifacts, phase 7 images |
 | 7 | OS: prebuilt-GSI validation → full source build on a Linux builder | Phases 0–3 stable; §7 hardware gate |
 
 ## Open decisions (gate each before building that component)
 
-1. Store/Website public channel: separate public `orbo-site` Pages repo +
-   public release-artifact hosting (recommended) vs. any other mirror —
-   private-repo Pages/releases cannot serve anonymous downloads.
+1. ~~Store/Website public channel~~ **Answered (2026-12-28):** separate
+   public `orbo-site` Pages repo (website-only copy, `main` root, no custom
+   domain for now). Public hosting of signed release artifacts/catalogs is
+   still pending (production Store key ceremony + hosting).
 2. PC Link notification scope (files-only v1 recommended) and pairing crypto
-   choice.
+   choice. — **Open**
 3. Dialer/Messages role obligations review (default-app responsibilities)
-   before those apps are declared default-capable.
+   before those apps are declared default-capable. — **Open**
 4. GSI target device(s), variant, and builder machine (≥32 GB RAM, ≥400 GB
-   disk, Linux) for phase 7; until then, prebuilt-GSI validation only.
-5. Orbo source licence (still unchosen — see README) before any public repo
-   or store listing.
+   disk, Linux) for phase 7; until then, prebuilt-GSI validation only. —
+   **Open**
+5. ~~Orbo source licence~~ **Answered (2026-12-28):** GPL-3.0 for Orbo source
+   code, CC BY 4.0 for website content — both recorded in `LICENSE` /
+   `website/LICENSE`.

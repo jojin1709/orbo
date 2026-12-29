@@ -1,8 +1,9 @@
 # Orbo Website — PLAN
 
 Phase 4 of [`ECOSYSTEM.md`](../ECOSYSTEM.md), section 5. Static site source
-lives in `website/` inside this repo; it is **not published** until the two
-decision gates below are answered.
+lives in `website/` inside this repo. **Status (2026-12-29): Steps 1–4
+done and verified locally; Step 5 (publish to the public `orbo-site` Pages
+repo) is next.**
 
 ## Decision gates (answered 2026-12-28)
 
@@ -73,17 +74,19 @@ website/
 ├── .nojekyll
 └── assets/
     ├── css/orbo.css          # tokens, themes, layout, components
-    ├── js/orbo.js            # theme toggle + year only (no dependencies)
+    ├── js/orbo.js            # theme toggle only (no dependencies; no year script)
     ├── fonts/manrope_variable.ttf + manrope_ofl.txt
     ├── logo.svg
     ├── icons/*.svg           # original inline-style app icons
     └── screens/*.png         # selected emulator screenshots (dummy data)
 ```
 
-Screens planned (copied from `test-shots/` and `docs/assets/screens/`,
-downscaled where useful): Launcher home light/dark, search, dial; Notes
-list/dark; Files browse; Gallery timeline/viewer; Dialer pad; Messages
-conversation/denied; Store catalog.
+Screens used (all 1080×2400 emulator captures with dummy data, copied
+unchanged): `launcher-light` and `launcher-dark` (home), `notes-light`,
+`files-browse`, `gallery-timeline`, `dialer-pad`, `messages-empty` (no SMS
+content), and `store-catalog` (local signed test catalog with a dummy app).
+`notes-dark` was captured but not used on the site. The home page shows the
+eight screenshots; each app row on `apps.html` shows its own.
 
 ## Build steps (commit + push after each)
 
@@ -105,5 +108,5 @@ conversation/denied; Store catalog.
 
 CMS, blog, analytics, contact forms, newsletter, accounts, e-commerce,
 donations checkout, live catalog/Store integration, public APK downloads
-(none released yet), custom domain, i18n, source licence choice, production
-Store signing-key ceremony.
+(none released yet), custom domain, i18n, production Store signing-key
+ceremony.

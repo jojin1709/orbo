@@ -248,7 +248,7 @@ code {
 }
 
 .theme-toggle {
-  display: inline-flex;
+  display: none; /* shown only when JavaScript is available (:root.js) */
   align-items: center;
   justify-content: center;
   width: 48px;
@@ -261,6 +261,11 @@ code {
   border-radius: var(--radius);
   cursor: pointer;
   transition: background-color 0.15s ease;
+}
+
+/* The toggle only works with JavaScript, so it stays hidden when scripts are off. */
+:root.js .theme-toggle {
+  display: inline-flex;
 }
 
 .theme-toggle:hover {
