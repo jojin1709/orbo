@@ -4,7 +4,9 @@ Phase 4 of [`ECOSYSTEM.md`](../ECOSYSTEM.md), section 5. Static site source
 lives in `website/` inside this repo. **Status (2026-12-29): all steps done.**
 Built and verified locally, then published to the public `orbo-site` repo
 (GitHub Pages, `main` root) and verified live at
-<https://jojin1709.github.io/orbo-site/>.
+<https://jojin1709.github.io/orbo-site/>. **Updated 2026-12-29** for the PC
+Link LAN phase (Orbo Link added as the eighth app, two declared-`INTERNET`
+apps, stale "site pending publication" text removed) and republished.
 
 ## Decision gates (answered 2026-12-28)
 
@@ -58,7 +60,7 @@ Built and verified locally, then published to the public `orbo-site` repo
 | File | Purpose |
 | :--- | :--- |
 | `index.html` | Home: hero (logo, wordmark, tagline, status), what Orbo is, app overview cards, screenshots, privacy summary, roadmap snapshot |
-| `apps.html` | Every shipped component (Launcher, Notes, Files, Gallery, Dialer, Messages, Store) with icon, description, permissions, status |
+| `apps.html` | Every shipped component (Launcher, Notes, Files, Gallery, Dialer, Messages, Store, Orbo Link) with icon, description, permissions, status |
 | `privacy.html` | Zero-tracking rules, permission table, full internet register, what the website itself stores (theme preference only) |
 | `roadmap.html` | Phase 0–7 build order with live status, open decisions, "not tested yet" list |
 | `404.html` | Friendly not-found page |
@@ -85,9 +87,11 @@ website/
 Screens used (all 1080×2400 emulator captures with dummy data, copied
 unchanged): `launcher-light` and `launcher-dark` (home), `notes-light`,
 `files-browse`, `gallery-timeline`, `dialer-pad`, `messages-empty` (no SMS
-content), and `store-catalog` (local signed test catalog with a dummy app).
-`notes-dark` was captured but not used on the site. The home page shows the
-eight screenshots; each app row on `apps.html` shows its own.
+content), `store-catalog` (local signed test catalog with a dummy app), and
+`link-light` (Orbo Link with PC Link on, the LAN address, a paired test PC,
+and dummy inbox items). `notes-dark` was captured but not used on the site.
+The home page shows the nine screenshots; each app row on `apps.html` shows
+its own.
 
 ## Build steps (commit + push after each)
 
@@ -118,6 +122,27 @@ eight screenshots; each app row on `apps.html` shows its own.
    images, 28/28 files 200. README's `docs/assets/screens/orbo-light.png`
    was replaced with an actual light-theme capture. Republished to
    `orbo-site`.
+7. **PC Link update (2026-12-29):** after PC Link's LAN phase shipped,
+   updated the site so it matches README/ECOSYSTEM: `index.html` now says
+   eight apps (Orbo Link card, screenshot, 9 shots in the gallery, stats
+   "2 Orbo apps with declared INTERNET" with the Store/LAN-socket wording,
+   roadmap snapshot with Installer + OS as next, stale "website is being
+   prepared" text removed); `apps.html` adds the Orbo Link row (icon,
+   `link-light.png`, USB + LAN, `INTERNET` local-socket-only note) and
+   changes Store's "only app with INTERNET" tags; `privacy.html` adds the
+   Orbo Link permission row, updates the internet register (PC Link shipped,
+   `INTERNET` for the local socket only), the stats, and adds a "PC Link"
+   rules section; `roadmap.html` marks phase 5 Shipped (emulator-verified
+   over USB + TCP, real-phone/physical-LAN pending), answers decision #2,
+   and adds PC Link to the "not tested yet" list. New original icon
+   `assets/icons/link.svg` (coral interlocking rings) and `link-light.png`
+   (the LAN-phase emulator capture). Verification: static audit PASS
+   (5 pages, 0 problems, no external refs); 22-job headless-Edge matrix
+   (desktop 1440 / mobile 390 / narrow 320, light/dark, JS on/off, toggle,
+   contrast) all pass with no overflow, no external requests, font loaded,
+   no broken images, no small controls, no circle overlaps, console errors
+   none, min contrast 6.57:1; visual spot checks of the new sections.
+   Republished to `orbo-site` and live content verified.
 
 ## Out of scope (v1)
 

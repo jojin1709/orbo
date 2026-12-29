@@ -12,7 +12,7 @@
   <a href="https://developer.android.com"><img src="https://img.shields.io/badge/Android-minSdk%2026-000000?style=flat-square&amp;logo=android&amp;logoColor=white" alt="Android minSdk 26"></a>
   <a href="https://kotlinlang.org"><img src="https://img.shields.io/badge/Kotlin-2.3.20-7F52FF?style=flat-square&amp;logo=kotlin&amp;logoColor=white" alt="Kotlin 2.3.20"></a>
   <a href="https://developer.android.com/compose"><img src="https://img.shields.io/badge/Jetpack%20Compose-BOM%202026.03.01-FF6B57?style=flat-square&amp;logo=jetpackcompose&amp;logoColor=black" alt="Jetpack Compose"></a>
-  <a href="#privacy"><img src="https://img.shields.io/badge/Privacy-No%20INTERNET%20permission-000000?style=flat-square&amp;logo=adblock&amp;logoColor=white" alt="No INTERNET permission"></a>
+  <a href="#privacy"><img src="https://img.shields.io/badge/Privacy-Zero%20tracking-000000?style=flat-square&amp;logo=adblock&amp;logoColor=white" alt="Zero-tracking privacy"></a>
   <a href="design-kit/src/main/res/raw/manrope_ofl.txt"><img src="https://img.shields.io/badge/Font-Manrope%20OFL%201.1-30363d?style=flat-square" alt="Manrope font, OFL 1.1"></a>
   <br>
   <a href="https://github.com/jojin1709/orbo"><img src="https://img.shields.io/github/stars/jojin1709/orbo?style=social" alt="GitHub stars"></a>
@@ -48,7 +48,7 @@
 - **One bundled font** — Manrope (variable, OFL) ships inside the app. No downloads at runtime.
 - **Original app icon** — coral orbit mark (adaptive icon), no stock artwork.
 
-<sub>Built and verified on an emulator only — see <a href="#what-is-not-tested-yet">What is not tested yet</a>. Widgets, folders, and icon packs are out of scope for v1. All five core apps, **Orbo Store**, and **PC Link (USB phase)** — the **Orbo Link** phone app plus the `orbo-link` desktop CLI — are shipped, and the zero-tracking **website** is live at <a href="https://jojin1709.github.io/orbo-site/">jojin1709.github.io/orbo-site</a> (source: `website/`). The wider ecosystem (PC Link LAN phase, Installer, OS…) is a proposal in <a href="ECOSYSTEM.md">ECOSYSTEM.md</a>.</sub>
+<sub>Built and verified on an emulator only — see <a href="#what-is-not-tested-yet">What is not tested yet</a>. Widgets, folders, and icon packs are out of scope for v1. All five core apps, **Orbo Store**, and **PC Link (USB + LAN)** — the **Orbo Link** phone app plus the `orbo-link` desktop CLI — are shipped, and the zero-tracking **website** is live at <a href="https://jojin1709.github.io/orbo-site/">jojin1709.github.io/orbo-site</a> (source: `website/`). The wider ecosystem (Installer, OS…) is a proposal in <a href="ECOSYSTEM.md">ECOSYSTEM.md</a>.</sub>
 
 ---
 
@@ -63,20 +63,22 @@ All core apps are separate APKs on `:design-kit`, with **no `INTERNET` permissio
 | **Orbo Gallery** | `apps/gallery` (`org.orbo.gallery`) | Local photos/videos timeline grouped by month, albums by folder, full-screen image viewer with prev/next and share, video open via system player. Media-read permission asked only when needed, with a zero-permission SAF folder fallback when denied. See [`apps/gallery/PLAN.md`](apps/gallery/PLAN.md). |
 | **Orbo Dialer** | `apps/dialer` (`org.orbo.dialer`) | Zero-permission dial pad via `ACTION_DIAL` with live number formatting; optional read-only contacts and call log requested at need with working denied states. No `CALL_PHONE`, no default-dialer role claim in v1. See [`apps/dialer/PLAN.md`](apps/dialer/PLAN.md). |
 | **Orbo Messages** | `apps/messages` (`org.orbo.messages`) | Read-only SMS conversations and threads in Orbo design, with search and `ACTION_SENDTO` reply hand-off to your default SMS app. `READ_SMS` requested at need with a working denied state; no `SEND_SMS`, no default-SMS role claim in v1. See [`apps/messages/PLAN.md`](apps/messages/PLAN.md). |
-| **Orbo Store** | `apps/store` (`org.orbo.store`) | The only Orbo app with declared `INTERNET`: loads a user-configured ECDSA-signed static catalog, verifies its signature with an embedded public key, verifies each APK's SHA-256 as it downloads, then hands off to the system installer. No analytics, accounts, ads, or GMS; signed catalog tooling at [`tools/catalog/CatalogTool.java`](tools/catalog/CatalogTool.java). See [`apps/store/PLAN.md`](apps/store/PLAN.md). |
+| **Orbo Store** | `apps/store` (`org.orbo.store`) | Declares `INTERNET` (the other declared user is Orbo Link's local socket): loads a user-configured ECDSA-signed static catalog, verifies its signature with an embedded public key, verifies each APK's SHA-256 as it downloads, then hands off to the system installer. No analytics, accounts, ads, or GMS; signed catalog tooling at [`tools/catalog/CatalogTool.java`](tools/catalog/CatalogTool.java). See [`apps/store/PLAN.md`](apps/store/PLAN.md). |
+| **Orbo Link** | `apps/link` (`org.orbo.link`) | Phone side of PC Link. Declares only `INTERNET`, solely for the direct LAN socket/NSD to a paired PC on your own network (no external endpoints, relay, or analytics). USB or LAN, pairs with a 6-digit code, inbox for texts/links/files. See [PC Link](#pc-link-shipped). |
 
 ---
 
-## PC Link (USB phase shipped)
+## PC Link (shipped)
 
-**Orbo Link** (`apps/link`, `org.orbo.link`) on the phone and **`orbo-link`** (`tools/pc-link`, Rust) on the PC. This first phase is **USB-only with zero Android permissions** — no `INTERNET`, no storage permission, no notification access, `allowBackup="false"`.
+**Orbo Link** (`apps/link`, `org.orbo.link`) on the phone and **`orbo-link`** (`tools/pc-link`, Rust) on the PC. Two transports for the same encrypted stream: **USB** (via the user's own `adb forward`) and **LAN** (direct TCP on your own network, discovered over mDNS). No account, no cloud, no relay, no analytics; `allowBackup="false"`.
 
-- **How it connects:** the phone listens on an Android abstract local socket (`orbo_link_v1`) only while the Orbo Link screen is open and the PC Link switch is on, and the PC reaches it through the user's own `adb forward`. The listener is kept alive while the system file picker is in front for “Send a file to PC” and closes again when you leave Orbo Link.
-- **Pairing:** X25519 ECDH (ephemeral + static) → HKDF-SHA256 → ChaCha20-Poly1305. Both sides show the same 6-digit code; the PC asks you to type the phone's code, then the phone shows Approve / Reject. A pairing record stores only the other device's public key, name, and date.
+- **Permissions:** Orbo Link declares only `INTERNET`, because Android requires it for *any* TCP socket and NSD, even a LAN-only one. It is used solely for the direct link to a paired PC on your own network — **LAN/USB peer link only; no external endpoints, no relay, no analytics** (see the [Internet register](ECOSYSTEM.md#internet-register)). No storage permission (the file picker uses SAF) and no notification access.
+- **How it connects:** both listeners exist only while the Orbo Link screen is open (or the system file picker is in front for “Send a file to PC”) and the PC Link switch is on. **USB:** the phone listens on an Android abstract local socket (`orbo_link_v1`), reached through `adb forward`. **LAN:** the phone listens on TCP port 47821 (or an ephemeral fallback) and advertises `_orbolink._tcp.` via Android NSD (TXT `v=1`, `id=<device_id>`); the phone shows `LAN: <ip>:<port>`. The desktop CLI finds it with a built-in mDNS browser (`orbo-link discover`, `--lan`) or dials `--endpoint host:port` directly.
+- **Pairing:** X25519 ECDH (ephemeral + static) → HKDF-SHA256 → ChaCha20-Poly1305. Both sides show the same 6-digit code; the PC asks you to type the phone's code, then the phone shows Approve / Reject. A pairing record stores only the other device's public key, name, and date. Pairing and sessions are identical on USB and LAN.
 - **What it moves (v1):** one file at a time in each direction (≤ 200 MiB, SHA-256 verified, temp file + rename, never overwrites) and text/links (≤ 64 KiB) into the phone's private inbox. Notification mirroring and clipboard sync are not in v1.
-- **Phone screen:** PC Link switch, pairing card, connected PC, “Send a file to PC” via the system file picker (no permission needed), paired PCs with Forget, inbox texts/links (Copy, Open only `http(s)` links, Delete) and received files (Open via FileProvider, Share, Delete).
-- **Desktop CLI:** `orbo-link pair | peers | unpair <id|name> | status | push <text...> | send <file> | receive [--out DIR]`; `--state-dir`/`ORBO_LINK_STATE`, `--adb`/`--serial`/`ORBO_ADB` for USB, or `--endpoint host:port`.
-- **Not yet:** the **LAN phase** (TCP + NSD `_orbolink._tcp`, which would declare `INTERNET` with the justification in [`ECOSYSTEM.md`](ECOSYSTEM.md)) is not built, so the Store is still the only Orbo app with `INTERNET`.
+- **Phone screen:** PC Link switch, LAN address while listening, pairing card, connected PC, “Send a file to PC” via the system file picker, paired PCs with Forget, inbox texts/links (Copy, Open only `http(s)` links, Delete) and received files (Open via FileProvider, Share, Delete).
+- **Desktop CLI:** `orbo-link pair | peers | unpair <id|name> | status | push <text...> | send <file> | receive [--out DIR] | discover`; `--state-dir`/`ORBO_LINK_STATE`, `--adb`/`--serial`/`ORBO_ADB` for USB, `--lan` for LAN discovery, or `--endpoint host:port`.
+- **Verified on the emulator:** USB and TCP paths end-to-end (pairing, status, push, files both ways); NSD register/unregister in logcat. **Not verified yet:** a real phone, physical USB, and real LAN/mDNS discovery between two devices on a physical network (the TCP path was exercised through `adb forward`; the mDNS parser is unit-tested).
 - Protocol: [`docs/PC_LINK_PROTOCOL.md`](docs/PC_LINK_PROTOCOL.md) · Plan: [`apps/link/PLAN.md`](apps/link/PLAN.md).
 
 ---
@@ -89,9 +91,9 @@ The source is `website/` in this repo; the published site is a copy of `website/
 
 | Page | What it covers |
 | :--- | :--- |
-| `website/index.html` | Hero, what Orbo is, the seven shipped apps, screenshots, privacy summary, roadmap snapshot |
-| `website/apps.html` | Launcher, Notes, Files, Gallery, Dialer, Messages, and Store: description, permissions, status, screenshot |
-| `website/privacy.html` | Permission table, full internet register, Store download rules, what the site itself stores (nothing but an optional `orbo-theme` preference) |
+| `website/index.html` | Hero, what Orbo is, the eight shipped apps, screenshots, privacy summary, roadmap snapshot |
+| `website/apps.html` | Launcher, Notes, Files, Gallery, Dialer, Messages, Store, and Orbo Link: description, permissions, status, screenshot |
+| `website/privacy.html` | Permission table, full internet register, Store download rules, PC Link rules, what the site itself stores (nothing but an optional `orbo-theme` preference) |
 | `website/roadmap.html` | Phase 0–7 build order with honest status, open/answered decisions, “not tested yet” list |
 | `website/404.html` | Not-found page with the same navigation (uses `<base href="/orbo-site/">` for the project-site path) |
 
@@ -165,9 +167,9 @@ On the author's machine everything lives on `E:` — SDK in `E:\dev\android-sdk`
 
 ## Privacy
 
-- **No `INTERNET` permission** — verified in the merged manifest (`aapt2 dump permissions` shows only AndroidX's own internal permission).
-- **No analytics, ads, tracking, or Google Play services.** No accounts, no sync, nothing leaves the phone.
-- **Permissions only when needed** — and Orbo keeps working when they're denied. “Most used” needs none at all (local on-device counting).
+- **`INTERNET` only where declared** — the Launcher, Design Kit and all five core apps declare no `INTERNET` (verified in their merged manifests; `aapt2 dump permissions` shows only AndroidX's own internal permission). Two apps declare it, each for one job: **Orbo Store** (user-initiated catalog + APK downloads, signature/SHA-256 verified) and **Orbo Link** (Android requires it for any LAN socket; used only for the direct link to a paired PC on your own network, no external endpoints, relay, or analytics). The full list is the [Internet register](ECOSYSTEM.md#internet-register).
+- **No analytics, ads, tracking, or Google Play services.** No accounts, no cloud sync; apart from Store downloads and the direct PC link, nothing leaves the phone.
+- **Permissions only when needed** — and Orbo keeps working when they're denied. “Most used” needs none at all (local on-device counting); `INTERNET` is a normal install-time permission with no runtime prompt, while Gallery's media reads and Dialer/Messages' contacts/calls/SMS are requested at the moment of use with working denied states.
 - Accessibility basics are built in: 48dp+ targets, content descriptions on icon-only controls, and coral reserved for large shapes — body text is always black on off-white (light) or off-white on black (dark).
 
 ---
@@ -193,7 +195,7 @@ On the author's machine everything lives on `E:` — SDK in `E:\dev\android-sdk`
 | M | Orbo Messages (`apps/messages`, read-only SMS viewer, `ACTION_SENDTO` reply) | ✅ Done (emulator-verified) |
 | S | Orbo Store (`apps/store` + `tools/catalog`, signed catalog, SHA-256 verified download) | ✅ Done (emulator-verified against local catalog) |
 | W | Website (`website/`, static zero-tracking site, GPL-3.0 code / CC BY 4.0 content) | ✅ Published at <https://jojin1709.github.io/orbo-site/> (source `website/`, public `orbo-site` Pages repo) |
-| P | PC Link USB phase — Orbo Link (`apps/link`, zero permissions) + `orbo-link` CLI (`tools/pc-link`, Rust) | ✅ Done (emulator-verified end-to-end over `adb forward`; LAN phase pending) |
+| P | PC Link — Orbo Link (`apps/link`; USB + LAN, declares only `INTERNET` for the local socket) + `orbo-link` CLI (`tools/pc-link`, Rust; USB via `adb forward`, LAN via mDNS/`--lan`/`--endpoint`) | ✅ Done (emulator-verified end-to-end over `adb forward` and TCP; real-phone and physical-LAN discovery pending) |
 
 Details and decisions live in [`PLAN.md`](PLAN.md), [`ECOSYSTEM.md`](ECOSYSTEM.md), and each app's `PLAN.md`. Work happens in small steps — each one builds, fixes, and commits before the next begins.
 
@@ -209,8 +211,8 @@ Honest list — everything in Features was verified on the `orbo-test` **emulato
 - **Animations-off toggle** — the code reads the system animator scale and uses 0 ms when it's off; the toggle itself wasn't flipped during testing.
 - **Android Studio** — installed under `E:\dev\android-studio` with config/cache/plugins/logs redirected to `E:\dev`, but never launched.
 - **Notes, Files, Gallery, Dialer, Messages, and Store on a real phone** — only Dialer's dial pad has been phone-checked so far (no calls placed; contacts/call-log permissions denied); full real-phone QA is pending. Gallery's video playback path has no dummy-video test yet, Dialer/Messages default roles, in-call UI, and SMS sending are not implemented in v1, and Store was tested only against a local signed catalog (no public hosting or production signing key yet).
-- **Website** — the static site in `website/` is live at <https://jojin1709.github.io/orbo-site/>. It was verified locally in headless Chromium/Edge (via the Chrome DevTools Protocol): all five pages in light and dark at 1440px desktop and 390px mobile, plus a layout sweep of every page at 11 widths from 320px to 1440px; 28/28 files return 200, no external requests, no horizontal overflow, self-hosted Manrope loads, all images load, the decorative circles never sit under text, every visible control is at least 44px tall outside prose (nav/buttons/toggle are 48px), text/background contrast is at least 6.27:1, the theme toggle persists only `orbo-theme` and is hidden when scripts are off, and with JavaScript disabled every page follows the system colour scheme. The live deployment was also checked in headless Chromium (desktop/mobile, light/dark, toggle, no-JS, and the 404 page for a missing path). It has **not** been tested in Firefox, Safari, or on a physical phone, and there is no CI.
-- **PC Link (USB phase)** — verified end-to-end on the `orbo-test` emulator with the `orbo-link` CLI over `adb forward`: wrong-code rejection, pairing + Approve, `status`, `push` text/link, PC→phone files (30 B and 150 KB, SHA-256 matched), phone→PC file through the real system file picker (140 KB, SHA-256 matched), duplicate-name inbox naming, opening a received file through FileProvider, Forget + unpair + re-pair, unpaired-PC refusal, switch off/on listener restart, and light/dark screenshots; Rust tests also cover hash/size mismatches, busy/reject paths, 200 MiB limit and filename rules. **Not tested:** a real phone or a physical USB cable (only emulator `adb forward`), a physical-phone pairing ceremony, transfers larger than 150 KB end-to-end, desktop Windows release signing, and the **LAN phase** (TCP + NSD + `INTERNET` permission), which is not built.
+- **Website** — the static site in `website/` is live at <https://jojin1709.github.io/orbo-site/>. It was verified locally in headless Chromium/Edge (via the Chrome DevTools Protocol): all five pages in light and dark at 1440px desktop and 390px mobile, plus a layout sweep of every page at 11 widths from 320px to 1440px; no external requests, no horizontal overflow, self-hosted Manrope loads, all images load, the decorative circles never sit under text, every visible control is at least 44px tall outside prose (nav/buttons/toggle are 48px), text/background contrast is at least 6.27:1, the theme toggle persists only `orbo-theme` and is hidden when scripts are off, and with JavaScript disabled every page follows the system colour scheme. The live deployment was also checked in headless Chromium (desktop/mobile, light/dark, toggle, no-JS, and the 404 page for a missing path). After the PC Link update (Orbo Link added as the eighth app, two declared-`INTERNET` apps, stale "publication pending" text removed, new icon/screenshot) it was re-verified locally — static audit PASS, a 22-job matrix over desktop/mobile/320px, light/dark and JS on/off with min contrast 6.57:1 and no console errors, plus visual spot checks — and republished; 29/29 published files (and the 404 path) were checked live for content match. It has **not** been tested in Firefox, Safari, or on a physical phone, and there is no CI.
+- **PC Link** — verified end-to-end on the `orbo-test` emulator with the `orbo-link` CLI over **USB** (`adb forward` to the abstract socket) and over **TCP** (`adb forward tcp:47821 tcp:47821` plus `--endpoint 127.0.0.1:47821`): wrong-code rejection, pairing + Approve, `status`, `push` text/link, PC→phone files (30 B and 150 KB, SHA-256 matched), phone→PC file through the real system file picker (140 KB, SHA-256 matched), duplicate-name inbox naming, opening a received file through FileProvider, Forget + unpair + re-pair, unpaired-PC refusal, switch off/on and screen hide/show listener + NSD re-registration, light/dark screenshots; Rust tests also cover hash/size mismatches, busy/reject paths, 200 MiB limit, filename rules, and mDNS query/response parsing (compression pointers, TXT, IPv4/IPv6 preference, malformed packets). `aapt2` shows `INTERNET` plus AndroidX's auto receiver permission only. **Not tested:** a real phone or a physical USB cable (only emulator `adb forward`), a physical-phone pairing ceremony, transfers larger than 150 KB end-to-end, desktop Windows release signing, and **real LAN/mDNS discovery between a physical phone and PC** — the emulator's Android NSD registered/unregistered in logcat and the TCP path worked through `adb forward`, but the emulator's virtual network and the host PC cannot see each other's mDNS, so `discover`/`--lan` were only exercised with no phone found. `orbo-link discover` on a physical network is unverified.
 - **Installer and OS** in [`ECOSYSTEM.md`](ECOSYSTEM.md) are plans, not built software.
 
 ---
@@ -233,9 +235,9 @@ apps/gallery/                # Orbo Gallery app (MediaStore + SAF fallback; see 
 apps/dialer/                 # Orbo Dialer app (ACTION_DIAL + optional contacts/recents; see apps/dialer/PLAN.md)
 apps/messages/               # Orbo Messages app (read-only SMS viewer; see apps/messages/PLAN.md)
 apps/store/                  # Orbo Store client (declared INTERNET; see apps/store/PLAN.md)
-apps/link/                   # Orbo Link PC Link phone app (USB phase, zero permissions; see apps/link/PLAN.md)
+apps/link/                   # Orbo Link PC Link phone app (USB + LAN; declares INTERNET for the local socket; see apps/link/PLAN.md)
 tools/catalog/               # Offline Java catalog signing tool (no private keys in repo)
-tools/pc-link/               # orbo-link desktop CLI (Rust; USB via adb forward; see docs/PC_LINK_PROTOCOL.md)
+tools/pc-link/               # orbo-link desktop CLI (Rust; USB via adb forward, LAN via mDNS/--lan/--endpoint; see docs/PC_LINK_PROTOCOL.md)
 docs/PC_LINK_PROTOCOL.md     # PC Link v1 protocol specification
 website/                     # Static zero-tracking site source (live: jojin1709.github.io/orbo-site; see website/PLAN.md)
 design/                      # reference mockups

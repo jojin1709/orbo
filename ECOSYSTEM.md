@@ -5,11 +5,11 @@ Launcher v1, `:design-kit`, **all five core apps** — **Notes**, **Files**,
 **Gallery**, **Dialer**, **Messages** — the **Store client + catalog
 signing tool** (`apps/store`, `tools/catalog`), the **static website**
 (`website/`, published at <https://jojin1709.github.io/orbo-site/> from the
-public `orbo-site` Pages repo), and **PC Link's USB phase** — the **Orbo
-Link** phone app (`apps/link`, zero permissions) plus the **`orbo-link`**
-desktop CLI (`tools/pc-link`, Rust). All apps emulator-verified, full
-real-phone QA pending (Dialer's dial pad was also checked on `SM-A032F`,
-no calls placed). Installer, PC Link's LAN phase, and OS are still
+public `orbo-site` Pages repo), and **PC Link** (USB + LAN) — the **Orbo
+Link** phone app (`apps/link`, declares only `INTERNET` for the local
+socket) plus the **`orbo-link`** desktop CLI (`tools/pc-link`, Rust). All
+apps emulator-verified, full real-phone QA pending (Dialer's dial pad was
+also checked on `SM-A032F`, no calls placed). Installer and OS are still
 proposals below, in dependency order. Licences decided: GPL-3.0 for source
 code, CC BY 4.0 for website content.
 
@@ -78,7 +78,7 @@ flowchart TD
 | 5 | Website | Static HTML/CSS (GitHub Pages) | **Yes — it is a website** | ✅ Yes (trivial) |
 | 6 | Installer | Rust CLI for Windows (later: Linux/macOS) | **Optional, user-initiated only** | ✅ Yes |
 | 7 | OS (LineageOS GSI) | AOSP/LineageOS tree, Linux build | No (build sync needs internet) | ❌ Not a full build — see §7 |
-| 8 | PC Link | Android app (`apps/link`) + Rust CLI (`tools/pc-link`) | **No external internet** (USB phase: zero permissions) | ✅ Yes — emulator-verified end-to-end over `adb forward`; LAN phase pending |
+| 8 | PC Link | Android app (`apps/link`) + Rust CLI (`tools/pc-link`) | **No external internet** (`INTERNET` declared solely for the local LAN socket) | ✅ Yes - emulator-verified end-to-end over `adb forward` and TCP; real LAN/mDNS discovery pending |
 
 **Build order:** Design Kit extraction → Launcher v1 finish (Steps D–H) →
 core apps → Store (catalog format first) → Website → PC Link → Installer →
@@ -302,7 +302,8 @@ of need with a working denied-state.
   generator/signer/verifier/local server, and a Compose client with
   user-configurable catalog URL, signature verification, bounded download,
   streaming SHA-256 check, and system-installer hand-off via FileProvider.
-  Only Orbo app declaring `INTERNET` (+ `REQUEST_INSTALL_PACKAGES`);
+  Declares `INTERNET` (+ `REQUEST_INSTALL_PACKAGES`); the other Orbo app
+  with `INTERNET` is Orbo Link, solely for its local LAN socket (§8).
   `allowBackup=false`; release network config requires HTTPS (debug-only
   cleartext for `10.0.2.2` local testing). Test public key is committed for
   the ephemeral test key; production signing key ceremony and public hosting
@@ -337,12 +338,19 @@ of need with a working denied-state.
   `orbo-site` repo, copy of `website/` without `PLAN.md`, Pages from `main`
   root, HTTPS enforced). Verified locally in headless Chromium/Edge (1440px
   + 390px, light + dark, JS on + off, plus a layout sweep of all five pages
-  at 11 widths from 320px to 1440px): all pages and 28 files return 200
+  at 11 widths from 320px to 1440px): all pages and files return 200
   under the `/orbo-site/` prefix, zero external requests, no horizontal
   overflow, all images load, decorative circles never sit under text,
   contrast ≥ 6.27:1, no console errors; the live deployment was checked the
-  same way plus its 404 page. **Firefox, Safari, and physical-phone checks
-  are not done; no CI.**
+  same way plus its 404 page. **Updated and republished 2026-12-29** after
+  the PC Link LAN phase: Orbo Link added as the eighth app (icon, emulator
+  screenshot, page section), the two declared-`INTERNET` apps explained
+  (Store + Orbo Link local socket), a PC Link rules section on privacy,
+  roadmap phase 5 marked shipped and decision #2 answered, and stale
+  “site pending publication” text removed; re-verified (static audit PASS,
+  22-job headless-Edge matrix incl. 320px, min contrast 6.57:1, no console
+  errors) and 29/29 published files + 404 verified live. **Firefox, Safari,
+  and physical-phone checks are not done; no CI.**
 
 ## 6. Installer
 
@@ -404,58 +412,78 @@ of need with a working denied-state.
   on the PC (scope decision when built; files first).
 - **Tech (built):** small Android companion app (`apps/link`, Kotlin +
   Compose on `:design-kit`) + desktop CLI (`tools/pc-link`, Rust — same
-  toolchain as the Installer; tray GUI is out of v1). USB transport via the
-  user's own `adb forward` to the phone's abstract local socket
-  (`orbo_link_v1`). Pairing uses X25519 ECDH (ephemeral + static) →
-  HKDF-SHA256 → ChaCha20-Poly1305, a 6-digit short authentication code shown
-  on both sides with the PC user typing the phone's code and the phone user
-  tapping Approve; each device keeps a local X25519 identity and a pairing
-  record stores only the peer's public key, name, and date. Protocol v1:
-  [`docs/PC_LINK_PROTOCOL.md`](docs/PC_LINK_PROTOCOL.md).
+  toolchain as the Installer; tray GUI is out of v1). Two transports for
+  the same encrypted byte stream: **USB** via the user's own `adb forward`
+  to the phone's abstract local socket (`orbo_link_v1`), and **LAN** via a
+  TCP listener on port 47821 advertised with Android NSD as
+  `_orbolink._tcp.` (TXT `v=1`, `id=<device_id>`) and found from the PC
+  with a small built-in mDNS query (`orbo-link discover`, `--lan`) or
+  dialled directly with `--endpoint host:port`. Pairing uses X25519 ECDH
+  (ephemeral + static) → HKDF-SHA256 → ChaCha20-Poly1305, a 6-digit short
+  authentication code shown on both sides with the PC user typing the
+  phone's code and the phone user tapping Approve; each device keeps a
+  local X25519 identity and a pairing record stores only the peer's public
+  key, name, and date. Protocol v1:
+  [`docs/PC_LINK_PROTOCOL.md`](docs/PC_LINK_PROTOCOL.md) (§8 LAN details).
 - **Dependencies:** Design Kit for the phone UI; a versioned, documented
   local protocol shared by both sides. Build order: after core apps; USB
   phase can precede the Store/Installer.
-- **Internet: NO external internet.** The LAN phase talks only to the paired
-  PC on the user's own network. ⚠️ Android nuance: *any* socket — even
-  LAN-only — requires the `INTERNET` permission on Android. If the LAN phase
-  is built, the companion app must declare that permission with this exact
-  justification (“LAN/USB peer link only; no external endpoints, no relay,
-  no analytics”) and the merged-manifest check for PC Link will whitelist
-  only that one declaration. The USB-only phase needs no internet permission
-  at all and ships first for exactly that reason — the Store remains the
-  only Orbo app with declared `INTERNET`.
-- **Status (2026-12-29):** **USB phase shipped, LAN phase not built.**
-  - `apps/link` (`org.orbo.link`, label “Orbo Link”): **zero permissions**,
-    `allowBackup="false"`, only the launcher Activity exported + a
-    non-exported FileProvider. PC Link switch (off by default, remembered);
-    listener and sessions exist only while the screen is open and the switch
-    is on (kept up while the system file picker is covering the screen for
-    “Send a file to PC”); pairing card with code + Approve/Reject gated on
-    the PC proof; connected state; SAF `OpenDocument` file send; inbox for
+- **Internet: NO external internet — `INTERNET` declared for the local
+  socket only.** The LAN transport talks only to the paired PC on the user's
+  own network. Android gates *any* TCP socket and NSD behind `INTERNET`
+  (even LAN-only), so `apps/link` declares
+  `<uses-permission android:name="android.permission.INTERNET" />` with the
+  inline justification “LAN/USB peer link only; no external endpoints, no
+  relay, no analytics”. No external endpoints, no relay, no cloud, no
+  account, no analytics; undirected inbound connections still have to pass
+  the handshake (paired keys or the 6-digit-code pairing flow). The
+  merged-manifest check whitelists only that one declaration (plus AndroidX's
+  auto non-exported-receiver permission). The Store is no longer the only
+  Orbo app with `INTERNET`: it is Store (catalog/updates) and Orbo Link
+  (local LAN socket only).
+- **Status (2026-12-29):** **USB + LAN phases shipped and emulator-verified;
+  real-phone / physical LAN verification pending.**
+  - `apps/link` (`org.orbo.link`, label “Orbo Link”): declares only
+    `INTERNET` (+ AndroidX's auto receiver permission), `allowBackup="false"`,
+    only the launcher Activity exported + a non-exported FileProvider. PC
+    Link switch (off by default, remembered); USB + LAN listeners, NSD
+    registration and sessions exist only while the screen is open and the
+    switch is on (kept up while the system file picker is covering the
+    screen for “Send a file to PC”); UI shows “LAN: <ip>:<port>” while the
+    LAN listener is up; pairing card with code + Approve/Reject gated on the
+    PC proof; connected state; SAF `OpenDocument` file send; inbox for
     texts/links (Copy, Open only `http(s)`, Delete) and received files (Open
     via FileProvider, Share, Delete; sanitised names, temp file + hash/size
     verification + rename, never overwritten). Design Kit UI (Manrope,
     off-white/black/coral, 8dp corners, original adaptive icon, light/dark).
   - `tools/pc-link` (`orbo-link`, Rust): `pair`, `peers`, `unpair`,
-    `status`, `push`, `send`, `receive`; USB via `adb forward` (`--adb`,
-    `--serial`, `ORBO_ADB`, `ANDROID_HOME`) or `--endpoint host:port`;
-    state dir `--state-dir`/`ORBO_LINK_STATE`. Scope v1: files (≤ 200 MiB)
-    and text/links (≤ 64 KiB); notification mirroring and clipboard sync are
-    out (open decision #2: no notification-listener permission).
-  - **Verified:** Rust `cargo test` — 20 lib + 5 handshake + 13 ops + 2
-    protocol-vector tests; Kotlin JVM tests — 7 crypto + 6 cross-language
-    vector + 12 phone flow tests; emulator `orbo-test` end-to-end against
-    the real CLI over `adb forward`: wrong-code reject, pair + Approve,
-    `status`, `push` text/link, PC→phone files (30 B + 150 KB, SHA-256
-    matched), phone→PC file through the real system picker (140 KB, SHA-256
-    matched), duplicate-name inbox naming, FileProvider open, phone Forget +
-    PC unpair + re-pair, unpaired-PC refusal, switch off/on listener
-    restart, light/dark screenshots, clean logcat. `aapt2`/`dumpsys package`
-    show no requested permissions.
+    `status`, `push`, `send`, `receive`, `discover`; USB via `adb forward`
+    (`--adb`, `--serial`, `ORBO_ADB`, `ANDROID_HOME`), LAN via mDNS
+    discovery (`--lan`, `discover`) or direct `--endpoint host:port`; state
+    dir `--state-dir`/`ORBO_LINK_STATE`. Scope v1: files (≤ 200 MiB) and
+    text/links (≤ 64 KiB); notification mirroring and clipboard sync are out
+    (open decision #2: no notification-listener permission).
+  - **Verified:** Rust `cargo test` — 28 lib (incl. 8 mDNS packet/parser
+    tests) + 5 handshake + 13 ops + 2 protocol-vector tests; Kotlin JVM
+    tests — 7 crypto + 6 cross-language vector + 12 phone flow + 5 LAN
+    label/status tests; emulator `orbo-test` end-to-end against the real
+    CLI over `adb forward` (USB) and over TCP (`adb forward tcp:47821
+    tcp:47821` + `--endpoint 127.0.0.1:47821`): wrong-code reject, pair +
+    Approve over both transports, `status`, `push` text/link, PC→phone files
+    (30 B + 150 KB, SHA-256 matched), phone→PC file through the real system
+    picker (140 KB, SHA-256 matched), duplicate-name inbox naming,
+    FileProvider open, phone Forget + PC unpair + re-pair, unpaired-PC
+    refusal, switch off/on and screen hide/show listener + NSD
+    re-registration, light/dark screenshots, clean logcat. `aapt2` shows
+    `INTERNET` + AndroidX's auto permission only.
   - **Not verified:** any real phone or physical USB cable (emulator
     `adb forward` only), pairing with two physical devices, transfers larger
-    than 150 KB end-to-end (limits/edge cases are unit-tested), Windows
-    release signing/installer for `orbo-link`, LAN discovery/pairing. See
+    than 150 KB end-to-end (limits/edge cases are unit-tested), **real LAN
+    discovery over a physical Wi-Fi network** (the emulator's NSD registered
+    and logcat confirmed register/unregister, and the mDNS browser is
+    unit-tested, but the host PC never saw the emulator's virtual network and
+    vice versa; the TCP path itself was verified through `adb forward`),
+    Windows release signing/installer for `orbo-link`. See
     [`apps/link/PLAN.md`](apps/link/PLAN.md) for the step log.
 
 ---
@@ -476,7 +504,7 @@ must not touch the network.
 | Website | **Yes** | It is hosted publicly (GitHub Pages); site itself: no analytics/cookies/trackers or third-party requests |
 | Installer | **Optional** | Only to download an image/catalog the user asked for; fully offline otherwise |
 | OS (GSI) | **No** | Updates via Store/Installer; no GMS bundled |
-| PC Link | **No external internet** | USB phase shipped with zero permissions (no `INTERNET`); LAN phase not built — when built it declares `INTERNET` solely for the paired-PC socket, no relay/cloud |
+| PC Link | **No external internet** (`INTERNET` declared for the local socket only) | USB + LAN shipped: `INTERNET` is required by Android for the LAN TCP/NSD socket and is used solely for the direct link to the paired PC on the user's own network - no external endpoints, no relay, no cloud, no analytics |
 
 ## Build order (dependency-driven)
 
@@ -487,7 +515,7 @@ must not touch the network.
 | 2 | Core apps: Notes + Files + Gallery + Dialer + Messages (all done) | Phase 0 (+ device for role apps) |
 | 3 | Store: catalog format → generator → client (done); signed releases + public hosting pending | Signed releases from phases 1–2 |
 | 4 | Website — built locally, published to `main`/root of the public `orbo-site` Pages repo (https://jojin1709.github.io/orbo-site/) | Release artifacts from phase 3 |
-| 5 | PC Link: USB phase (shipped: `apps/link` + `tools/pc-link`), then LAN phase (pending) | Phase 0 (phone UI), protocol spec |
+| 5 | PC Link: USB + LAN (shipped: `apps/link` + `tools/pc-link`; real-phone/physical-LAN verification pending) | Phase 0 (phone UI), protocol spec |
 | 6 | Installer (verify/flash/sideload) | Phase 3 artifacts, phase 7 images |
 | 7 | OS: prebuilt-GSI validation → full source build on a Linux builder | Phases 0–3 stable; §7 hardware gate |
 
@@ -505,7 +533,7 @@ must not touch the network.
    6-digit short authentication code shown on the phone and typed on the
    PC, per-device X25519 identity keys, and pairing records storing only the
    peer's public key, name, and date. Recorded in `apps/link/PLAN.md` and
-   `docs/PC_LINK_PROTOCOL.md`; USB phase shipped.
+   `docs/PC_LINK_PROTOCOL.md`; USB + LAN phases shipped, emulator-verified.
 3. Dialer/Messages role obligations review (default-app responsibilities)
    before those apps are declared default-capable. — **Open**
 4. GSI target device(s), variant, and builder machine (≥32 GB RAM, ≥400 GB

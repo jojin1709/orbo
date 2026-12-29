@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Roadmap — Orbo</title>
-  <meta name="description" content="Orbo build order: what is shipped and emulator-verified, what is next (website, PC Link, Installer, OS), which decisions are open, and what is not tested yet.">
+  <meta name="description" content="Orbo build order: what is shipped and emulator-verified, what is next (Installer, OS), which decisions are answered or open, and what is not tested yet.">
   <meta name="theme-color" content="#F5F3EE" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
   <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
@@ -96,8 +96,8 @@
               </tr>
               <tr>
                 <th scope="row">5</th>
-                <td><strong>PC Link</strong> — Android companion plus Windows desktop tool: USB first, then LAN.</td>
-                <td><span class="tag tag-quiet">Planned</span></td>
+                <td><strong>PC Link</strong> — Orbo Link Android app plus the <code>orbo-link</code> Windows desktop CLI: USB via <code>adb forward</code>, LAN via TCP + NSD/mDNS, files and text/links only.</td>
+                <td><span class="tag tag-coral">Shipped</span> Emulator-verified over USB and TCP; real-phone and physical-LAN discovery pending. Declares <code>INTERNET</code> for the local socket only.</td>
               </tr>
               <tr>
                 <th scope="row">6</th>
@@ -131,9 +131,9 @@
             <p>A small public <code>orbo-site</code> repository holding only the published website, served by GitHub Pages with no custom domain for now. Free Pages cannot serve the private source repository.</p>
           </article>
           <article class="card">
-            <div class="app-meta"><span class="tag">Open</span></div>
+            <div class="app-meta"><span class="tag tag-coral">Answered</span></div>
             <h3>2 · PC Link scope and pairing</h3>
-            <p>Notification mirroring scope (files-only v1 is recommended) and the pairing cryptography choice.</p>
+            <p>v1 moves files and text/links only — no notification mirroring, no clipboard sync, no notification-listener permission. Pairing uses X25519 ECDH (ephemeral + static) → HKDF-SHA256 → ChaCha20-Poly1305 with a 6-digit code typed on the PC and approved on the phone. Shipped.</p>
           </article>
           <article class="card">
             <div class="app-meta"><span class="tag">Open</span></div>
@@ -164,13 +164,14 @@
           </div>
           <div class="prose">
             <ul>
-              <li><strong>Real-phone QA</strong> for Notes, Files, Gallery, Dialer, Messages, and Store. Only Dialer's dial pad has been checked on a physical phone so far (no calls placed; contacts and call log denied).</li>
+              <li><strong>Real-phone QA</strong> for Notes, Files, Gallery, Dialer, Messages, Store, and Orbo Link. Only Dialer's dial pad has been checked on a physical phone so far (no calls placed; contacts and call log denied).</li>
               <li><strong>Accessibility and device variation</strong> — no TalkBack pass has been run; rotation, process death, display-size changes, and the animations-off toggle have not been exercised on a physical device.</li>
               <li><strong>Gallery video playback</strong> — no dummy-video test yet because the dev machine has no video encoder.</li>
               <li><strong>Dialer and Messages v1 gaps</strong> — default roles, in-call UI, and SMS sending are not implemented.</li>
               <li><strong>Store</strong> — real-phone install, the production signing-key ceremony, public HTTPS catalog hosting, and installing a real signed APK. Only a dummy APK was tested; Android's installer rejected it as unparseable, which is the expected result.</li>
               <li><strong>Website</strong> — verified locally (headless Chromium, phone and desktop widths, light and dark, JavaScript on and off) and live at <code>jojin1709.github.io/orbo-site</code>; not yet tested in Safari, Firefox, or on a physical phone, and there is no CI.</li>
-              <li><strong>PC Link, Installer, and OS</strong> — not built yet. Never claim a GSI works without flashing it.</li>
+              <li><strong>PC Link</strong> — verified on the <code>orbo-test</code> emulator over USB (<code>adb forward</code>) and TCP (<code>adb forward</code> + <code>--endpoint</code>): pairing, status, text push, files both ways, NSD register/unregister, clean logcat. Not yet verified: any real phone, a physical USB cable, pairing between two physical devices, transfers larger than 150 KB end-to-end, and <strong>real LAN/mDNS discovery on a physical Wi-Fi network</strong> (the mDNS browser is unit-tested and the TCP path was verified, but the emulator's virtual network is not visible to the host).</li>
+              <li><strong>Installer and OS</strong> — not built yet. Never claim a GSI works without flashing it.</li>
             </ul>
           </div>
         </div>

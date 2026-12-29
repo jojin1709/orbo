@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Orbo — Find anything, launch faster.</title>
-  <meta name="description" content="Orbo is an original Android launcher: flat coral shapes, calm typography, and your most-used apps always within reach. No analytics, ads, or Google Play services.">
+  <meta name="description" content="Orbo is an original Android launcher: flat coral shapes, calm typography, and your most-used apps always within reach. Five core apps, a signed Store, a direct PC Link, and no analytics, ads, or Google Play services.">
   <meta name="theme-color" content="#F5F3EE" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
   <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
@@ -100,8 +100,8 @@
         <div class="section-head">
           <div>
             <p class="eyebrow">The ecosystem</p>
-            <h2 id="apps-title">Seven apps, one calm design</h2>
-            <p class="lede">A launcher and six everyday tools, each a separate APK built on the same design kit. Every one is emulator-verified; real-phone QA is still pending.</p>
+            <h2 id="apps-title">Eight apps, one calm design</h2>
+            <p class="lede">A launcher, five everyday tools, the Store, and Orbo Link for direct phone–PC transfers — each a separate APK built on the same design kit. Every one is emulator-verified; real-phone QA is still pending.</p>
           </div>
           <a class="text-link" href="apps.html">All app details →</a>
         </div>
@@ -146,7 +146,13 @@
             <img class="app-icon" src="assets/icons/store.svg" width="56" height="56" alt="">
             <h3>Orbo Store</h3>
             <p>A user-configured, ECDSA-signed catalog with SHA-256 verified, user-initiated downloads.</p>
-            <div class="app-meta"><span class="tag tag-coral">Shipped</span><span class="tag tag-quiet">Only app with INTERNET</span></div>
+            <div class="app-meta"><span class="tag tag-coral">Shipped</span><span class="tag tag-quiet">Declared INTERNET</span></div>
+          </a>
+          <a class="app-card" href="apps.html#link">
+            <img class="app-icon" src="assets/icons/link.svg" width="56" height="56" alt="">
+            <h3>Orbo Link</h3>
+            <p>PC Link phone app: files and text/links directly over USB or your own LAN.</p>
+            <div class="app-meta"><span class="tag tag-coral">Shipped</span><span class="tag tag-quiet">Local socket only</span></div>
           </a>
         </div>
       </div>
@@ -194,6 +200,10 @@
             <img src="assets/screens/store-catalog.png" width="1080" height="2400" loading="lazy" alt="Orbo Store showing a signed test catalog with a Dummy App entry and a Download and install button.">
             <figcaption>Orbo Store<span>Signed catalog, verified download</span></figcaption>
           </figure>
+          <figure class="shot">
+            <img src="assets/screens/link-light.png" width="1080" height="2400" loading="lazy" alt="Orbo Link in light mode showing PC Link on, the LAN address, a paired PC, and inbox messages from the PC.">
+            <figcaption>Orbo Link<span>Direct over USB or LAN, no cloud</span></figcaption>
+          </figure>
         </div>
       </div>
     </section>
@@ -204,11 +214,11 @@
           <div class="split-copy">
             <p class="eyebrow">Private by construction</p>
             <h2 id="privacy-title">No analytics. No ads. No accounts.</h2>
-            <p class="lede">Orbo apps ask for nothing they do not need, and keep working when you say no. Only one app in the whole ecosystem declares the internet permission — the Store — and it downloads only when you tap.</p>
+            <p class="lede">Orbo apps ask for nothing they do not need, and keep working when you say no. Only two apps in the whole ecosystem declare the internet permission — the Store, for downloads when you tap, and Orbo Link, solely for its direct link to your PC on your own network.</p>
             <p><a class="text-link" href="privacy.html">Read the full privacy rules →</a></p>
           </div>
           <div class="stats">
-            <div class="stat"><strong>1</strong><span>Orbo app with declared INTERNET: the Store, for user-initiated catalog and APK downloads only.</span></div>
+            <div class="stat"><strong>2</strong><span>Orbo apps with declared INTERNET: the Store for user-initiated downloads, and Orbo Link only for the local LAN socket to your paired PC — no external endpoints, relay, cloud, or analytics.</span></div>
             <div class="stat"><strong>0</strong><span>analytics, trackers, ads, accounts, or Google Play services in any Orbo app.</span></div>
             <div class="stat"><strong>0</strong><span>cookies, beacons, or third-party requests on this website.</span></div>
           </div>
@@ -222,7 +232,7 @@
           <div>
             <p class="eyebrow">Where it stands</p>
             <h2 id="roadmap-title">Built in dependency order</h2>
-            <p class="lede">Launcher, design kit, five core apps, and the Store client with its catalog tool are built and emulator-verified. The website is being prepared now; PC Link, the Installer, and the OS come next.</p>
+            <p class="lede">Launcher, design kit, five core apps, the Store client with its catalog tool, PC Link (USB + LAN), and this website are built and emulator-verified. The Installer and the OS come next.</p>
           </div>
           <a class="text-link" href="roadmap.html">See the full roadmap →</a>
         </div>
@@ -234,13 +244,13 @@
           </article>
           <article class="card">
             <span class="tag tag-coral">Shipped</span>
-            <h3>Store client + catalog tool</h3>
-            <p>Signed static catalog, offline ECDSA tooling, and verified installer hand-off. Public hosting and the production signing key are still ahead.</p>
+            <h3>Store, PC Link, and this website</h3>
+            <p>Orbo Store with its catalog tool, Orbo Link + the <code>orbo-link</code> desktop CLI over USB and LAN, and this zero-tracking site. Public catalog hosting and the production signing key are still ahead.</p>
           </article>
           <article class="card">
             <span class="tag">Next</span>
-            <h3>Website, PC Link, Installer, OS</h3>
-            <p>This site is pending publication. Then: USB-first PC Link, the Rust Installer, and a LineageOS GSI validated with a prebuilt image first.</p>
+            <h3>Installer and OS</h3>
+            <p>The Rust Installer, and a LineageOS-based OS image validated with a prebuilt GSI first. Real-phone QA across all the apps is still pending, and PC Link's LAN discovery still needs a physical-network test.</p>
           </article>
         </div>
       </div>

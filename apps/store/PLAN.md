@@ -7,7 +7,8 @@ under `tools/catalog/`. Small steps; each builds, tests, commits and pushes.
 
 ## Access model (hard rules)
 
-- **Declared `INTERNET` — the only Orbo app with it.** Why: fetching the
+- **Declared `INTERNET`** (since 2026-12-29 one of two Orbo apps with it; the
+  other is Orbo Link, which uses it only for its local LAN socket). Why: fetching the
   signed catalog and APK updates is the Store's entire job. Rules:
   - No analytics, beacons, accounts, crash telemetry, or GMS.
   - Downloads happen **only** when the user taps Refresh / Download.

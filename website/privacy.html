@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Privacy — Orbo</title>
-  <meta name="description" content="Orbo privacy rules: no analytics, ads, accounts, or Google Play services; one declared-Internet app; per-app permissions and the full internet register; and what this website stores.">
+  <meta name="description" content="Orbo privacy rules: no analytics, ads, accounts, or Google Play services; two declared-Internet apps, each for one declared job; per-app permissions and the full internet register; and what this website stores.">
   <meta name="theme-color" content="#F5F3EE" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
   <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
@@ -55,7 +55,7 @@
       <div class="container">
         <h2 class="visually-hidden" id="stats-title">Privacy at a glance</h2>
         <div class="stats">
-          <div class="stat"><strong>1</strong><span>Orbo app with declared <code>INTERNET</code>: the Store — for user-initiated catalog and APK downloads only.</span></div>
+          <div class="stat"><strong>2</strong><span>Orbo apps with declared <code>INTERNET</code>: the Store, for user-initiated catalog and APK downloads, and Orbo Link, only for the direct LAN socket to your paired PC on your own network.</span></div>
           <div class="stat"><strong>0</strong><span>analytics, trackers, ads, accounts, or Google Play services in any Orbo app.</span></div>
           <div class="stat"><strong>0</strong><span>cookies, beacons, or third-party requests on this website.</span></div>
         </div>
@@ -115,6 +115,11 @@
                 <th scope="row">Orbo Store</th>
                 <td><code>INTERNET</code>; <code>REQUEST_INSTALL_PACKAGES</code> for the system-installer hand-off.</td>
                 <td>If install permission is off, it explains why and opens the settings screen. With no catalog loaded, it makes no network requests.</td>
+              </tr>
+              <tr>
+                <th scope="row">Orbo Link</th>
+                <td><code>INTERNET</code> only — Android requires it for the LAN socket; used solely for the direct link to a paired PC on your own network. No storage or notification access.</td>
+                <td>Nothing to deny at runtime: <code>INTERNET</code> is a normal install-time permission with no prompt. The link only listens while the Orbo Link screen is open and PC Link is on.</td>
               </tr>
             </tbody>
           </table>
@@ -182,9 +187,9 @@
                 <td>Only to download an image or catalog you explicitly ask for; verifying and flashing a local file works fully offline.</td>
               </tr>
               <tr>
-                <th scope="row">PC Link (planned)</th>
-                <td>No external internet</td>
-                <td>USB first with no internet permission; a later LAN phase may declare <code>INTERNET</code> solely for the paired-PC socket — no relay, cloud, or analytics.</td>
+                <th scope="row">PC Link (Orbo Link + <code>orbo-link</code>)</th>
+                <td>No external internet — <code>INTERNET</code> declared for the local socket only.</td>
+                <td>USB through your own <code>adb forward</code>, and direct LAN TCP + NSD to the paired PC on your own network. Android requires <code>INTERNET</code> for the socket; there are no external endpoints, relay, cloud, or analytics.</td>
               </tr>
               <tr>
                 <th scope="row">OS (planned)</th>
@@ -203,7 +208,7 @@
           <div class="split-copy">
             <p class="eyebrow">The Store</p>
             <h2 id="store-rules-title">Rules that keep downloads honest</h2>
-            <p class="lede">The Store is the one place Orbo talks to a server, so it carries the strictest rules in the project.</p>
+            <p class="lede">The Store is the one place Orbo talks to an external server, so it carries the strictest rules in the project.</p>
           </div>
           <div class="prose">
             <ul>
@@ -214,6 +219,26 @@
               <li><strong>SHA-256 before install.</strong> The APK is streamed to app-private cache (100 MB cap) while its SHA-256 is computed. A mismatch deletes the file and is never handed to the installer.</li>
               <li><strong>Offline signing key.</strong> The catalog signing key is generated offline and never committed to the repository.</li>
               <li><strong>System installer decides.</strong> Verified APKs are handed to Android's own installer; the final install is always your confirmation.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="link-rules-title">
+      <div class="container">
+        <div class="split">
+          <div class="split-copy">
+            <p class="eyebrow">PC Link</p>
+            <h2 id="link-rules-title">A direct line to your own PC</h2>
+            <p class="lede">Orbo Link is the only other Orbo app that declares <code>INTERNET</code>. It uses it only to talk directly to a paired PC on your own network.</p>
+          </div>
+          <div class="prose">
+            <ul>
+              <li><strong>Why the permission exists.</strong> Android gates every TCP socket and network service discovery behind <code>INTERNET</code>. Orbo Link declares it with the justification “LAN/USB peer link only; no external endpoints, no relay, no analytics”. USB alone would need no permission at all.</li>
+              <li><strong>Your network only.</strong> The phone listens on a TCP port only while the Orbo Link screen is open and PC Link is on, and advertises <code>_orbolink._tcp</code> through Android NSD so the desktop CLI can find it. There is no cloud, relay, account, or external server.</li>
+              <li><strong>Paired and encrypted.</strong> Pairing shows the same 6-digit code on both sides; the PC user types the phone's code and the phone user taps Approve (X25519 + HKDF-SHA256 + ChaCha20-Poly1305). Every session is authenticated and encrypted, and unpaired devices are refused.</li>
+              <li><strong>Nothing runs in the background.</strong> Both USB and LAN listeners stop when you leave the screen or turn PC Link off, staying up only while the system file picker covers the screen for a file send. No notification access, no clipboard sync, no storage permission.</li>
             </ul>
           </div>
         </div>

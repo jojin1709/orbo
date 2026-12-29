@@ -7,34 +7,81 @@ binary `orbo-link`, the same toolchain as the future Installer). Shared
 protocol: [`docs/PC_LINK_PROTOCOL.md`](../../docs/PC_LINK_PROTOCOL.md).
 Small steps; each builds, tests, commits and pushes.
 
-**Status (2026-12-29): Steps 1-7 done — USB phase shipped and emulator-verified; Step 8 (LAN phase) not started.**
+**Status (2026-12-29): Steps 1-8 done — USB + LAN phases shipped and emulator-verified; real-phone and physical-LAN verification pending.**
 
-- Rust `cargo test`: 40 tests green (20 lib, 5 handshake, 13 ops, 2
-  cross-language protocol vectors). Kotlin JVM tests: 25 green (7 crypto,
-  6 vectors, 12 phone handshake/session flow tests).
-- `:link:assembleDebug` builds `link-debug.apk`; `aapt2 dump permissions`
-  and `dumpsys package org.orbo.link` show **no requested permissions**
-  (only AndroidX's own non-exported receiver permission).
-- Emulator `orbo-test` (API 36) end-to-end with `orbo-link` over
-  `adb forward`: pairing wrong-code reject (PC exit 1, nothing stored),
-  pairing + Approve (phone stores only after `pair_finish`), `status`,
-  `push` text and link into the inbox, `send` 30 B and 150 KB PC→phone
-  (SHA-256 matched, inbox private files), phone→PC 140 KB through the real
-  system file picker (`receive`, SHA-256 matched), duplicate names become
-  `name (1)`/`name (2)`, received file opens via FileProvider, phone Forget
-  + PC `unpair` + re-pair, unpaired-PC refusal from both sides, PC Link
-  switch off/on restarts the listener, light/dark screenshots, clean
+- Rust `cargo test`: 48 tests green (28 lib incl. 8 mDNS query/parser
+  tests, 5 handshake, 13 ops, 2 cross-language protocol vectors). Kotlin JVM
+  tests: 30 green (7 crypto, 6 vectors, 12 phone handshake/session flow
+  tests, 5 LAN label/status tests).
+- `:link:assembleDebug` builds `link-debug.apk`. Merged manifest and
+  `aapt2 dump permissions`: only `android.permission.INTERNET` (inline
+  justification “LAN/USB peer link only; no external endpoints, no relay,
+  no analytics”) plus AndroidX's own non-exported receiver permission.
+  `allowBackup="false"`; only the launcher Activity exported + non-exported
+  FileProvider.
+- **Step 8 (LAN phase) built:**
+  - Phone: TCP listener on port 47821 (ephemeral fallback) alongside the
+    USB abstract socket; `LanAdvertiser` registers Android NSD
+    `_orbolink._tcp.` with TXT `v=1` and `id=<device_id>` while the
+    listener is up and unregisters when it stops (failure only logged; TCP
+    and USB keep working). UI shows `LAN: <ip>:<port>` under the PC Link
+    status; footer explains the single `INTERNET` declaration. `LinkServer`
+    now hands both transports to `LinkEngine` as a common `LinkConnection`.
+  - Desktop: new dependency-free `lan` module (mDNS PTR query for
+    `_orbolink._tcp.local` from an ephemeral UDP port to
+    `224.0.0.251:5353`, parser for PTR/SRV/TXT/A/AAAA incl. compression
+    pointers, IPv4-first address choice, malformed-packet safety),
+    `orbo-link discover [--timeout S]`, `--lan` on all connecting commands,
+    updated help. `--endpoint host:port` unchanged.
+  - Bug found and fixed while testing long labels: `truncateCodePoints`
+    reused a single Java stream after `count()`, so `sanitizeName` threw on
+    any device name longer than 64 code points; now uses one `toArray()`
+    pass, covered by `LanLabelTest`.
+- **Emulator `orbo-test` (API 36) end-to-end, USB phase** (`adb forward`
+  to `localabstract:orbo_link_v1`): pairing wrong-code reject (PC exit 1,
+  nothing stored), pairing + Approve (phone stores only after `pair_finish`),
+  `status`, `push` text and link into the inbox, `send` 30 B and 150 KB
+  PC→phone (SHA-256 matched, inbox private files), phone→PC 140 KB through
+  the real system file picker (`receive`, SHA-256 matched), duplicate names
+  become `name (1)`/`name (2)`, received file opens via FileProvider, phone
+  Forget + PC `unpair` + re-pair, unpaired-PC refusal from both sides, PC
+  Link switch off/on restarts the listener, light/dark screenshots, clean
   logcat (no crashes, no `OrboLink` warnings).
-- Two bugs found and fixed during emulator testing: the SAF picker puts the
-  activity in `onStop`, so the listener/session now stay alive while the
-  picker is covering the screen; and closing `LocalServerSocket` while
-  `accept()` is blocked left the abstract name bound, so the accept thread
-  is woken with a throwaway connection and closes the socket itself.
-- Not verified yet: any real phone or physical USB cable (only emulator
-  `adb forward`), transfers larger than 150 KB end-to-end (200 MiB limit,
-  hash/size mismatch, busy/reject are unit-tested), a release build, and
-  everything in Step 8 (LAN TCP + NSD `_orbolink._tcp`, `INTERNET`
-  permission, desktop LAN discovery, website updates).
+- **Emulator end-to-end, LAN TCP path** (`adb forward tcp:47821
+  tcp:47821` + `--endpoint 127.0.0.1:47821`): fresh state pairing
+  wrong-code reject (exit 1, nothing stored) then correct code + Approve
+  (`Paired with ...`, phone stores PC, PC stores phone); `status` (`Orbo Link
+  1.0 on android`); `push` text into the inbox; `send` 30 B and 150 KB files
+  (inbox copy `from-pc (3).txt` hash matched, big file saved as
+  `from-pc-big (1).bin`); phone→PC 140 KB through the real system file
+  picker (`receive`, SHA-256 matched); UI showed `LAN: 10.0.2.15:47821`;
+  logcat `LAN service registered as Orbo Link Android SDK built for
+  x86_64` / `LAN service unregistered` on switch off, Home, and
+  re-registered on switch on / relaunch; connection refused while off or
+  screen hidden; USB `status` still worked before and after. Clean logcat,
+  no crashes or warnings. Screenshot: `E:\dev\temp\link-e2e\lan-top.png`.
+- **Not verified yet:**
+  - Any real phone, physical USB cable, or real phone ↔ PC pairing (only
+    emulator `adb forward`).
+  - **Real LAN discovery / mDNS between two devices on a physical Wi-Fi
+    network.** Android NSD registered and unregistered on the emulator's
+    virtual network, and the host CLI's mDNS query/parser is unit-tested
+    (`discover --timeout 1` ran and returned “No Orbo Link phones found”),
+    but the emulator's 10.0.2.x network is not reachable/browsable from the
+    host, so `orbo-link discover`/`--lan` finding a real phone and then
+    pairing/syncing over real LAN is untested. Multicast-blocked networks
+    and NSD registration failure fallback are only code-reviewed.
+  - Transfers larger than 150 KB end-to-end (200 MiB limit, hash/size
+    mismatch, busy/reject are unit-tested); a release build; a physical
+    IPv6 LAN link; multiple phones advertising at once (CLI `--lan` picks
+    the first discovered).
+  - Website update + `orbo-site` republish: done (2026-12-29) — Orbo Link
+    added as the eighth app with icon and emulator screenshot, two declared
+    `INTERNET` apps explained on index/privacy/apps, PC Link rules section,
+    roadmap phase 5 Shipped + decision #2 answered, stale "site pending
+    publication" text removed; static audit + 22-job headless-Edge matrix
+    passed; `orbo-site` `main` pushed (`b87b41c`) and all 29 published files
+    + 404 verified live. Details in `website/PLAN.md`.
 
 ## Decisions recorded (ECOSYSTEM open decision #2, 2026-12-29)
 
@@ -50,22 +97,31 @@ Small steps; each builds, tests, commits and pushes.
 
 ## Access model (hard rules)
 
-- **USB phase (5a): zero Android permissions — no `INTERNET`.** Transport is
-  an Android `LocalServerSocket` in the abstract namespace (`orbo_link_v1`),
-  reached from the desktop CLI through the user's own `adb`:
-  `adb forward tcp:127.0.0.1:<port> localabstract:orbo_link_v1`. The listener
-  exists only while the Orbo Link screen is open and the PC Link switch is
-  on (or while the system file picker is covering the screen during
-  "Send a file to PC"); there is no background service, no boot receiver,
-  no scanning.
-- **LAN phase (5b):** TCP listener on the phone + NSD (`_orbolink._tcp`)
-  discovery on the user's own network. Android gates every socket behind
-  `INTERNET`, so only this phase declares
-  `<uses-permission android:name="android.permission.INTERNET" />` with an
-  inline justification (“LAN/USB peer link only; no external endpoints, no
-  relay, no analytics”) and updates ECOSYSTEM's Internet register, README,
-  and the website's privacy/roadmap pages (then republishes `orbo-site`).
-  No external endpoints, no relay, no cloud.
+- **Declared permission (LAN phase, 5b): only `INTERNET`.** Android gates
+  every TCP socket and NSD behind it; the app declares
+  `<uses-permission android:name="android.permission.INTERNET" />` with the
+  inline justification “LAN/USB peer link only; no external endpoints, no
+  relay, no analytics” and nothing else (merged-manifest check whitelists
+  only that declaration plus AndroidX's auto non-exported-receiver
+  permission). No storage, contacts, SMS, location or notification access.
+  ECOSYSTEM's Internet register, README, and the website's privacy/roadmap
+  pages were updated and `orbo-site` republished. No external endpoints, no
+  relay, no cloud.
+- **USB (5a):** an Android `LocalServerSocket` in the abstract namespace
+  (`orbo_link_v1`), reached from the desktop CLI through the user's own
+  `adb`: `adb forward tcp:127.0.0.1:<port> localabstract:orbo_link_v1`.
+  (By itself USB needs no permission at all.)
+- **LAN (5b):** a TCP listener on port 47821 (ephemeral fallback; IPv4 +
+  IPv6) + Android NSD (`_orbolink._tcp.`, TXT `v=1`, `id=<device_id>`,
+  instance `Orbo Link <phone name>` capped at 63 UTF-8 bytes). Desktop
+  finds it with `discover` / `--lan` (mDNS PTR query to
+  `224.0.0.251:5353` from an ephemeral port, unicast answers) or dials
+  `--endpoint host:port`. Inbound connections must still pass the
+  handshake; everything after it is end-to-end encrypted.
+- **Lifecycle (both):** listeners, NSD registration and sessions exist only
+  while the Orbo Link screen is open (or the system file picker is covering
+  it during "Send a file to PC") and the PC Link switch is on; there is no
+  background service, no boot receiver, no scanning.
 - No analytics, ads, accounts, GMS, telemetry, auto-update or background
   scanning. Files are only transferred when the user asks on one side; they
   stay in app-private storage (phone) or the chosen output folder (PC).
@@ -105,7 +161,8 @@ Small steps; each builds, tests, commits and pushes.
 
 Phone (`apps/link`):
 - **PC Link switch** (off by default, remembered in app-private prefs).
-  On → listener running, status “Waiting for PC…”.
+  On → USB + LAN listeners and NSD registration running, status “On —
+  waiting for your PC” and `LAN: <ip>:<port>` while the LAN socket is up.
 - **Pairing card:** PC name, 6-digit code, Approve / Reject. Paired PCs
   list with Forget.
 - **Connected state:** PC name; “Send a file to PC” (SAF `OpenDocument`
@@ -121,11 +178,13 @@ Phone (`apps/link`):
   chain-link mark on off-white), 48dp+ targets, light and dark.
 
 Desktop (`tools/pc-link`, Rust):
-- Commands: `pair`, `peers`, `unpair`, `status`, `push`, `send`, `receive`.
-  USB transport via `adb forward` (`--adb`, `--serial`, or `ORBO_ADB` /
-  `ANDROID_HOME`), or `--endpoint host:port` for a direct connection (tests
-  and the LAN phase). State dir (identity + peers) defaults to the user's
-  app-data folder; `--state-dir` / `ORBO_LINK_STATE` overrides.
+- Commands: `pair`, `peers`, `unpair`, `status`, `push`, `send`, `receive`,
+  `discover`. USB transport via `adb forward` (`--adb`, `--serial`, or
+  `ORBO_ADB` / `ANDROID_HOME`); LAN via mDNS discovery (`--lan`; `discover
+  [--timeout S]` lists phones found on the local network) or
+  `--endpoint host:port` for a direct connection (tests, or a typed
+  address). State dir (identity + peers) defaults to the user's app-data
+  folder; `--state-dir` / `ORBO_LINK_STATE` overrides.
 - `receive` writes into `--out DIR` (default: current directory) with a
   sanitised name and no overwrite (adds `-1`, `-2`, …), prints the verified
   SHA-256, exits non-zero on failure. No config files are created outside

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Apps — Orbo</title>
-  <meta name="description" content="Orbo Launcher, Notes, Files, Gallery, Dialer, Messages, and Store: seven separate APKs on one calm design, each with the minimum permissions it needs.">
+  <meta name="description" content="Orbo Launcher, Notes, Files, Gallery, Dialer, Messages, Store, and Link: eight separate APKs on one calm design, each with the minimum permissions it needs.">
   <meta name="theme-color" content="#F5F3EE" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
   <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
@@ -47,7 +47,7 @@
       <div class="container page-head-inner">
         <p class="eyebrow">The apps</p>
         <h1>Small apps, one calm design</h1>
-        <p class="lede">Orbo Launcher plus six everyday tools — each a separate APK built on the same design kit, with the minimum permissions it can work with. All are emulator-verified; full real-phone QA is still pending.</p>
+        <p class="lede">Orbo Launcher plus seven tools and companions — each a separate APK built on the same design kit, with the minimum permissions it can work with. All are emulator-verified; full real-phone QA is still pending.</p>
       </div>
     </section>
 
@@ -212,7 +212,7 @@
                 <h2>Orbo Store</h2>
               </div>
             </div>
-            <p>The only Orbo app that declares the internet permission — and it downloads only when you tap. Point it at a catalog URL you trust and it loads a signed static catalog, then verifies every APK before the Android installer ever sees it.</p>
+            <p>One of two Orbo apps that declare the internet permission — and it downloads only when you tap. Point it at a catalog URL you trust and it loads a signed static catalog, then verifies every APK before the Android installer ever sees it.</p>
             <ul>
               <li>User-configurable catalog URL, saved locally on the device.</li>
               <li>ECDSA P-256 catalog signature checked before any entry is trusted; a tampered catalog shows an error and loads nothing.</li>
@@ -221,11 +221,36 @@
               <li>Hands verified APKs to the system installer with <code>REQUEST_INSTALL_PACKAGES</code>; if that permission is off, it explains and opens the settings screen.</li>
             </ul>
             <p class="note"><strong>Package:</strong> <code>org.orbo.store</code><br><strong>Permissions:</strong> <code>INTERNET</code>, <code>REQUEST_INSTALL_PACKAGES</code>. The offline catalog tooling lives in <code>tools/catalog/CatalogTool.java</code>.</p>
-            <div class="app-meta"><span class="tag tag-coral">Shipped</span><span class="tag tag-quiet">Only app with INTERNET</span><span class="tag tag-quiet">Local-catalog verified</span></div>
+            <div class="app-meta"><span class="tag tag-coral">Shipped</span><span class="tag tag-quiet">Declared INTERNET</span><span class="tag tag-quiet">Local-catalog verified</span></div>
           </div>
           <figure class="app-shot">
             <img src="assets/screens/store-catalog.png" width="1080" height="2400" loading="lazy" alt="Orbo Store showing a locally signed test catalog with one dummy entry and a Download and install button.">
             <figcaption>Signed test catalog loaded from a local server</figcaption>
+          </figure>
+        </article>
+
+        <article class="app-row app-row--flip" id="link">
+          <div class="app-copy">
+            <div class="app-title">
+              <img class="app-icon" src="assets/icons/link.svg" width="64" height="64" alt="">
+              <div>
+                <p class="eyebrow">Link</p>
+                <h2>Orbo Link</h2>
+              </div>
+            </div>
+            <p>The phone side of PC Link: move files and push text or links between your phone and your own PC with no cloud in the middle. Works over USB through your own <code>adb</code>, or directly over your local Wi-Fi network; the <code>orbo-link</code> desktop CLI (Rust) lives in the same project.</p>
+            <ul>
+              <li><strong>Pair once with a 6-digit code</strong> — X25519 key exchange, HKDF-SHA256, and ChaCha20-Poly1305 encryption. The PC user types the phone's code and the phone user taps Approve; records store only the peer's public key, name, and date.</li>
+              <li><strong>Files and text/links only</strong> — one file at a time up to 200 MiB (SHA-256 verified, never overwritten) and text or links up to 64 KiB into the phone's private inbox. No notification or clipboard access in v1.</li>
+              <li><strong>USB or LAN</strong> — an abstract local socket reached through <code>adb forward</code>, and a TCP listener on port 47821 advertised as <code>_orbolink._tcp</code> over Android NSD (mDNS). The screen shows the LAN address while it is listening.</li>
+              <li><strong>Only while you are looking</strong> — both listeners and the NSD advert exist only while the Orbo Link screen is open and the PC Link switch is on. No background service, no boot receiver.</li>
+            </ul>
+            <p class="note"><strong>Package:</strong> <code>org.orbo.link</code><br><strong>Permissions:</strong> <code>INTERNET</code> only — Android requires it for the LAN socket, and it is used solely for the direct link to your paired PC on your own network (no external endpoints, relay, cloud, or analytics). No storage permission; file sends use the system picker.</p>
+            <div class="app-meta"><span class="tag tag-coral">Shipped</span><span class="tag tag-quiet">USB + LAN</span><span class="tag tag-quiet">INTERNET: local socket only</span></div>
+          </div>
+          <figure class="app-shot">
+            <img src="assets/screens/link-light.png" width="1080" height="2400" loading="lazy" alt="Orbo Link in light mode showing PC Link on, the LAN address, a paired PC, and inbox messages from the PC.">
+            <figcaption>PC Link on with the LAN address and inbox (emulator, dummy data)</figcaption>
           </figure>
         </article>
 
@@ -247,7 +272,7 @@
           </a>
           <a class="app-card" href="roadmap.html">
             <h3>Roadmap →</h3>
-            <p>What is shipped, what comes next (PC Link, Installer, OS), which decisions are open, and what has not been tested yet.</p>
+            <p>What is shipped, what comes next (Installer, OS), which decisions are answered or open, and what has not been tested yet.</p>
           </a>
         </div>
       </div>
