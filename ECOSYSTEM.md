@@ -16,8 +16,10 @@ calls placed). **Installer v1** (`tools/installer`, Rust CLI
 manifests, verified downloads, device listing, `sideload` (verified on the
 emulator with real `adb` and `curl`, local and downloaded APKs) and `flash`
 with safety gates (verified with fake `fastboot` only — real flashing is not
-claimed and awaits an unlocked device + a Phase 7 image). OS is still a
-proposal below, in dependency order. Licences decided: GPL-3.0 for source
+claimed and awaits an unlocked device + a Phase 7 image). OS (Phase 7) is
+still a proposal below, in dependency order; its plan is
+[`os/PLAN.md`](os/PLAN.md) and no image is built or flashed yet. Licences
+decided: GPL-3.0 for source
 code, CC BY 4.0 for website content.
 
 Orbo is a full ecosystem, not only a launcher: a phone home screen, a set of
@@ -84,7 +86,7 @@ flowchart TD
 | 4 | Store | Android client + static signed catalog | **Yes — declared below** | ✅ Yes (client + catalog tooling) |
 | 5 | Website | Static HTML/CSS (GitHub Pages) | **Yes — it is a website** | ✅ Yes (trivial) |
 | 6 | Installer | Rust CLI for Windows (built: `tools/installer`, `orbo-installer`; library portable) | **Optional, user-initiated only** | ✅ Yes — built; verify/download/sideload verified (real `curl` loopback + emulator `adb`); `flash` verified with fake `fastboot` only, real flashing untested |
-| 7 | OS (LineageOS GSI) | AOSP/LineageOS tree, Linux build | No (build sync needs internet) | ❌ Not a full build — see §7 |
+| 7 | OS (LineageOS GSI) | AOSP/LineageOS tree, Linux build | No (build sync needs internet) | ❌ Not a full build — see §7; PLAN written (`os/PLAN.md`), 7a prebuilt-GSI validation gated on decision #4 |
 | 8 | PC Link | Android app (`apps/link`) + Rust CLI (`tools/pc-link`) | **No external internet** (`INTERNET` declared solely for the local LAN socket) | ✅ Yes - emulator-verified end-to-end over `adb forward` and TCP; LAN path (mDNS discovery, pairing, transfers) verified on a physical Android 13 phone over Wi-Fi; physical USB cable pending |
 
 **Build order:** Design Kit extraction → Launcher v1 finish (Steps D–H) →
@@ -513,6 +515,12 @@ of need with a working denied-state.
   here; the full image build belongs on a Linux machine/CI-class builder
   with ≥32 GB RAM and ≥400 GB free disk, or a cloud builder whose cost is
   accepted explicitly. Never claim a GSI works without flashing it.
+- **Status (2026-12-29):** [`os/PLAN.md`](os/PLAN.md) written — two stages
+  (7a prebuilt-GSI validation on a spare unlockable device, then 7b full
+  source build on a Linux builder), decision gates, manifest/signing flow and
+  validation matrix. Validation kit (`os/OrboOsManifest.java`, `gen` +
+  `check`) is step 2. **No image built or flashed yet; 7a is blocked on open
+  decision #4.**
 
 ## 8. PC Link (local-only)
 
@@ -646,7 +654,7 @@ must not touch the network.
 | 4 | Website — built locally, published to `main`/root of the public `orbo-site` Pages repo (https://jojin1709.github.io/orbo-site/) | Release artifacts from phase 3 |
 | 5 | PC Link: USB + LAN (shipped: `apps/link` + `tools/pc-link`; emulator-verified USB/TCP, LAN verified on a real Android 13 phone over Wi-Fi; physical USB cable pending) | Phase 0 (phone UI), protocol spec |
 | 6 | Installer: `tools/installer` v1 CLI shipped (verify, fetch, catalog, devices, sideload, flash with safety gates); verified with tests + real `adb`/`curl` on emulator + fake `fastboot`; **real flashing pending** an unlocked device + a Phase 7 image | Phase 3 artifacts, phase 7 images |
-| 7 | OS: prebuilt-GSI validation → full source build on a Linux builder | Phases 0–3 stable; §7 hardware gate |
+| 7 | OS: PLAN + manifest validation kit (`os/`); 7a prebuilt-GSI validation blocked on an unlockable spare device (decision #4); 7b full source build on a Linux builder | Phases 0–3 stable; §7 hardware gate |
 
 ## Open decisions (gate each before building that component)
 

@@ -232,7 +232,7 @@ Honest list — everything in Features was verified on the `orbo-test` **emulato
 
   **Not tested:** a physical USB cable (only emulator `adb forward`), transfers larger than 3 MB PC→phone / 2 MB phone→PC end-to-end, a multicast-blocked network or one where UDP 5353 cannot be shared (ephemeral-port fallback is code-reviewed only; `--endpoint host:port` bypasses discovery), an IPv6 LAN link, multiple phones advertising at once, other Android versions/OEMs, and desktop Windows release signing.
 - **Orbo Installer** — v1 CLI shipped and tested (93 Rust unit/CLI tests under `tools/installer`), with real `adb`/`curl` checks on `emulator-5554` and a throwaway signed catalog (`sideload` of `link-debug.apk`, local and downloaded, both reported `Success`; `devices` listed the real phone over wireless debugging and the emulator). **Not tested:** an actual flash of any image on any device (no unlocked test device; the daily phone must not be unlocked; no Phase 7 GSI exists yet — [ECOSYSTEM.md](ECOSYSTEM.md) open decision #4), fastbootd/dynamic partitions, A/B slots, real `fastboot getvar` output on physical hardware (parsing is tested against documented output and a fake `fastboot`), production-key manifest signing or pinning (fixtures use a throwaway test key; `--pubkey` is explicit), public HTTPS hosting of a real catalog/manifest, and non-Windows builds. Details: [`tools/installer/PLAN.md`](tools/installer/PLAN.md).
-- **OS** — the LineageOS GSI in [`ECOSYSTEM.md`](ECOSYSTEM.md) §7 is still a plan (prebuilt-GSI validation first; full source build needs a Linux builder with ≥32 GB RAM and ≥400 GB free disk).
+- **OS** — the LineageOS GSI in [`ECOSYSTEM.md`](ECOSYSTEM.md) §7 is still a plan: [`os/PLAN.md`](os/PLAN.md) written (manifest validation kit in `os/` is step 2). No image has been built or flashed. Stage 7a (validate a prebuilt GSI) is blocked on an unlockable spare test device; the full source build (7b) needs a Linux builder with ≥32 GB RAM and ≥400 GB free disk.
 
 ---
 
@@ -258,6 +258,7 @@ apps/link/                   # Orbo Link PC Link phone app (USB + LAN; declares 
 tools/catalog/               # Offline Java catalog signing tool (no private keys in repo)
 tools/pc-link/               # orbo-link desktop CLI (Rust; USB via adb forward, LAN via mDNS/--lan/--endpoint; see docs/PC_LINK_PROTOCOL.md)
 tools/installer/             # orbo-installer PC CLI (Rust; verify/fetch/catalog/devices/sideload/flash; see tools/installer/PLAN.md)
+os/                          # Phase 7 (OS/GSI) plan + manifest validation kit (os/PLAN.md); no image built yet
 docs/PC_LINK_PROTOCOL.md     # PC Link v1 protocol specification
 website/                     # Static zero-tracking site source (live: jojin1709.github.io/orbo-site; see website/PLAN.md)
 design/                      # reference mockups
