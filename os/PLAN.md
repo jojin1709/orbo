@@ -5,11 +5,13 @@ last phase in the build order: a LineageOS-based system image with Orbo
 preinstalled (Launcher as default Home, core apps present), updatable through
 the Store/Installer path.
 
-**Status (2026-12-29):** PLAN written and validation kit built + tested
-(steps 1–2). **Stage 7a is blocked on open decision #4** (an unlockable spare
-test device and a chosen GSI); stage 7b additionally needs a Linux builder.
-No OS image has been built or flashed yet, and nothing in Phase 7 is
-device-verified.
+**Status (2026-12-30):** PLAN written and validation kit built + tested
+(steps 1–2). The Stage 7a toolkit — layer scripts and the 7a runbook — lives in
+the sibling public repo [`orbo-os`](https://github.com/jojin1709/orbo-os) and
+is verified on the emulator only (59/59 checks; no real device). **Stage 7a is
+blocked on open decision #4** (an unlockable spare test device and a chosen
+GSI); stage 7b additionally needs a Linux builder. No OS image has been built
+or flashed yet, and nothing in Phase 7 is device-verified.
 
 ## Two stages
 
@@ -55,6 +57,23 @@ These numbers are for **7b only**. Stage 7a needs a spare phone, a PC,
   cloud builder whose cost is accepted explicitly is the alternative.
 
 ## 7a — prebuilt-GSI validation
+
+The 7a layer tooling and full step-by-step procedure live in the sibling
+public repo [`orbo-os`](https://github.com/jojin1709/orbo-os):
+
+- `layer/New-OrboLayerCatalog.ps1` — builds a validation layer package from
+  this repo's debug APKs (8 APKs as `<package>.apk` + `apps.tsv`) and a signed
+  Store v1 catalog via `tools/catalog/CatalogTool.java`.
+- `layer/Install-OrboLayer.ps1` — installs each package through
+  `orbo-installer sideload` (catalog signature + APK SHA-256 verified, local
+  `-ApkDir` or catalog URL), stops at the first failure, grants Orbo Launcher
+  the default Home role and verifies the role holder + HOME intent.
+- `runbook/7a-prebuilt-gsi.md` — exact commands, safety checks, validation
+  matrix, rollback and result-log template.
+
+Verified on the `orbo-test` emulator only (59/59 checks, 2026-12-30: 8/8
+sideloads, default Home, network loopback mode, negative cases); a real
+device still has to run the runbook.
 
 ### Device criteria
 
@@ -197,9 +216,10 @@ with the production key.
 2. ✅ Validation kit `os/OrboOsManifest.java` (`gen` + `check`) + E2E test
    with a throwaway key against `CatalogTool` and `orbo-installer` on the
    test image (51/51 checks).
-3. 7a runbook once 7-D1/7-D2 are answered: chosen GSI upstream source +
-   checksum, device-specific unlock/restore notes, exact commands. No
-   hardware needed.
+3. ✅ 7a layer scripts + runbook in the sibling `orbo-os` repo
+   (`runbook/7a-prebuilt-gsi.md`), verified on the emulator only; once
+   7-D1/7-D2 are answered, add the chosen GSI upstream source + checksum and
+   device-specific unlock/restore notes.
 4. 7a execution when an unlocked spare device exists: unlock (user), restore
    package ready, manifest, `check`, `flash`, boot, matrix, rollback; record
    results.

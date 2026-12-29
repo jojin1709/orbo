@@ -7,7 +7,9 @@ Built and verified locally, then published to the public `orbo-site` repo
 <https://jojin1709.github.io/orbo-site/>. **Updated 2026-12-29** for the
 Installer v1 CLI (status wording on the home, roadmap and apps pages, plus a
 new Installer section and internet-register row on the privacy page) and
-republished.
+republished. **Updated 2026-12-30** for the Stage 7a OS toolkit in the new
+public `orbo-os` repo (layer scripts + 7a runbook, emulator-verified only; no
+GSI flashed or built) on `index.html` and `roadmap.html`, and republished.
 
 ## Decision gates (answered 2026-12-28)
 
@@ -181,6 +183,23 @@ its own.
    new privacy section. Republished to `orbo-site` (`6728e3c`) and all 29
    published files + 404 behaviour verified byte-matched live at
    <https://jojin1709.github.io/orbo-site/>.
+10. **Stage 7a OS toolkit sync (2026-12-30):** the new public `orbo-os` repo
+    holds the Stage 7a layer scripts (signed Store catalog + 8/8
+    `orbo-installer sideload`, Orbo Launcher as default Home) and the 7a
+    runbook; the layer scripts passed 59/59 checks on the `orbo-test`
+    emulator only and no GSI has been flashed or built. Updated
+    `index.html` (the “OS image” roadmap card reports the Stage 7a tooling
+    and its emulator-only status) and `roadmap.html` (phase 7 row notes the
+    `orbo-os` tooling, decision 4 card and the “not tested yet” OS bullet
+    updated, “Last updated” date). No layout/CSS changes and no new assets.
+    verified locally: static audit PASS (5 pages, 0 problems); 23-job
+    headless-Edge matrix (1440/390/320, light/dark, JS off, toggle, contrast;
+    20 audited jobs + 3 viewport shots) with no overflow, no external
+    requests, font loaded, no broken images, no small controls, no overlaps,
+    no console errors, min contrast 6.57:1; visual check of the updated OS
+    card. Republished to `orbo-site` (`edd2ac4`) and all 29 published files +
+    404 behaviour verified byte-matched live at
+    <https://jojin1709.github.io/orbo-site/>.
 
 ## Out of scope (v1)
 
