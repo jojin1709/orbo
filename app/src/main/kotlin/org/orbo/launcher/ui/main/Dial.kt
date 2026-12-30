@@ -40,7 +40,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
@@ -75,7 +74,6 @@ internal fun DialOverlay(
   onClose: () -> Unit,
   focalBottomInset: Dp = 104.dp,
 ) {
-  val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
   val tileDuration = orboDurationMs(200)
   val scrimDuration = orboDurationMs(180)
   val closeDescription = stringResource(R.string.app_dial_dismiss_desc)
@@ -170,7 +168,7 @@ internal fun DialOverlay(
       modifier = Modifier
         .fillMaxSize()
         .graphicsLayer { alpha = scrimAlpha.value }
-        .background(Color.Black.copy(alpha = 0.35f)),
+        .background(Color.Black.copy(alpha = 0.50f)),
     )
     apps.forEachIndexed { index, app ->
       val angle = dialAngleDegrees(index, apps.size)
@@ -200,7 +198,7 @@ internal fun DialOverlay(
           animationSpec = tween(orboDurationMs(120)),
           label = "dialTileRing",
         )
-      val tileColor = if (dark) MaterialTheme.colorScheme.surfaceContainerHigh else OrboBlack
+      // Bare icon on the overlay (no tile box); selection adds a coral ring.
       Box(
         modifier = Modifier
           .align(Alignment.BottomEnd)
@@ -213,19 +211,17 @@ internal fun DialOverlay(
             scaleY = s
             alpha = p
           }
-          .clip(RoundedCornerShape(8.dp))
-          .background(tileColor)
           .drawWithContent {
             drawContent()
             val a = ringAlpha
             if (a > 0f) {
-              val inset = 1.5.dp.toPx()
+              val inset = 0.5.dp.toPx()
               drawRoundRect(
                 color = OrboCoral.copy(alpha = a),
                 topLeft = Offset(inset, inset),
                 size = Size(size.width - inset * 2, size.height - inset * 2),
-                cornerRadius = CornerRadius(6.5.dp.toPx(), 6.5.dp.toPx()),
-                style = Stroke(width = 3.dp.toPx()),
+                cornerRadius = CornerRadius(10.dp.toPx(), 10.dp.toPx()),
+                style = Stroke(width = 2.5.dp.toPx()),
               )
             }
           }
@@ -239,7 +235,7 @@ internal fun DialOverlay(
           },
         contentAlignment = Alignment.Center,
       ) {
-        AppIcon(app = app, modifier = Modifier.size(40.dp))
+        AppIcon(app = app, modifier = Modifier.size(46.dp))
       }
     }
     AnimatedVisibility(

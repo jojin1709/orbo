@@ -301,19 +301,10 @@ private fun SearchField(
             .clickable(interactionSource = interactionSource, indication = null) {
               focusRequester.requestFocus()
             }
-            .padding(start = 10.dp, end = 4.dp),
+            .padding(start = 16.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
       ) {
-        Box(
-          modifier =
-            Modifier
-              .size(36.dp)
-              .clip(RoundedCornerShape(8.dp))
-              .background(OrboCoral),
-          contentAlignment = Alignment.Center,
-        ) {
-          SearchGlyph(modifier = Modifier.size(20.dp), color = OrboBlack)
-        }
+        SearchGlyph(modifier = Modifier.size(22.dp), color = OrboCoral)
         Spacer(Modifier.width(12.dp))
         Box(Modifier.weight(1f)) {
           if (query.isEmpty()) {
@@ -349,27 +340,19 @@ private fun AppRow(
     modifier =
       modifier
         .fillMaxWidth()
-        .heightIn(min = 56.dp)
+        .heightIn(min = 60.dp)
         .pressScale(interactionSource, pressedScale = 0.97f)
         .clip(RoundedCornerShape(8.dp))
         .clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
-        .padding(horizontal = 4.dp, vertical = 4.dp),
+        .padding(horizontal = 4.dp, vertical = 6.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
-    Box(
-      modifier =
-        Modifier
-          .size(44.dp)
-          .clip(RoundedCornerShape(8.dp))
-          .background(MaterialTheme.colorScheme.surfaceVariant),
-      contentAlignment = Alignment.Center,
-    ) {
-      AppIcon(app = app, modifier = Modifier.size(36.dp))
-    }
-    Spacer(Modifier.width(14.dp))
+    AppIcon(app = app, modifier = Modifier.size(44.dp))
+    Spacer(Modifier.width(16.dp))
     Text(
       text = highlightedLabel(app.label, query),
-      style = MaterialTheme.typography.titleMedium,
+      style = MaterialTheme.typography.bodyLarge,
+      fontWeight = FontWeight.Medium,
       maxLines = 1,
       overflow = TextOverflow.Ellipsis,
       modifier = Modifier.weight(1f),

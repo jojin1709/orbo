@@ -21,6 +21,11 @@ val OrboDarkSurfaceLow = Color(0xFF171717)
 val OrboDarkSurfaceDim = Color(0xFF1A1A1A)
 val OrboDarkSurfaceBright = Color(0xFF2E2E2E)
 
+// Soft coral tints derived from OrboCoral (#FF6B57 mixed into the theme
+// background) used only for large background circles - never for text.
+val OrboLightCoralTint = Color(0xFFFBE2DD)
+val OrboDarkCoralTint = Color(0xFF2B1815)
+
 // Muted text / outlines derived from the foreground tokens.
 val OrboOnSurfaceVariantLight = OrboBlack.copy(alpha = 0.62f)
 val OrboOutlineLight = OrboBlack.copy(alpha = 0.35f)

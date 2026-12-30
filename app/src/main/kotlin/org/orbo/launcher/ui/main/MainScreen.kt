@@ -548,19 +548,10 @@ private fun CollapsedSearchBar(onClick: () -> Unit, modifier: Modifier = Modifie
         .clip(RoundedCornerShape(8.dp))
         .background(MaterialTheme.colorScheme.surfaceVariant)
         .clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
-        .padding(start = 10.dp, end = 16.dp),
+        .padding(start = 16.dp, end = 16.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
-    Box(
-      modifier =
-        Modifier
-          .size(36.dp)
-          .clip(RoundedCornerShape(8.dp))
-          .background(OrboCoral),
-      contentAlignment = Alignment.Center,
-    ) {
-      SearchGlyph(modifier = Modifier.size(20.dp), color = OrboBlack)
-    }
+    SearchGlyph(modifier = Modifier.size(22.dp), color = OrboCoral)
     Spacer(Modifier.width(12.dp))
     Text(
       text = stringResource(R.string.search_hint),
@@ -602,7 +593,7 @@ private fun MostUsedRow(
       )
     } else {
       BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-        val tileSize = ((maxWidth - 36.dp) / 4f).coerceIn(56.dp, 72.dp)
+        val columnWidth = (maxWidth - 12.dp * 3) / 4
         Row(
           modifier = Modifier.fillMaxWidth(),
           horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -613,13 +604,13 @@ private fun MostUsedRow(
               onClick = { onAppClick(app) },
               modifier =
                 Modifier
-                  .width(tileSize)
+                  .width(columnWidth)
                   .enterMotion(
                     enabled = playEntrance,
                     delayMs = 130 + index * 40,
                     slideUpDp = 14,
                   ),
-              tileSize = tileSize,
+              iconSize = 56.dp,
             )
           }
         }
@@ -633,9 +624,9 @@ private fun MostUsedTile(
   app: InstalledApp,
   onClick: () -> Unit,
   modifier: Modifier = Modifier,
-  tileSize: Dp = 72.dp,
+  iconSize: Dp = 56.dp,
 ) {
-  val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+  // Bare icon + label, OxygenOS-style: no tile or box behind the icon.
   val interactionSource = remember { MutableInteractionSource() }
   Column(
     modifier =
@@ -646,23 +637,12 @@ private fun MostUsedTile(
         .padding(vertical = 4.dp),
     horizontalAlignment = Alignment.CenterHorizontally,
   ) {
-    Box(
-      modifier =
-        Modifier
-          .size(tileSize)
-          .clip(RoundedCornerShape(8.dp))
-          .background(
-            color = if (dark) MaterialTheme.colorScheme.surfaceContainerHigh else OrboBlack,
-          ),
-      contentAlignment = Alignment.Center,
-    ) {
-      AppIcon(app = app, modifier = Modifier.size(48.dp))
-    }
-    Spacer(Modifier.height(6.dp))
+    AppIcon(app = app, modifier = Modifier.size(iconSize))
+    Spacer(Modifier.height(8.dp))
     Text(
       text = app.label,
       style = MaterialTheme.typography.bodySmall,
-      fontWeight = FontWeight.SemiBold,
+      fontWeight = FontWeight.Medium,
       maxLines = 1,
       overflow = TextOverflow.Ellipsis,
       textAlign = TextAlign.Center,
@@ -681,7 +661,6 @@ private fun SettingsGearButton(onClick: () -> Unit) {
         .size(48.dp)
         .pressScale(interactionSource, pressedScale = 0.9f)
         .clip(RoundedCornerShape(8.dp))
-        .background(MaterialTheme.colorScheme.surfaceVariant)
         .semantics { contentDescription = description }
         .clickable(interactionSource = interactionSource, indication = null, onClick = onClick),
     contentAlignment = Alignment.Center,

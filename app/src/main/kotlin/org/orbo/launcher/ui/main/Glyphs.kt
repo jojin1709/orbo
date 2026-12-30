@@ -88,35 +88,41 @@ internal fun CloseGlyph(
 internal fun SettingsGlyph(
   modifier: Modifier = Modifier,
   color: Color = MaterialTheme.colorScheme.onSurfaceVariant,
-  trackColor: Color = MaterialTheme.colorScheme.surfaceVariant,
 ) {
-  // Three fader tracks with round knobs - reads as "settings" at a glance,
-  // unlike a sun/gear hybrid.
+  // Three fader tracks with outlined knobs - reads as "settings" at a glance.
+  // Track lines stop at each knob so the glyph stays transparent and can sit
+  // on any background (wallpaper tint, cards, dialogs) without a halo.
   Canvas(modifier = modifier) {
     val stroke = 2.dp.toPx()
     val x0 = size.width * 0.14f
     val x1 = size.width * 0.86f
-    val knobRadius = size.minDimension * 0.12f
+    val radius = size.minDimension * 0.115f
     val rows =
       listOf(
-        Triple(0.25f, 0.36f, knobRadius),
-        Triple(0.50f, 0.66f, knobRadius),
-        Triple(0.75f, 0.44f, knobRadius),
+        Triple(0.25f, 0.36f, radius),
+        Triple(0.50f, 0.66f, radius),
+        Triple(0.75f, 0.44f, radius),
       )
-    rows.forEach { (yFraction, knobFraction, radius) ->
+    rows.forEach { (yFraction, knobFraction, knobRadius) ->
       val y = size.height * yFraction
+      val knobX = size.width * knobFraction
       drawLine(
         color = color,
         start = Offset(x0, y),
+        end = Offset(knobX - knobRadius, y),
+        strokeWidth = stroke,
+        cap = StrokeCap.Round,
+      )
+      drawLine(
+        color = color,
+        start = Offset(knobX + knobRadius, y),
         end = Offset(x1, y),
         strokeWidth = stroke,
         cap = StrokeCap.Round,
       )
-      val knobX = size.width * knobFraction
-      drawCircle(color = trackColor, radius = radius, center = Offset(knobX, y))
       drawCircle(
         color = color,
-        radius = radius,
+        radius = knobRadius,
         center = Offset(knobX, y),
         style = Stroke(stroke),
       )
