@@ -84,7 +84,7 @@ public final class OrboOsManifest {
             System.out.println("        products allowlist (empty = generic image, warned). Never flashes.");
             System.out.println();
             System.out.println("Signing (offline key, never in the repo):");
-            System.out.println("  java tools/catalog/CatalogTool.java sign --catalog <manifest.json> --key <key.der> --out <manifest.json>.sig");
+            System.out.println("  java tools/catalog/CatalogTool.java sign --catalog <manifest.json> --key <key.der|key.pem> --out <manifest.json>.sig");
             System.out.println();
             System.out.println("Exit codes: 0 ok, 1 failure, 2 usage error.");
             return;
@@ -209,7 +209,7 @@ public final class OrboOsManifest {
         System.out.println();
         System.out.println("Not signed yet. Sign it offline with CatalogTool:");
         System.out.println("  java tools/catalog/CatalogTool.java sign --catalog " + quote(out.toString())
-                + " --key <key.der> --out " + quote(out.toString() + ".sig"));
+                + " --key <key.der|key.pem> --out " + quote(out.toString() + ".sig"));
     }
 
     private static void validateFields(

@@ -6,11 +6,14 @@ preinstalled (Launcher as default Home, core apps present), updatable through
 the Store/Installer path.
 
 **Status (2026-12-30):** PLAN written, validation kit built + tested (steps
-1–2), and the Stage 7b source-tree integration kit plus a one-pass Linux
-builder script added under [`vendor-orbo/`](vendor-orbo/) (steps 4–5) —
-configuration and a static/syntax-checked builder for a Linux AOSP/LineageOS
-builder. The kit is checked statically only (29/29 checks, `aapt2`
-compile/link + permission policy); `build-gsi.sh` is only `bash -n`, help,
+1–2), and the Stage 7b source-tree integration kit, one-pass Linux builder
+script and offline release signing workflow added under
+[`vendor-orbo/`](vendor-orbo/) (steps 4–6) — configuration, an offline
+PKCS12/ECDSA signing setup (private keys outside the repo) and a
+static/syntax-checked builder for a Linux AOSP/LineageOS builder. The kit is
+checked statically plus locally signed release builds (29/29 checks for debug
+and release APKs, `aapt2` compile/link + permission policy, signer certificate
+matching the keystore); `build-gsi.sh` is only `bash -n`, help,
 argument-exit, LF and executable-bit checked and has never been run on Linux.
 The Stage 7a toolkit — layer scripts and the 7a runbook — lives in the sibling
 public repo [`orbo-os`](https://github.com/jojin1709/orbo-os) and is verified
@@ -42,7 +45,7 @@ Never claim a GSI works without flashing it and booting it.
 | 7-D2 | Prebuilt GSI variant for 7a (arm64; A/B vs A-only; dynamic partitions / vndklite as the device requires) | **Open** — depends on 7-D1 |
 | 7-D3 | Linux builder machine or explicitly accepted cloud builder (≥32 GB RAM, ≥400 GB free disk; see below) for 7b | **Open** — ECOSYSTEM #4 |
 | 7-D4 | Orbo integration for 7b: prebuilt signed APKs vs built from source | Deferred until 7a passes |
-| 7-D5 | Production signing key for OS-image manifests (Installer v1 takes an explicit `--pubkey`; tests use a throwaway key) | Open — Store/OS key ceremony pending |
+| 7-D5 | Production signing key for OS-image manifests (Installer v1 takes an explicit `--pubkey`; tests use a throwaway key) | Open — Store/OS key ceremony/custody pending; local offline helper + development public key exist, not production |
 | 7-D6 | Dialer/Messages default-role obligations review before declaring them default-capable | Open — ECOSYSTEM #3; 7a only records current behaviour |
 
 ## Why a full build wants ≥32 GB RAM and ≥400 GB disk
@@ -120,21 +123,26 @@ device still has to run the runbook.
 3. Sign it with the offline key (never in the repo):
    ```powershell
    java tools/catalog/CatalogTool.java sign --catalog <manifest.json> `
-       --key <key.der> --out <manifest.json>.sig
+       --key E:\dev\orbo-keys\orbo-os-private.pem --out <manifest.json>.sig
    ```
-   Use a throwaway validation key for 7a; the production key is decision
-   7-D5. `--pubkey` accepts the DER/PEM/base64/SEC1 public key file.
+   `os/vendor-orbo/init-release-keys.ps1` creates the ECDSA P-256 keypair
+   under `E:\dev\orbo-keys\` (and copies only the public key to
+   `os/vendor-orbo/keys/orbo-os-public.pem`). `CatalogTool` accepts
+   unencrypted PKCS#8 PEM or DER private keys. Use a throwaway/development key
+   for 7a; production key custody is decision 7-D5. `--pubkey` accepts the
+   DER/PEM/base64/SEC1 public key file.
 4. Pre-flight check (no device access):
    ```powershell
    java os/OrboOsManifest.java check --manifest <manifest.json> `
-       --sig <manifest.json>.sig --pubkey <key.pub> --image <system.img> `
-       --product <fastboot product> --installer <orbo-installer.exe>
+       --sig <manifest.json>.sig --pubkey E:\dev\orbo-keys\orbo-os-public.pem `
+       --image <system.img> --product <fastboot product> `
+       --installer <orbo-installer.exe>
    ```
 5. Flash, type `FLASH` (or pass `--yes` after reading the plan), boot, and
    run the matrix:
    ```powershell
    orbo-installer flash --image <system.img> --manifest <manifest.json> `
-       --sig <manifest.json>.sig --pubkey <key.pub> `
+       --sig <manifest.json>.sig --pubkey E:\dev\orbo-keys\orbo-os-public.pem `
        [--serial <serial>] [--reboot]
    ```
 
@@ -213,13 +221,27 @@ the main repo (not yet a standalone git project) and is documented in
   `Gallery2`, `Music`, `Trebuchet` (names checked against LineageOS 22.2
   manifest/snippets; confirm with `repo manifest` on the target branch).
 - `pack-apks.ps1` — builds the eight Gradle modules (`:app`, `:notes`,
-  `:files`, `:gallery`, `:dialer`, `:messages`, `:store`, `:link`), copies
-  them to `prebuilts/apk/Orbo*.apk` (git-ignored; no APKs/keys in git), runs
-  `aapt2 dump permissions` on all eight (fails unless `INTERNET` is present
-  only on Store and Link and each app's `android.*` permission set matches
-  policy), checks `zipalign`/`apksigner`/stored JNI libs, validates the BP/MK/
-  XML/local-manifest statically and compile+links both overlays in isolation
-  with `aapt2` against the SDK `android.jar`.
+  `:files`, `:gallery`, `:dialer`, `:messages`, `:store`, `:link`) for the
+  selected variant (debug default; release is signed only when
+  `ORBO_KEYSTORE_PATH` and `ORBO_KEYSTORE_PASS` are both set, otherwise
+  unsigned), copies them to `prebuilts/apk/Orbo*.apk` (git-ignored; no
+  APKs/private keys in git), runs `aapt2 dump permissions` on all eight (fails
+  unless `INTERNET` is present only on Store and Link and each app's
+  `android.*` permission set matches policy), checks `zipalign`/`apksigner`/
+  stored JNI libs, validates the BP/MK/XML/local-manifest statically and
+  compile+links both overlays in isolation with `aapt2` against the SDK
+  `android.jar`.
+- `init-release-keys.ps1` + `keys/orbo-os-public.pem` — offline release signing
+  helper: creates `E:\dev\orbo-keys\orbo-release.p12` (PKCS12, alias
+  `orbo-release`, RSA 4096, SHA256withRSA, 10000 days; password from
+  `ORBO_KEYSTORE_PASS` or secure prompt, never stored) and an ECDSA P-256
+  `orbo-os-private.pem` / `orbo-os-public.pem` pair via `CatalogTool genkey`,
+  copies only the public key into the kit and prints its SPKI SHA-256
+  fingerprint. Root `.gitignore` blocks private key/keystore patterns; private
+  keys stay outside `E:\orbo` and `E:\dev\orbo-os`. Root `build.gradle.kts`
+  applies release signing to all 8 application modules only when both env vars
+  are set (debug/unsigned fallback otherwise); `CatalogTool` accepts PKCS#8 PEM
+  or DER keys.
 - `build-gsi.sh` — one-pass Ubuntu 22.04/24.04 (Debian warns) x86_64 builder:
   preflight checks Linux x86_64, disk (fails below 250 GiB free, warns below
   400 GiB), RAM (fails below 15 GiB `MemTotal` ~16 GB VM, warns below 30 GiB
@@ -242,10 +264,10 @@ the main repo (not yet a standalone git project) and is documented in
   `--jobs`, `--pubkey`, `--privkey`, `--skip-sync` (plus optional manifest/
   product overrides). **Static/syntax-checked only; never executed on Linux.**
 - `README.md` — integration steps for the Linux builder (including
-  `build-gsi.sh` flags, steps and static-only status), decisions, caveats
-  (`targetName`/overlayable and OverlayConfig static-overlay caveats, stored
-  dex if `PRODUCT_UNCOMPRESS_PRIV_APPS_DEX := true`, debug vs release-signed
-  APKs) and the honest not-verified list.
+  `build-gsi.sh` flags, steps and static-only status), offline release signing
+  workflow, decisions, caveats (`targetName`/overlayable and OverlayConfig
+  static-overlay caveats, stored dex if `PRODUCT_UNCOMPRESS_PRIV_APPS_DEX :=
+  true`, debug vs release-signed APKs) and the honest not-verified list.
 
 ## Internet
 
@@ -257,6 +279,9 @@ the main repo (not yet a standalone git project) and is documented in
   checks.
 - **Build (7b):** `repo sync` and toolchain downloads need internet — a
   declared dev-machine input, not shipped behaviour.
+- **Release signing:** fully offline (JDK `keytool`, local ECDSA P-256 keys,
+  Gradle/`apksigner`, `CatalogTool`, `orbo-installer`); no CA, paid service or
+  network access is needed.
 
 ## Validation kit (`os/`)
 
@@ -330,10 +355,20 @@ with the production key.
    `orbo-installer` verify/flash commands). Static checks only: `bash -n`,
    `--help`, invalid argument exits (2), LF line endings, git mode 100755;
    **never executed on Linux, no image built/signed/flashed**.
-6. 7a execution when an unlocked spare device exists: unlock (user), restore
+6. ✅ Offline release signing helper `os/vendor-orbo/init-release-keys.ps1` +
+   committed development public key `keys/orbo-os-public.pem` + conditional
+   Gradle release signing via `ORBO_KEYSTORE_PATH`/`ORBO_KEYSTORE_PASS`.
+   Private keys live only in `E:\dev\orbo-keys\`. Verified locally on
+   Windows/offline: `pack-apks.ps1 -Variant release -Offline` built and staged
+   8 release-signed APKs and passed 29/29 checks; `apksigner verify` signer
+   cert matches the keystore; `aapt2 dump permissions` passes; `CatalogTool`
+   PEM sign + `OrboOsManifest check` + `orbo-installer verify` pass; unset-env
+   release fallback stays unsigned and debug builds cleanly. Local development
+   keys, not production.
+7. 7a execution when an unlocked spare device exists: unlock (user), restore
    package ready, manifest, `check`, `flash`, boot, matrix, rollback; record
    results.
-7. 7b once 7a passes and a builder exists: run `build-gsi.sh` on a Linux
+8. 7b once 7a passes and a builder exists: run `build-gsi.sh` on a Linux
    builder, stage release-signed APKs, build, sign with the offline production
    key, publish, boot, re-validate.
 
@@ -362,6 +397,27 @@ MK/XML/local-manifest static checks pass. The warning is the privileged
 launcher's compressed `.dex` entries (only a problem if a product sets
 `PRODUCT_UNCOMPRESS_PRIV_APPS_DEX := true`).
 
+**Verified (2026-12-30, Windows dev machine, offline):** `init-release-keys.ps1`
+created `E:\dev\orbo-keys\orbo-release.p12` (PKCS12, alias `orbo-release`,
+RSA 4096, SHA256withRSA, 10000 days; `keytool -list` exit 0) plus ECDSA P-256
+`orbo-os-private.pem`/`orbo-os-public.pem` (Java `KeyPairGenerator` via
+`CatalogTool genkey`), copied the public key to
+`os/vendor-orbo/keys/orbo-os-public.pem` (SPKI SHA-256 fingerprint
+`AA:42:6C:F0:8E:AB:97:12:75:F0:95:EA:F8:AB:4F:0C:8A:A3:A2:A9:65:BF:E7:27:25:C6:EC:AD:14:E1:E5:5E`),
+refused overwrite without `-Force`, and refused a non-interactive run without
+`ORBO_KEYSTORE_PASS`. Gradle release signing via env vars built signed release
+APKs; with neither env var `:app:assembleRelease --offline` produced only
+`app-release-unsigned.apk`, `:app:assembleDebug --offline` succeeded, and one
+env var alone failed configuration clearly. `pack-apks.ps1 -Variant release
+-Offline` passed 29/29 checks with 1 warning (launcher 2 compressed `.dex`);
+all 8 staged release APKs pass `apksigner verify --verbose --print-certs`
+(cert SHA-256
+`DB:04:91:E8:58:F7:8A:CD:F9:87:9D:5C:09:CC:D3:B4:57:07:BF:ED:E3:07:3E:5E:76:3C:F9:15:1A:AD:50:0C`,
+equal to the keystore certificate; v2 scheme) and `aapt2 dump permissions`.
+Manifest round-trip with the generated PEM keys passed: `CatalogTool sign`,
+`OrboOsManifest gen`/`check`, `orbo-installer verify` (exit 0). These are
+local development keys, not the production key ceremony.
+
 **Verified (2026-12-30, static only):** `os/vendor-orbo/build-gsi.sh` passes
 `bash -n` under Git Bash 5.3.20 on Windows, `--help` exits 0, invalid
 `--target`/`--jobs`, unknown option and missing option value exit 2, the file
@@ -372,8 +428,8 @@ with it.
 
 **Not verified (do not claim):** any GSI boot or flash, any real `fastboot`
 interaction, unlock/rollback, fastbootd/dynamic partitions, A/B slots, Orbo
-apps running on a GSI/LineageOS, the production signing key, public HTTPS
-hosting, any OS build. Soong has not parsed `vendor-orbo/Android.bp`, no
+apps running on a GSI/LineageOS, the production signing key ceremony/custody,
+public HTTPS hosting, any OS build. Soong has not parsed `vendor-orbo/Android.bp`, no
 LineageOS/AOSP tree has compiled the layer, the RROs have never been enabled
 or mapped at runtime, no default Home role or app override has been observed
 on a built image, and no Quick Settings theming is implemented or seen live.

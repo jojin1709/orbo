@@ -10,3 +10,13 @@ captures/
 .cxx/
 test-shots/
 target/
+
+# Private signing material stays outside this repository (E:\dev\orbo-keys).
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.key
+*-private.pem
+*-private.der
+orbo-keys/

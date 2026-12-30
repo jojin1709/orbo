@@ -117,11 +117,12 @@ Options:
   --target TARGET       Lunch combo <product>-<release>-<variant>
                         (default: aosp_arm64-trunk_staging-userdebug).
   --jobs N, -j N        Parallel jobs (default: nproc; env ORBO_JOBS).
-  --pubkey FILE         ECDSA P-256 public key file used in the printed
-                        orbo-installer verify/flash commands.
-  --privkey FILE        Sign the generated manifest with CatalogTool.java.
-                        Omit to leave the manifest unsigned and print the exact
-                        signing command. Keep keys offline; never in git/repo.
+  --pubkey FILE         ECDSA P-256 public key file (PEM/DER/base64/SEC1)
+                        used in the printed orbo-installer verify/flash commands.
+  --privkey FILE        Sign the generated manifest with CatalogTool.java
+                        using an unencrypted PKCS#8 ECDSA P-256 key (PEM or
+                        DER). Omit to leave the manifest unsigned and print the
+                        exact signing command. Keep keys offline; never in git/repo.
   --skip-sync           Reuse an existing synced tree in --work-dir; skip
                         repo init/sync (still installs manifest, kit, inherit
                         line and builds).
@@ -681,7 +682,7 @@ print_next_steps() {
     printf 'Signature:     %s\n' "$SIG"
   else
     printf '\nManifest is unsigned. Sign it offline with the Orbo key (never commit keys):\n'
-    printf '  java %s sign --catalog %s --key <path-to-offline-private-key.der> --out %s\n' "$q_key_tool" "$q_manifest" "$q_sig"
+    printf '  java %s sign --catalog %s --key <path-to-offline-private-key.pem> --out %s\n' "$q_key_tool" "$q_manifest" "$q_sig"
   fi
   printf '\nVerify the image and manifest before touching a device:\n'
   printf '  orbo-installer verify --manifest %s --sig %s --pubkey %s --image %s\n' "$q_manifest" "$q_sig" "$q_pub" "$q_image"

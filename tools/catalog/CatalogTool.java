@@ -25,11 +25,14 @@ import java.util.stream.Stream;
 /**
  * Orbo Store signed-catalog tooling (Java 17, stdlib only).
  *
+ * Keys may be raw DER or unencrypted PKCS#8 PEM (genkey writes PEM when the
+ * output filename ends in .pem, otherwise raw DER).
+ *
  * Usage:
- *   java tools/catalog/CatalogTool.java genkey <private.der> <public.der>
+ *   java tools/catalog/CatalogTool.java genkey <private.der|.pem> <public.der|.pem>
  *   java tools/catalog/CatalogTool.java build --apks <dir> --base-url <url>
- *        --key <private.der> --out <dir>
- *   java tools/catalog/CatalogTool.java sign --catalog <file> --key <private.der>
+ *        --key <private.der|.pem> --out <dir>
+ *   java tools/catalog/CatalogTool.java sign --catalog <file> --key <private.der|.pem>
  *        --out <sig-file>
  *   java tools/catalog/CatalogTool.java verify --catalog <file> --sig <sig-file>
  *        --pub <public.der>
@@ -87,14 +90,50 @@ public final class CatalogTool {
         KeyPairGenerator gen = KeyPairGenerator.getInstance("EC");
         gen.initialize(new ECGenParameterSpec("secp256r1"), new SecureRandom());
         KeyPair pair = gen.generateKeyPair();
-        Files.createDirectories(privateOut.toAbsolutePath().getParent());
-        Files.createDirectories(publicOut.toAbsolutePath().getParent());
-        Files.write(privateOut, pair.getPrivate().getEncoded());
-        Files.write(publicOut, pair.getPublic().getEncoded());
+        writeKey(privateOut, pair.getPrivate().getEncoded(), "PRIVATE KEY");
+        writeKey(publicOut, pair.getPublic().getEncoded(), "PUBLIC KEY");
     }
 
-    private static PrivateKey privateKey(byte[] der) throws Exception {
-        return KeyFactory.getInstance("EC").generatePrivate(new PKCS8EncodedKeySpec(der));
+    private static void writeKey(Path out, byte[] der, String pemLabel) throws IOException {
+        Files.createDirectories(out.toAbsolutePath().getParent());
+        if (out.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".pem")) {
+            String body = Base64.getMimeEncoder(64, new byte[]{'\n'}).encodeToString(der);
+            String pem = "-----BEGIN " + pemLabel + "-----\n" + body
+                    + "\n-----END " + pemLabel + "-----\n";
+            Files.writeString(out, pem, StandardCharsets.US_ASCII);
+        } else {
+            Files.write(out, der);
+        }
+    }
+
+    private static byte[] privateKeyBytes(Path path) throws IOException {
+        byte[] raw = Files.readAllBytes(path);
+        String text = new String(raw, StandardCharsets.ISO_8859_1);
+        if (text.startsWith("\u00ef\u00bb\u00bf")) {
+            text = text.substring(3);
+        }
+        String trimmed = text.trim();
+        if (trimmed.startsWith("-----BEGIN EC PRIVATE KEY-----")) {
+            throw new IOException("SEC1 EC private keys are not supported; use an unencrypted PKCS#8 PEM or DER key: " + path);
+        }
+        if (!trimmed.startsWith("-----BEGIN PRIVATE KEY-----")) {
+            return raw;
+        }
+        int end = trimmed.indexOf("-----END PRIVATE KEY-----");
+        if (end < 0) {
+            throw new IOException("PKCS#8 PEM private key has no END line: " + path);
+        }
+        String body = trimmed.substring("-----BEGIN PRIVATE KEY-----".length(), end)
+                .replaceAll("\\s+", "");
+        try {
+            return Base64.getDecoder().decode(body);
+        } catch (IllegalArgumentException e) {
+            throw new IOException("PKCS#8 PEM private key is not valid base64: " + path, e);
+        }
+    }
+
+    private static PrivateKey privateKey(byte[] keyBytes) throws Exception {
+        return KeyFactory.getInstance("EC").generatePrivate(new PKCS8EncodedKeySpec(keyBytes));
     }
 
     private static PublicKey publicKey(byte[] der) throws Exception {
@@ -116,7 +155,7 @@ public final class CatalogTool {
     private static void build(String[] args) throws Exception {
         Path apksDir = Path.of(arg(args, "--apks"));
         String baseUrl = arg(args, "--base-url").replaceAll("/+$", "");
-        PrivateKey key = privateKey(Files.readAllBytes(Path.of(arg(args, "--key"))));
+        PrivateKey key = privateKey(privateKeyBytes(Path.of(arg(args, "--key"))));
         Path outDir = Path.of(arg(args, "--out"));
         Files.createDirectories(outDir);
 
@@ -175,7 +214,7 @@ public final class CatalogTool {
 
     private static void sign(String[] args) throws Exception {
         Path catalog = Path.of(arg(args, "--catalog"));
-        PrivateKey key = privateKey(Files.readAllBytes(Path.of(arg(args, "--key"))));
+        PrivateKey key = privateKey(privateKeyBytes(Path.of(arg(args, "--key"))));
         Path out = Path.of(arg(args, "--out"));
         byte[] sig = signBytes(Files.readAllBytes(catalog), key);
         Files.createDirectories(out.toAbsolutePath().getParent());

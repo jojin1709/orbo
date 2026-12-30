@@ -1,14 +1,15 @@
 # Orbo OS Stage 7b - `vendor/orbo` integration kit
 
-**Status (2026-12-30): source-tree configuration plus a static-only Linux
-builder script.** This directory is the AOSP/LineageOS overlay layer for
-Stage 7b: the eight Orbo apps as prebuilt imports, a GSI product makefile
-snippet, two static theme RROs, a sample local manifest and a one-pass
-Ubuntu/Debian builder (`build-gsi.sh`). **Nothing here has been compiled by
-Soong, built into an image, flashed or booted, and no Quick Settings theme has
-been seen live.** `build-gsi.sh` has only been syntax/usage/line-ending checked
-on Windows (never executed on Linux). The remaining verification is static
-plus `aapt2` checks on the Windows dev machine (see
+**Status (2026-12-30): source-tree configuration, static-only Linux builder
+script and offline release signing workflow.** This directory is the
+AOSP/LineageOS overlay layer for Stage 7b: the eight Orbo apps as prebuilt
+imports, a GSI product makefile snippet, two static theme RROs, a sample local
+manifest, a one-pass Ubuntu/Debian builder (`build-gsi.sh`) and an offline
+release key helper (`init-release-keys.ps1`). **Nothing here has been compiled
+by Soong, built into an image, flashed or booted, and no Quick Settings theme
+has been seen live.** `build-gsi.sh` has only been syntax/usage/line-ending
+checked on Windows (never executed on Linux). The remaining verification is
+static, `aapt2` and signed-release checks on the Windows dev machine (see
 [Verification](#verification)).
 
 The kit lives in the main [`orbo`](https://github.com/jojin1709/orbo)
@@ -36,6 +37,8 @@ os/vendor-orbo/
     res/values/strings.xml           overlay label
   local_manifests/orbo_treble.xml    sample local manifest (vendor/orbo project + 4 remove-project)
   pack-apks.ps1                      build/stage APKs + privacy and static validation
+  init-release-keys.ps1              creates offline release keys in E:\dev\orbo-keys (private keys never in git)
+  keys/orbo-os-public.pem            public ECDSA P-256 key copied from E:\dev\orbo-keys (safe to commit)
   build-gsi.sh                       one-pass Linux GSI builder + manifest/sign wrapper (static only)
   prebuilts/apk/.gitkeep             APKs are generated here and git-ignored
   .gitignore                         ignores prebuilts/apk/*.apk
@@ -55,17 +58,41 @@ powershell -NoProfile -ExecutionPolicy Bypass -File E:\orbo\os\vendor-orbo\pack-
 `-SkipBuild` reuses the Gradle debug APK outputs, copies them to
 `prebuilts/apk/`, then validates. `-CheckOnly` validates the already staged
 APKs without building or copying. Without either switch the script builds all
-eight modules first (`:app:assembleDebug :notes:assembleDebug :files:assembleDebug
-:gallery:assembleDebug :dialer:assembleDebug :messages:assembleDebug
-:store:assembleDebug :link:assembleDebug`) and then stages and validates.
-`-Variant release` requires already-signed `*-release.apk` outputs (there is no
-release signing config in the Gradle project yet; keys stay offline).
+eight debug modules first (`:app:assembleDebug :notes:assembleDebug
+:files:assembleDebug :gallery:assembleDebug :dialer:assembleDebug
+:messages:assembleDebug :store:assembleDebug :link:assembleDebug`) and then
+stages and validates. `-Variant release` uses the optional offline release
+signing config (see [Offline release signing](#offline-release-signing)): with
+`ORBO_KEYSTORE_PATH` and `ORBO_KEYSTORE_PASS` set it builds and stages signed
+`*-release.apk` outputs. With both variables unset, release builds stay
+unsigned (so CI/contributors can still compile) and `-Variant release` refuses
+to stage a `*-release-unsigned.apk`.
 
-**Result:** 29/29 checks pass, 1 warning (privileged launcher has compressed
-`.dex` entries - see [APK packaging caveats](#apk-packaging-caveats)). The
-default path was also run (`pack-apks.ps1 -Offline`): Gradle reported
+**Debug result:** 29/29 checks pass, 1 warning (privileged launcher has
+compressed `.dex` entries - see [APK packaging caveats](#apk-packaging-caveats)).
+The default path was also run (`pack-apks.ps1 -Offline`): Gradle reported
 `BUILD SUCCESSFUL` (tasks up-to-date at the time), re-staged all 8 APKs and
 returned the same 29/29 result.
+
+**Release signing result (2026-12-30, offline on Windows):**
+`init-release-keys.ps1` created `E:\dev\orbo-keys\orbo-release.p12`
+(PKCS12, alias `orbo-release`, RSA 4096, SHA256withRSA, 10000 days) plus the
+ECDSA P-256 `orbo-os-private.pem` / `orbo-os-public.pem` pair and copied only
+the public key to `os/vendor-orbo/keys/orbo-os-public.pem` (SPKI SHA-256
+`AA:42:6C:F0:8E:AB:97:12:75:F0:95:EA:F8:AB:4F:0C:8A:A3:A2:A9:65:BF:E7:27:25:C6:EC:AD:14:E1:E5:5E`).
+`pack-apks.ps1 -Variant release -Offline` (with `ORBO_KEYSTORE_PATH` and
+`ORBO_KEYSTORE_PASS` set in the process) built all 8 modules, staged the 8
+`*-release.apk` outputs and returned 29/29 checks, 1 warning (the launcher now
+has 2 compressed `.dex` entries). All 8 staged APKs pass `apksigner verify
+--verbose --print-certs` (v2 scheme; certificate SHA-256
+`DB:04:91:E8:58:F7:8A:CD:F9:87:9D:5C:09:CC:D3:B4:57:07:BF:ED:E3:07:3E:5E:76:3C:F9:15:1A:AD:50:0C`,
+matching the keystore) and `aapt2 dump permissions`. A manifest round-trip with
+the generated PEM keys also passed: `CatalogTool sign`, `OrboOsManifest gen`
+and `check`, and `orbo-installer verify` (all exit 0).
+With the env vars unset, `:app:assembleRelease --offline` produced
+`app-release-unsigned.apk`, `:app:assembleDebug --offline` succeeded, and
+setting only one env var fails with an explicit message. These are local
+development keys, not the production key ceremony.
 
 ### `build-gsi.sh` static checks (Windows Git Bash only)
 
@@ -132,6 +159,82 @@ other than Store and Link.
   `LineageOS/android_packages_apps_Gallery2`, `platform/packages/apps/Music`,
   `LineageOS/android_packages_apps_Trebuchet`.
 
+## Offline release signing (free, no network)
+
+Everything needed is free and already local: JDK `keytool`/`java`, Gradle,
+Android build-tools (`apksigner`, `zipalign`, `aapt2`), `CatalogTool.java` and
+`orbo-installer`. No CA, paid signing service or network access is required.
+
+### Keys (strictly outside the repository)
+
+`init-release-keys.ps1` writes only under `E:\dev\orbo-keys\` (never inside
+`E:\orbo` or `E:\dev\orbo-os`):
+
+| File | Contents | Commit? |
+| :--- | :--- | :--- |
+| `E:\dev\orbo-keys\orbo-release.p12` | PKCS12 keystore, alias `orbo-release`, RSA 4096, SHA256withRSA, validity 10000 days (APK signing) | **No** |
+| `E:\dev\orbo-keys\orbo-os-private.pem` | ECDSA P-256 PKCS#8 private key (`BEGIN PRIVATE KEY`, manifest signing via `CatalogTool`) | **No** |
+| `E:\dev\orbo-keys\orbo-os-public.pem` | ECDSA P-256 SPKI public key (`BEGIN PUBLIC KEY`, `orbo-installer --pubkey`) | Public copy only |
+| `os/vendor-orbo/keys/orbo-os-public.pem` | Public key copy made by the script | Yes |
+
+The root `.gitignore` defensively ignores `*.jks`, `*.keystore`, `*.p12`,
+`*.pfx`, `*.key`, `*-private.pem`, `*-private.der` and `orbo-keys/`.
+
+Create the keys:
+
+```powershell
+# Either set a password for the current process (or CI secret store), or omit it
+# and the script prompts twice with Read-Host -AsSecureString:
+$env:ORBO_KEYSTORE_PASS = '<choose a password, min 6 chars - never commit it>'
+powershell -NoProfile -ExecutionPolicy Bypass -File E:\orbo\os\vendor-orbo\init-release-keys.ps1
+```
+
+- The ECDSA keypair is generated with Java `KeyPairGenerator` (`secp256r1`) via
+  `CatalogTool genkey ... .pem`; the script copies only `orbo-os-public.pem`
+  into `os/vendor-orbo/keys/` and prints its SPKI DER SHA-256 fingerprint.
+- The password is never written, printed or passed as a command-line value:
+  `keytool` reads it through `-storepass:env ORBO_KEYSTORE_PASS`.
+- Existing key files are never overwritten without `-Force`; rotation with
+  `-Force` changes the signing identity and breaks update/signature continuity
+  for anything signed with the old keys.
+
+### Build and stage signed release APKs
+
+```powershell
+$env:ORBO_KEYSTORE_PATH = 'E:\dev\orbo-keys\orbo-release.p12'
+$env:ORBO_KEYSTORE_PASS = '<your password>'
+powershell -NoProfile -ExecutionPolicy Bypass -File E:\orbo\os\vendor-orbo\pack-apks.ps1 -Variant release -Offline
+```
+
+- The root `build.gradle.kts` applies a release signing config to every
+  `com.android.application` module only when **both** env vars are set.
+  Defaults: alias `orbo-release` (override with optional `ORBO_KEY_ALIAS`),
+  key password = keystore password (override with optional `ORBO_KEY_PASSWORD`).
+- With **neither** variable set, release builds stay unsigned (compile/CI
+  friendly) and debug builds keep the standard debug signing config. With only
+  one variable set, Gradle fails configuration with an explicit message.
+  `pack-apks.ps1 -Variant release` refuses a `*-release-unsigned.apk` instead
+  of staging it.
+- `-Offline` uses the local Gradle cache; if a dependency is missing on a new
+  machine, run the Gradle dependency warm-up once with network (not a signing
+  requirement).
+
+Manifest signing and verification with the same keypair:
+
+```powershell
+java tools/catalog/CatalogTool.java sign --catalog <manifest.json> `
+    --key E:\dev\orbo-keys\orbo-os-private.pem --out <manifest.json>.sig
+orbo-installer verify --manifest <manifest.json> --sig <manifest.json>.sig `
+    --pubkey E:\orbo\os\vendor-orbo\keys\orbo-os-public.pem --image <system.img>
+```
+
+`CatalogTool` accepts unencrypted PKCS#8 PEM or raw DER (`genkey` writes PEM
+when the output name ends in `.pem`, otherwise DER); `orbo-installer --pubkey`
+accepts the SPKI PEM in `orbo-os-public.pem`. `build-gsi.sh --pubkey ...`
+`--privkey ...` can use the same public/private files. The generated local
+keys are development keys; replace the committed public key during the
+production key ceremony.
+
 ## Using the kit on the Linux builder (Stage 7b)
 
 None of these steps has been run on an AOSP/LineageOS tree here. The one-pass
@@ -153,9 +256,9 @@ bash os/vendor-orbo/build-gsi.sh \
   --branch lineage-22.2 \
   --target aosp_arm64-trunk_staging-userdebug \
   --jobs "$(nproc)" \
-  --pubkey /path/to/orbo-public.der
+  --pubkey /path/to/orbo-os-public.pem
 # optional, signs orbo-os.json -> orbo-os.json.sig:
-#   --privkey /path/to/orbo-private.der
+#   --privkey /path/to/orbo-os-private.pem
 ```
 
 Without `--privkey` the manifest is left unsigned and the exact
@@ -170,8 +273,8 @@ Flags (run `build-gsi.sh --help` for the full list):
 | `--branch BRANCH` | Manifest branch; default `lineage-22.2` (`ORBO_BRANCH`). |
 | `--target TARGET` | Three-part lunch combo `<product>-<release>-<variant>`; default `aosp_arm64-trunk_staging-userdebug` (`ORBO_TARGET`). |
 | `--jobs N`, `-j N` | Parallel jobs; default `nproc` (`ORBO_JOBS`). |
-| `--pubkey FILE` | ECDSA P-256 public key file placed in the printed `orbo-installer verify`/`flash` commands. |
-| `--privkey FILE` | Sign `orbo-os.json` with `CatalogTool.java sign`. Omit for an unsigned manifest plus the exact signing command. |
+| `--pubkey FILE` | ECDSA P-256 public key file (PEM/DER/base64/SEC1) placed in the printed `orbo-installer verify`/`flash` commands. |
+| `--privkey FILE` | Sign `orbo-os.json` with `CatalogTool.java sign` using an unencrypted PKCS#8 ECDSA P-256 key (PEM or DER). Omit for an unsigned manifest plus the exact signing command. |
 | `--skip-sync` | Reuse a tree already synced in `--work-dir`: skip `repo init`/`repo sync`, but still reinstall the local manifest (if `.repo` exists), copy the kit, inject the inherit line, build and package. |
 | `--manifest-url`, `--product-mk`, `--out-dir`, `--name`, `--version`, `--product`, `--image-url`, `--notes` | Optional overrides: manifest repo (default `https://github.com/LineageOS/android.git`), target product makefile, output directory (default `<work-dir>/orbo-out`), manifest name/version (default `Orbo OS GSI` / `1.0`), fastboot product allowlist (repeatable; omit for a generic image), image URL and notes. |
 
@@ -235,13 +338,14 @@ images; a release GSI needs release-signed APKs.
    Check the four `remove-project` names with `repo manifest` on the chosen
    branch before syncing; `repo` fails on unknown `remove-project` entries.
 2. **Stage the APKs.** Run `pack-apks.ps1` (debug builds for validation, or
-   signed release APKs for a release image) and copy
+   `-Variant release -Offline` with `ORBO_KEYSTORE_PATH`/`ORBO_KEYSTORE_PASS`
+   set after `init-release-keys.ps1` for release-signed APKs) and copy
    `os/vendor-orbo/prebuilts/apk/Orbo*.apk` into
-   `vendor/orbo/prebuilts/apk/` in the tree. **APKs, keys and keystores are
-   never committed.** `presigned: true` keeps each APK's existing signature,
-   so the APK variant and signing key must match the image's trust policy
-   (a release GSI needs release-signed APKs; debug-signed APKs are only for
-   local validation builds).
+   `vendor/orbo/prebuilts/apk/` in the tree. **APKs, private keys and
+   keystores are never committed.** `presigned: true` keeps each APK's
+   existing signature, so the APK variant and signing key must match the
+   image's trust policy (a release GSI needs release-signed APKs; debug-signed
+   APKs are only for local validation builds).
 3. **Inherit `orbo_gsi.mk`** from the GSI product makefile, after the stock
    product include, e.g.:
    ```makefile
@@ -357,15 +461,18 @@ Caveats that need a booted build to settle:
 - Soong's `check_prebuilt_presigned_apk.py` (run when `preprocessed: true`)
   requires `zipalign -c -p 4`, uncompressed `lib/*.so`, and - only when the
   product sets `PRODUCT_UNCOMPRESS_PRIV_APPS_DEX := true` - uncompressed `.dex`
-  for privileged apps. Current Gradle debug APKs pass alignment and stored JNI
-  checks, but `OrboLauncher.apk` has compressed `.dex` entries (minSdk 26
-  default packaging). `pack-apks.ps1` reports this as a warning. If the chosen
+  for privileged apps. Both debug and release Gradle APKs pass alignment and
+  stored JNI checks, but `OrboLauncher.apk` has compressed `.dex` entries
+  (10 in the debug build, 2 in the release build; minSdk 26 default packaging).
+  `pack-apks.ps1` reports this as a warning. If the chosen
   product enables `PRODUCT_UNCOMPRESS_PRIV_APPS_DEX`, either store dex
   uncompressed in the launcher APK (Gradle packaging option / minSdk 28
   build) or leave that product flag off; untested here.
-- The Gradle project has no release signing config. `-Variant release` fails
-  with a clear message until signed `*-release.apk` outputs exist. Do not
-  commit keys.
+- Release signing is optional via `ORBO_KEYSTORE_PATH` / `ORBO_KEYSTORE_PASS`
+  (see [Offline release signing](#offline-release-signing)). With the variables
+  unset, release outputs are unsigned and `-Variant release` fails with a clear
+  message instead of staging a `*-release-unsigned.apk`. Do not commit private
+  keys or keystores; only the public key is tracked.
 
 ### `PRODUCT_ARTIFACT_PATH_REQUIREMENT_ALLOWED_LIST`
 
@@ -403,8 +510,10 @@ stock bloat and must be confirmed with `repo manifest` on the target branch.
   replacement are all untested at runtime.
 - No Quick Settings restyle (tiles, glyphs, layout, font, Material dynamic
   palette) is implemented here.
-- Release-signed APKs, the production key ceremony and public image hosting
-  are still pending.
+- The production key ceremony (secure key custody/backup and replacing the
+  committed development public key) and public image hosting are still
+  pending. Release APKs built with the local keys are development artifacts,
+  not production-signed releases.
 - `build-gsi.sh` has never been executed on Linux and no GSI has been built
   with it: `repo init`/`repo sync`, `lunch`, Soong, `m systemimage`,
   `OrboOsManifest gen`, `CatalogTool sign` and the printed `orbo-installer`
