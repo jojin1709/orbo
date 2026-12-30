@@ -6,17 +6,19 @@ preinstalled (Launcher as default Home, core apps present), updatable through
 the Store/Installer path.
 
 **Status (2026-12-30):** PLAN written, validation kit built + tested (steps
-1–2), and the Stage 7b source-tree integration kit added under
-[`vendor-orbo/`](vendor-orbo/) (step 4) — configuration for a Linux
-AOSP/LineageOS builder, checked statically only (29/29 checks, `aapt2`
-compile/link + permission policy). The Stage 7a toolkit — layer scripts and
-the 7a runbook — lives in the sibling public repo
-[`orbo-os`](https://github.com/jojin1709/orbo-os) and is verified on the
-emulator only (59/59 checks; no real device). **Stage 7a is blocked on open
-decision #4** (an unlockable spare test device and a chosen GSI); stage 7b
-additionally needs a Linux builder. No OS image has been built or flashed yet,
-the `vendor-orbo` layer has not been compiled by Soong or applied on a booted
-build, and nothing in Phase 7 is device-verified.
+1–2), and the Stage 7b source-tree integration kit plus a one-pass Linux
+builder script added under [`vendor-orbo/`](vendor-orbo/) (steps 4–5) —
+configuration and a static/syntax-checked builder for a Linux AOSP/LineageOS
+builder. The kit is checked statically only (29/29 checks, `aapt2`
+compile/link + permission policy); `build-gsi.sh` is only `bash -n`, help,
+argument-exit, LF and executable-bit checked and has never been run on Linux.
+The Stage 7a toolkit — layer scripts and the 7a runbook — lives in the sibling
+public repo [`orbo-os`](https://github.com/jojin1709/orbo-os) and is verified
+on the emulator only (59/59 checks; no real device). **Stage 7a is blocked on
+open decision #4** (an unlockable spare test device and a chosen GSI); stage
+7b additionally needs a Linux builder. No OS image has been built or flashed
+yet, the `vendor-orbo` layer has not been compiled by Soong or applied on a
+booted build, and nothing in Phase 7 is device-verified.
 
 ## Two stages
 
@@ -172,9 +174,10 @@ device still has to run the runbook.
 
 ### Stage 7b source-tree kit (`os/vendor-orbo/`)
 
-**Source-tree configuration only — no Soong/AOSP build, image, flash or boot
-has happened.** The kit lives in the main repo (not yet a standalone git
-project) and is documented in [`vendor-orbo/README.md`](vendor-orbo/README.md).
+**Source-tree configuration and a static-only builder script — no Soong/AOSP
+build, image, manifest signing, flash or boot has happened.** The kit lives in
+the main repo (not yet a standalone git project) and is documented in
+[`vendor-orbo/README.md`](vendor-orbo/README.md).
 
 - `Android.bp` — eight `android_app_import` modules (`OrboLauncher`,
   `OrboNotes`, `OrboFiles`, `OrboGallery`, `OrboDialer`, `OrboMessages`,
@@ -217,7 +220,29 @@ project) and is documented in [`vendor-orbo/README.md`](vendor-orbo/README.md).
   policy), checks `zipalign`/`apksigner`/stored JNI libs, validates the BP/MK/
   XML/local-manifest statically and compile+links both overlays in isolation
   with `aapt2` against the SDK `android.jar`.
-- `README.md` — integration steps for the Linux builder, decisions, caveats
+- `build-gsi.sh` — one-pass Ubuntu 22.04/24.04 (Debian warns) x86_64 builder:
+  preflight checks Linux x86_64, disk (fails below 250 GiB free, warns below
+  400 GiB), RAM (fails below 15 GiB `MemTotal` ~16 GB VM, warns below 30 GiB
+  ~32 GB), commands `git repo python3 java(17+) zip curl bc bison flex gperf`
+  plus `libncurses5` (Ubuntu 24.04 has no `libncurses5` package; accepts
+  `libncurses-dev`/`libncurses.so.6` with a warning), and all 8 staged APKs in
+  `os/vendor-orbo/prebuilts/apk/`. Syncs shallow (`repo init --depth=1 -g
+  default,-darwin,-x86,-riscv64,-notdefault`; `repo sync -c -j<jobs>
+  --force-sync --no-clone-bundle --no-tags`), copies
+  `local_manifests/orbo_treble.xml` to `.repo/local_manifests/` with only the
+  placeholder `vendor/orbo` project/remote removed from the copy, and copies
+  `os/vendor-orbo/` to `vendor/orbo/`. Finds the target `<product>.mk` (or
+  `--product-mk`) and idempotently appends `$(call inherit-product,
+  vendor/orbo/orbo_gsi.mk)`. Runs `source build/envsetup.sh`, `lunch
+  "<target>"`, `m systemimage`; computes `system.img` SHA-256 + byte size and
+  writes the `orbo-os-image/v1` manifest with `OrboOsManifest gen`; signs with
+  `CatalogTool sign` only when `--privkey` is given (otherwise prints the exact
+  signing command); prints exact `orbo-installer verify`/`flash` commands and
+  never flashes. Flags: `--work-dir`, `--orbo-dir`, `--branch`, `--target`,
+  `--jobs`, `--pubkey`, `--privkey`, `--skip-sync` (plus optional manifest/
+  product overrides). **Static/syntax-checked only; never executed on Linux.**
+- `README.md` — integration steps for the Linux builder (including
+  `build-gsi.sh` flags, steps and static-only status), decisions, caveats
   (`targetName`/overlayable and OverlayConfig static-overlay caveats, stored
   dex if `PRODUCT_UNCOMPRESS_PRIV_APPS_DEX := true`, debug vs release-signed
   APKs) and the honest not-verified list.
@@ -297,11 +322,20 @@ with the production key.
    two static RROs, sample local manifest, `pack-apks.ps1`, README) — static
    checks + `aapt2` permission/overlay checks only (29/29, 1 packaging
    warning); **not compiled by Soong or booted**. `orbo-os` links to it for 7b.
-5. 7a execution when an unlocked spare device exists: unlock (user), restore
+5. ✅ One-pass Linux GSI builder `os/vendor-orbo/build-gsi.sh` + README/PLAN
+   update (`--work-dir`, `--orbo-dir`, `--branch`, `--target`, `--jobs`,
+   `--pubkey`, `--privkey`, `--skip-sync`; preflight, shallow repo sync,
+   local manifest + `vendor/orbo` copy, idempotent inherit-product line,
+   `m systemimage`, `OrboOsManifest gen`, optional `CatalogTool sign`, exact
+   `orbo-installer` verify/flash commands). Static checks only: `bash -n`,
+   `--help`, invalid argument exits (2), LF line endings, git mode 100755;
+   **never executed on Linux, no image built/signed/flashed**.
+6. 7a execution when an unlocked spare device exists: unlock (user), restore
    package ready, manifest, `check`, `flash`, boot, matrix, rollback; record
    results.
-6. 7b once 7a passes and a builder exists: mirror `vendor-orbo` into the tree,
-   stage signed APKs, build, integrate, sign, publish, boot, re-validate.
+7. 7b once 7a passes and a builder exists: run `build-gsi.sh` on a Linux
+   builder, stage release-signed APKs, build, sign with the offline production
+   key, publish, boot, re-validate.
 
 ## Out of scope (7a / v1)
 
@@ -328,6 +362,14 @@ MK/XML/local-manifest static checks pass. The warning is the privileged
 launcher's compressed `.dex` entries (only a problem if a product sets
 `PRODUCT_UNCOMPRESS_PRIV_APPS_DEX := true`).
 
+**Verified (2026-12-30, static only):** `os/vendor-orbo/build-gsi.sh` passes
+`bash -n` under Git Bash 5.3.20 on Windows, `--help` exits 0, invalid
+`--target`/`--jobs`, unknown option and missing option value exit 2, the file
+is LF-only (0 CR bytes) and git records mode `100755`. **Not run on Linux:**
+no `repo init`/`repo sync`, `lunch`, Soong, `m systemimage`, manifest
+generation/signing, `orbo-installer` verification or flash has been executed
+with it.
+
 **Not verified (do not claim):** any GSI boot or flash, any real `fastboot`
 interaction, unlock/rollback, fastbootd/dynamic partitions, A/B slots, Orbo
 apps running on a GSI/LineageOS, the production signing key, public HTTPS
@@ -336,4 +378,5 @@ LineageOS/AOSP tree has compiled the layer, the RROs have never been enabled
 or mapped at runtime, no default Home role or app override has been observed
 on a built image, and no Quick Settings theming is implemented or seen live.
 The validation kit has not been run on a real GSI image or with the production
-public key.
+public key. `build-gsi.sh` has never been run on Linux and no image has been
+built, signed or flashed with it.
