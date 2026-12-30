@@ -210,6 +210,19 @@ missing or empty image / 201-byte name / 4,097-char notes, missing installer,
 and usage errors (exit 2). 51/51 checks passed. Not yet run on a real GSI or
 with the production key.
 
+## Proposed, not implemented (explicitly out of 7a)
+
+- **Orbo Services (Play-compatible layer, microG-style):** feasibility note
+  and staged plan in [`ORBO-SERVICES.md`](ORBO-SERVICES.md). Needs the Stage
+  7b OS build (signature spoofing + privileged system app), Google's
+  proprietary Play Store / YouTube APKs installed by the user, and changes the
+  "no GMS by default" promise; nothing implemented.
+- **Orbo System UI (Quick Settings, shade, status bar, lock screen):** the
+  Quick Settings panel is SystemUI, part of the OS image, so the launcher
+  cannot restyle it on stock Android. Design note and staged plan in
+  [`ORBO-SYSTEMUI.md`](ORBO-SYSTEMUI.md); needs the Stage 7b build; nothing
+  implemented. (An app can only add its own optional QS tiles.)
+
 ## Build steps (commit + push after each)
 
 1. ✅ This PLAN + ECOSYSTEM/README links (`09ece38`).
