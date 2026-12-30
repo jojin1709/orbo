@@ -4,11 +4,11 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Orbo Dialer mark: coral handset with an off-white orbit dot. -->
-    <path
-        android:fillColor="#FF6B57"
-        android:pathData="M34,26c-5,0 -9,4 -9,9 0,27 22,49 49,49 5,0 9,-4 9,-9V65c0,-4 -3,-8 -8,-8H65c-4,0 -7,3 -8,6l-2,5c-11,-5 -20,-14 -25,-25l5,-2c3,-1 6,-4 6,-8V35c0,-5 -4,-9 -7,-9Z" />
+    <!-- Orbo Dialer mark: off-white handset with a black orbit dot on coral. -->
     <path
         android:fillColor="#F5F3EE"
+        android:pathData="M34,26c-5,0 -9,4 -9,9 0,27 22,49 49,49 5,0 9,-4 9,-9V65c0,-4 -3,-8 -8,-8H65c-4,0 -7,3 -8,6l-2,5c-11,-5 -20,-14 -25,-25l5,-2c3,-1 6,-4 6,-8V35c0,-5 -4,-9 -7,-9Z" />
+    <path
+        android:fillColor="#000000"
         android:pathData="M72,30a7,7 0 1 0 0,14 7,7 0 1 0 0,-14Z" />
 </vector>

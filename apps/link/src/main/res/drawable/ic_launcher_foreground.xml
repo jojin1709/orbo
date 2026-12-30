@@ -4,14 +4,14 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Orbo Link mark: two interlocking coral rings (phone and PC linked directly). -->
+    <!-- Orbo Link mark: two interlocking off-white rings (phone and PC linked directly). -->
     <path
-        android:strokeColor="#FF6B57"
+        android:strokeColor="#F5F3EE"
         android:strokeWidth="8"
         android:fillColor="#00000000"
         android:pathData="M30,54a13,13 0 1,0 26,0a13,13 0 1,0 -26,0" />
     <path
-        android:strokeColor="#FF6B57"
+        android:strokeColor="#F5F3EE"
         android:strokeWidth="8"
         android:fillColor="#00000000"
         android:pathData="M52,54a13,13 0 1,0 26,0a13,13 0 1,0 -26,0" />

@@ -14,6 +14,10 @@
     <string name="search_no_results_hint">Try a different search.</string>
     <string name="search_close">Close search</string>
     <string name="search_clear">Clear search</string>
+    <string name="search_results">Results</string>
+    <string name="all_apps">All apps</string>
+    <string name="all_apps_count">%1$d apps</string>
+    <string name="search_results_count">%1$d found</string>
     <string name="greeting_name_hint">Tap the greeting to add your name</string>
     <string name="greeting_name_title">Your name</string>
     <string name="greeting_name_label">Name for the greeting (optional)</string>
@@ -23,6 +27,7 @@
     <string name="edit_greeting_name">Edit greeting name</string>
     <string name="app_dial_open_desc">Open app dial</string>
     <string name="app_dial_close_desc">Close app dial</string>
+    <string name="app_dial_dismiss_desc">Dismiss app dial</string>
     <string name="settings_open_desc">Settings</string>
     <string name="settings_back">Back</string>
     <string name="settings_theme">Theme</string>

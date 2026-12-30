@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" role="img" aria-label="Orbo Link">
-  <rect width="108" height="108" rx="16" fill="#F5F3EE"/>
-  <!-- Two interlocking coral rings: phone and PC linked directly. -->
-  <circle cx="43" cy="54" r="13" fill="none" stroke="#FF6B57" stroke-width="8"/>
-  <circle cx="65" cy="54" r="13" fill="none" stroke="#FF6B57" stroke-width="8"/>
+  <rect width="108" height="108" rx="16" fill="#FF6B57"/>
+  <!-- Two interlocking off-white rings: phone and PC linked directly. -->
+  <circle cx="43" cy="54" r="13" fill="none" stroke="#F5F3EE" stroke-width="8"/>
+  <circle cx="65" cy="54" r="13" fill="none" stroke="#F5F3EE" stroke-width="8"/>
 </svg>

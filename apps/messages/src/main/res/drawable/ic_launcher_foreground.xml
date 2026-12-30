@@ -4,14 +4,14 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Orbo Messages mark: coral speech bubble with off-white lines. -->
+    <!-- Orbo Messages mark: off-white speech bubble with coral cut-out lines on coral. -->
     <path
-        android:fillColor="#FF6B57"
+        android:fillColor="#F5F3EE"
         android:pathData="M26,30h56a8,8 0 0 1 8,8v28a8,8 0 0 1 -8,8H50L34,88V74h-8a8,8 0 0 1 -8,-8V38a8,8 0 0 1 8,-8Z" />
     <path
-        android:fillColor="#F5F3EE"
+        android:fillColor="#FF6B57"
         android:pathData="M34,48h40v6H34Z" />
     <path
-        android:fillColor="#F5F3EE"
+        android:fillColor="#FF6B57"
         android:pathData="M34,60h26v6H34Z" />
 </vector>

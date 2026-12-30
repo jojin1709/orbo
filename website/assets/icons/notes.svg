@@ -1,9 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" role="img" aria-label="Orbo Notes">
-  <rect width="108" height="108" rx="16" fill="#F5F3EE"/>
-  <!-- Coral note card with off-white lines. -->
-  <path fill="#FF6B57" d="M42,22h24a8,8 0 0 1 8,8v48a8,8 0 0 1 -8,8H42a8,8 0 0 1 -8,-8V30a8,8 0 0 1 8,-8Z"/>
-  <path fill="#F5F3EE" d="M44,40h20v5H44Z"/>
-  <path fill="#F5F3EE" d="M44,52h20v5H44Z"/>
-  <path fill="#F5F3EE" d="M44,64h14v5H44Z"/>
+  <rect width="108" height="108" rx="16" fill="#FF6B57"/>
+  <!-- Off-white note card with coral cut-out lines and a black pin. -->
+  <path fill="#F5F3EE" d="M42,22h24a8,8 0 0 1 8,8v48a8,8 0 0 1 -8,8H42a8,8 0 0 1 -8,-8V30a8,8 0 0 1 8,-8Z"/>
+  <path fill="#FF6B57" d="M44,40h20v5H44Z"/>
+  <path fill="#FF6B57" d="M44,52h20v5H44Z"/>
+  <path fill="#FF6B57" d="M44,64h14v5H44Z"/>
   <circle cx="54" cy="31" r="3" fill="#000000"/>
 </svg>

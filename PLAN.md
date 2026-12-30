@@ -1,6 +1,73 @@
 # Orbo — PLAN (v1)
 
-Status: **Steps A–H done (2026-12-26) — launcher v1 complete, emulator-verified.**
+Status: **Steps A-H done (2026-12-26) - launcher v1 complete, emulator-verified.**
+Launcher UX v2 (2026-12-30, **done - emulator-verified**, see section below):
+motion pass, swipe/drag selection, the search keyboard fix (search opens with
+NO keyboard; the keyboard appears only after the user taps the text field),
+and an icon/style refresh (new coral orbit app icon + one coral/cream icon
+family across the Orbo apps, orbit brand mark, faders Settings glyph).
+
+## Launcher UX v2 (2026-12-30)
+
+User feedback: the home looks like a box, it needs motion and swipe-to-select
+interactions, and opening search must NOT pop the keyboard until the user taps
+the field. Scope (launcher only; no new permissions, no INTERNET, no GMS):
+
+- Search keyboard: remove auto-focus when search opens. Search opens showing
+  the full A-Z list with no keyboard; tapping the field focuses it and raises
+  the keyboard. Closing search, launching an app, Home reset and Back hide it.
+- Home motion: staggered entrance (brand + greeting/date, search bar, Most Used
+  label + tiles), slow ambient coral-circle drift, gentle bob on the search-bar
+  chevron, press-scale feedback on touchables (no stock Material ripple).
+- Live swipe-up: home content lifts/fades with the finger; past the 96dp
+  threshold it opens search (slide + fade); otherwise it springs back.
+- Search screen: flat 8dp field with a coral search-glyph tile and a 2dp focus
+  border (no Material box outline), close/clear button, "All apps / Results"
+  header with count, highlighted label matches, animated list reordering, a
+  Clear action on no-results, and swipe-down on the field to close with live
+  drag feedback.
+- App dial swipe-to-select: tap or drag the coral handle to open; with the
+  dial open, drag across the arc to highlight tiles (coral ring + scale +
+  haptic tick + selected-app label) and release on a tile to launch. Tap still
+  works; handle dots animate when open; tiles pop in staggered.
+- All motion honours the system animator scale (0 = instant, no ambient
+  motion) through design-kit helpers; durations stay within 90-300 ms.
+- Tests: unit tests for dial geometry + search highlight ranges; Compose UI
+  tests on `orbo-test` for no-keyboard-on-open, keyboard-on-tap, filtering,
+  clear/close, Back order, dial tap + drag-select, swipe up/down; emulator
+  screenshots light/dark + logcat scan.
+
+Verification (2026-12-30, `orbo-test` emulator, API 36, motion enabled):
+- `:app:testDebugUnitTest`: 20/20 pass (MostUsed 3, SearchFilter 4,
+  DialGeometry 6 including `dialApps` fill/de-dupe/limit, MainScreenViewModel
+  2, SearchHighlight 5).
+- `LauncherUiTest` on `orbo-test` (Compose UI tests, motion off via
+  `LocalOrboMotionEnabled`): 10/10 pass - home content; search opens without
+  focus or IME; tapping the field focuses it and shows the IME
+  (`WindowInsetsCompat.Type.ime()`); typing filters and updates the header;
+  clear and close buttons; Back hides the keyboard first then closes search;
+  swipe-up opens search without keyboard; swipe-down on the field closes it;
+  dial tap opens + tile launch; tap outside closes; drag across the arc
+  selects and launches the drop target.
+- Manual emulator checks: swipe-up search opens with `mInputShown=false`;
+  tapping the field -> `mInputShown=true`; 1st Back hides IME, 2nd closes;
+  swipe-down on the field closes; dial handle opens, drag shows the
+  "Contacts" chip + coral ring, launching records the launch; with
+  `animator_duration_scale 0` search and dial open instantly with no drift;
+  light + dark home/search/dial screenshots; no crash in logcat for
+  `org.orbo.launcher`.
+- Icon/style refresh (2026-12-30): launcher adaptive icon is now a full coral
+  field with a cream orbit ring, black core and cream satellite (plus a
+  separate monochrome layer for themed icons; the old monochrome entry
+  pointed at the colour foreground); all 7 Orbo app icons moved to the same
+  coral-field / cream-glyph family; the home brand row uses the orbit mark;
+  the Settings button glyph is three faders (the old gear glyph read like a
+  sun/brightness icon). Website icon SVGs, docs + website launcher
+  screenshots updated; all 8 APKs rebuilt and reinstalled on `orbo-test`.
+- Not tested: real-phone touch drag (physical finger), TalkBack, rotation /
+  font-scale, and the themed-icon (monochrome) rendering on a launcher that
+  supports it.
+
 Step H: reviewer-agent pass (2 High fixed: HOME now resets navigation/search/
 dial to root via `onNewIntent`; Most-Used tiles size adaptively so 4 fit
 360dp screens), plus Medium fixes — backup disabled (`allowBackup=false`, so

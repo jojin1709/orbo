@@ -10,6 +10,9 @@ new Installer section and internet-register row on the privacy page) and
 republished. **Updated 2026-12-30** for the Stage 7a OS toolkit in the new
 public `orbo-os` repo (layer scripts + 7a runbook, emulator-verified only; no
 GSI flashed or built) on `index.html` and `roadmap.html`, and republished.
+**Updated 2026-12-30 (later):** Launcher UX v2 + icon family sync - new
+launcher screenshots, coral/cream app icon SVGs, launcher copy on `apps.html`
+and alt text on `index.html`, republished (`bd29240`).
 
 ## Decision gates (answered 2026-12-28)
 
@@ -200,6 +203,23 @@ its own.
     card. Republished to `orbo-site` (`edd2ac4`) and all 29 published files +
     404 behaviour verified byte-matched live at
     <https://jojin1709.github.io/orbo-site/>.
+11. **Launcher UX v2 + icon family sync (2026-12-30):** new launcher
+    screenshot pair (`assets/screens/launcher-light.png` /
+    `launcher-dark.png`) from the `orbo-test` emulator showing the orbit brand
+    mark, the sliders Settings button and three Most Used tiles; all eight
+    app icon SVGs (`assets/icons/*.svg`) moved to the coral-field / cream-glyph
+    family (the launcher icon adds the black orbit core and satellite);
+    `apps.html` launcher copy now describes motion, search opening with no
+    keyboard until the field is tapped, drag-to-select in the dial and the
+    icon family; `index.html` alt text updated. No layout/CSS changes.
+    Verified locally: static audit PASS (5 pages, 0 problems); 14-job
+    headless-Edge matrix over `index.html` + `apps.html` (1440/390/320,
+    light/dark, toggle, contrast; 11 audited jobs + 3 viewport shots) with no
+    overflow, no external requests, font loaded, no broken images, no small
+    controls, no overlaps, no console errors, min contrast 6.57:1; visual
+    check of the launcher row and screenshots section. Republished to
+    `orbo-site` (`bd29240`) and all 29 published files + 404 behaviour
+    verified byte-matched live at <https://jojin1709.github.io/orbo-site/>.
 
 ## Out of scope (v1)
 

@@ -4,14 +4,14 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Orbo Gallery mark: coral photo frame with off-white landscape. -->
+    <!-- Orbo Gallery mark: off-white photo frame with coral landscape on coral. -->
     <path
-        android:fillColor="#FF6B57"
+        android:fillColor="#F5F3EE"
         android:pathData="M28,30h52a6,6 0 0 1 6,6v36a6,6 0 0 1 -6,6H28a6,6 0 0 1 -6,-6V36a6,6 0 0 1 6,-6Z" />
     <path
-        android:fillColor="#F5F3EE"
+        android:fillColor="#FF6B57"
         android:pathData="M32,66l16,-18 11,12 8,-8 9,14Z" />
     <path
-        android:fillColor="#F5F3EE"
+        android:fillColor="#FF6B57"
         android:pathData="M67,40a5,5 0 1 0 0,10 5,5 0 1 0 0,-10Z" />
 </vector>
