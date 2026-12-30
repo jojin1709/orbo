@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Orbo OS Stage 7b - static SystemUI resource overlay (target:
+  com.android.systemui). One target package per RRO; framework system_* roles
+  are supplied by OrboThemeOverlay (target: android), this package only
+  overrides resources owned by SystemUI. Resource-only: no code.
+  android:targetName is omitted; AOSP main SystemUI values declare no
+  overlayable.xml for these resources. If a target branch adds one, add the
+  matching targetName and policy. See ../../README.md.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="org.orbo.overlay.systemui"
+    android:versionCode="1"
+    android:versionName="1.0">
+
+    <application
+        android:hasCode="false"
+        android:label="@string/orbo_overlay_label" />
+
+    <overlay
+        android:targetPackage="com.android.systemui"
+        android:isStatic="true"
+        android:priority="800" />
+</manifest>

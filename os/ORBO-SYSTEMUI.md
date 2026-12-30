@@ -1,8 +1,12 @@
 # Orbo System UI (Quick Settings, shade, status bar) - design + feasibility
 
-**Status (2026-12-30): design note only. Nothing here is implemented or
-verified.** Written after a request to restyle the Android Quick Settings
-panel "in our style" and to customise everything that still looks stock.
+**Status (2026-12-30): design note plus a first-pass static RRO skeleton
+(never built or booted). No Quick Settings layout, tile glyph, font, blur
+removal or live SystemUI theming is implemented or verified.** Written after a
+request to restyle the Android Quick Settings panel "in our style" and to
+customise everything that still looks stock. The only code-side piece is the
+resource-only `OrboThemeOverlay` + `OrboSystemUiOverlay` token/radius skeleton
+in [`vendor-orbo/`](vendor-orbo/) (static checks only; see its README).
 
 ## Short answer
 
@@ -62,7 +66,7 @@ Non-negotiables for this work:
 | Step | What | Needs | Verifiable now? |
 | :--- | :--- | :--- | :--- |
 | SU0 | **Token audit + SystemUI theme spec** - map every SystemUI colour/corner/font resource to Orbo tokens or "leave stock for safety"; list every glyph to redraw | Nothing new | Design only, partly doable now |
-| SU1 | **SystemUI resource overlay** - colour tokens, 8dp shapes, Manrope font, light/dark; no layout changes yet | Stage 7b source tree + Linux builder + a device/GSI that boots | No |
+| SU1 | **SystemUI resource overlay** - colour tokens, 8dp shapes, Manrope font, light/dark; no layout changes yet. First-pass static skeleton only: framework `system_*` tokens + SystemUI shell colour and 8dp radius dimens in `vendor-orbo/overlay/` (`aapt2` compile/link check; no Material dynamic palette, font, blur or layout work yet) | Stage 7b source tree + Linux builder + a device/GSI that boots | Static compile/link only, never applied |
 | SU2 | **QS panel + tiles** - original glyph set, coral active state, flat brightness slider, no blur | SU1 | No |
 | SU3 | **Status bar + shade + lock screen** - icons, notification cards, volume; accessibility + contrast review | SU1/SU2 | No |
 | SU4 | **Device pass** - screenshot matrix (light/dark, QS collapsed/expanded, edit mode, lock screen, notifications, RTL), TalkBack smoke test, contrast script, regressions | A booting Orbo OS on real hardware | No |
@@ -70,8 +74,13 @@ Non-negotiables for this work:
 
 ## Honest status
 
-- **Not implemented, not started** (except this note). On the current stock
-  Android 16 emulator the Quick Settings panel stays stock.
+- **Only the static RRO skeleton exists** (`vendor-orbo/overlay/`: framework
+  `system_*` colour tokens, `system_bar_background_opaque`, 8dp radii; checked
+  with `aapt2 compile`/`link` in isolation, **never built by Soong, enabled on
+  a device or seen live**). SU0-SU5 remain otherwise unimplemented: no QS
+  tile glyphs/states, layout, Manrope font, blur removal, lock-screen or
+  volume work, and no Material dynamic palette overrides. On the current
+  stock Android 16 emulator the Quick Settings panel stays stock.
 - **Blocked** on Stage 7b (Linux builder with >= 32 GB RAM / >= 400 GB free
   disk) and on a device to run the build - see
   [`PLAN.md`](PLAN.md) decisions 7-D1/7-D2 and

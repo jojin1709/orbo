@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Orbo light tokens mapped onto AOSP framework system_* colour resources.
+  Tokens mirror design-kit Color.kt / Theme.kt: off-white #F5F3EE background
+  and surface, black #000000 text, coral #FF6B57 accent, flat 8dp shapes.
+  Resource names checked against AOSP main frameworks/base core/res values.
+-->
+<resources>
+    <!-- Background & surface -->
+    <color name="system_background_light">#F5F3EE</color>
+    <color name="system_surface_light">#F5F3EE</color>
+    <color name="system_surface_bright_light">#F5F3EE</color>
+    <color name="system_surface_dim_light">#E3DDD3</color>
+    <color name="system_surface_container_lowest_light">#F5F3EE</color>
+    <color name="system_surface_container_low_light">#ECE8E1</color>
+    <color name="system_surface_container_light">#ECE8E1</color>
+    <color name="system_surface_container_high_light">#E7E1D8</color>
+    <color name="system_surface_container_highest_light">#E1DAD0</color>
+    <color name="system_surface_variant_light">#ECE8E1</color>
+
+    <!-- Text & outline: opaque equivalents of design-kit alpha tokens on #F5F3EE -->
+    <color name="system_on_background_light">#000000</color>
+    <color name="system_on_surface_light">#000000</color>
+    <color name="system_on_surface_variant_light">#5D5C5A</color>
+    <color name="system_outline_light">#9F9E9B</color>
+    <color name="system_outline_variant_light">#C9C7C3</color>
+
+    <!-- Accent (coral; black text on coral for contrast) -->
+    <color name="system_primary_light">#FF6B57</color>
+    <color name="system_on_primary_light">#000000</color>
+    <color name="system_primary_container_light">#FF6B57</color>
+    <color name="system_on_primary_container_light">#000000</color>
+    <color name="system_secondary_light">#000000</color>
+    <color name="system_on_secondary_light">#F5F3EE</color>
+    <color name="system_secondary_container_light">#ECE8E1</color>
+    <color name="system_on_secondary_container_light">#000000</color>
+    <color name="system_tertiary_light">#FF6B57</color>
+    <color name="system_on_tertiary_light">#000000</color>
+    <color name="system_tertiary_container_light">#ECE8E1</color>
+    <color name="system_on_tertiary_container_light">#000000</color>
+
+    <!-- Inverse roles -->
+    <color name="system_inverse_surface_light">#000000</color>
+    <color name="system_inverse_on_surface_light">#F5F3EE</color>
+    <color name="system_inverse_primary_light">#FF6B57</color>
+
+    <!-- DeviceDefault theme aliases (colorAccent etc.) -->
+    <color name="accent_device_default_light">#FF6B57</color>
+    <color name="accent_device_default">#FF6B57</color>
+    <color name="accent_primary_device_default">#FF6B57</color>
+    <color name="background_device_default_light">#F5F3EE</color>
+</resources>

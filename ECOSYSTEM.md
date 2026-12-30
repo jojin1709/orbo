@@ -541,6 +541,19 @@ of need with a working denied-state.
   loopback mode, `-Build` path, and negative cases such as wrong key,
   tampered catalog/APK, wrong serial, missing launcher).
   **No image built or flashed yet; 7a is blocked on open decision #4.**
+- **Stage 7b source-tree kit — `os/vendor-orbo/` (static only):**
+  `Android.bp` imports the eight prebuilt APKs (`presigned: true`,
+  `preprocessed: true`, launcher privileged and overriding stock launchers,
+  gallery overriding Gallery2/Glimpse, no Dialer/Messaging/DocumentsUI
+  overrides), plus `orbo_gsi.mk` (`PRODUCT_PACKAGES`, `ro.orbo.os.variant`,
+  `ro.orbo.version`), two cooperating static RROs (`OrboThemeOverlay` for
+  `android`, `OrboSystemUiOverlay` for `com.android.systemui`: `#F5F3EE` /
+  `#000000` / `#FF6B57` colour tokens + 8dp radii), a sample local manifest
+  (placeholder `vendor/orbo` project + four safe `remove-project` entries) and
+  `pack-apks.ps1` (build/stage + `aapt2` permission policy: `INTERNET` only on
+  Store and Link, plus static/overlay checks: 29/29, 1 packaging warning).
+  **No Soong/AOSP build, GSI image, boot or runtime overlay check has been
+  done; no Quick Settings theming yet.** See [`os/vendor-orbo/README.md`](os/vendor-orbo/README.md).
 
 ## 8. PC Link (local-only)
 
@@ -674,7 +687,7 @@ must not touch the network.
 | 4 | Website — built locally, published to `main`/root of the public `orbo-site` Pages repo (https://jojin1709.github.io/orbo-site/) | Release artifacts from phase 3 |
 | 5 | PC Link: USB + LAN (shipped: `apps/link` + `tools/pc-link`; emulator-verified USB/TCP, LAN verified on a real Android 13 phone over Wi-Fi; physical USB cable pending) | Phase 0 (phone UI), protocol spec |
 | 6 | Installer: `tools/installer` v1 CLI shipped (verify, fetch, catalog, devices, sideload, flash with safety gates); verified with tests + real `adb`/`curl` on emulator + fake `fastboot`; **real flashing pending** an unlocked device + a Phase 7 image | Phase 3 artifacts, phase 7 images |
-| 7 | OS: PLAN + manifest validation kit (`os/`, tested with `orbo-installer` on the test image); Stage 7a layer scripts + runbook in [`orbo-os`](https://github.com/jojin1709/orbo-os) (emulator-verified only, 59/59 checks); 7a prebuilt-GSI validation blocked on an unlockable spare device (decision #4); 7b full source build on a Linux builder | Phases 0–3 stable; §7 hardware gate |
+| 7 | OS: PLAN + manifest validation kit (`os/`, tested with `orbo-installer` on the test image); Stage 7a layer scripts + runbook in [`orbo-os`](https://github.com/jojin1709/orbo-os) (emulator-verified only, 59/59 checks); 7a prebuilt-GSI validation blocked on an unlockable spare device (decision #4); Stage 7b `os/vendor-orbo/` source-tree kit added (static/`aapt2` checks only, 29/29, never built or booted); 7b full source build on a Linux builder | Phases 0–3 stable; §7 hardware gate |
 
 ## Open decisions (gate each before building that component)
 
@@ -696,9 +709,9 @@ must not touch the network.
 4. GSI target device(s), variant, and builder machine (≥32 GB RAM, ≥400 GB
    disk, Linux) for phase 7; until then, prebuilt-GSI validation only. Stage
    7a tooling (layer scripts + runbook) is ready in
-   [`orbo-os`](https://github.com/jojin1709/orbo-os) — emulator-verified only;
-   still open: the spare unlockable device, the GSI variant, and the builder.
-   — **Open**
+   [`orbo-os`](https://github.com/jojin1709/orbo-os) — emulator-verified only —
+   and the static-only Stage 7b kit is in `os/vendor-orbo/`; still open: the
+   spare unlockable device, the GSI variant, and the builder. — **Open**
 5. ~~Orbo source licence~~ **Answered (2026-12-28):** GPL-3.0 for Orbo source
    code, CC BY 4.0 for website content — both recorded in `LICENSE` /
    `website/LICENSE`.

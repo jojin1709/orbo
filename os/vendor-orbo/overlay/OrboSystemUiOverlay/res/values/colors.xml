@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  SystemUI-owned shell colour (light). Shared system_* background/surface/
+  accent tokens come from OrboThemeOverlay (target: android).
+  First pass only: Material dynamic palette names (material_dynamic_*) and
+  Quick Settings layout/tile theming are NOT overridden here; see README.md.
+-->
+<resources>
+    <color name="system_bar_background_opaque">#F5F3EE</color>
+</resources>

@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Orbo OS Stage 7b - sample local manifest for a LineageOS/AOSP GSI tree.
+
+  Put this file in .repo/local_manifests/orbo_treble.xml and run `repo sync`.
+
+  PLACEHOLDER PROJECT: the Orbo Stage 7b kit currently lives in the main
+  orbo repository at os/vendor-orbo and has no standalone git repository yet.
+  Mirror os/vendor-orbo into a repository named `orbo-vendor` under
+  https://github.com/jojin1709/ (or point the project at your own mirror), or
+  copy the directory into vendor/orbo manually and delete the <project> line
+  below.
+
+  The <remove-project> entries only drop the standalone stock bloat apps
+  named in the Stage 7b plan (Browser2, Gallery2, Music, Trebuchet). Project
+  names below were checked against the LineageOS 22.2 default manifest and
+  snippets/lineage.xml; verify with `repo manifest` on your branch before
+  syncing, and remove any line whose project name does not exist there (repo
+  fails on unknown remove-project entries). Do not remove Dialer, Messaging or
+  DocumentsUI: v1 Orbo Dialer/Messages are non-default-role apps and Orbo
+  Files relies on the system DocumentsUI/SAF picker.
+-->
+<manifest>
+    <remote name="orbo" fetch="https://github.com/jojin1709/" />
+
+    <project path="vendor/orbo"
+        name="orbo-vendor"
+        revision="master"
+        remote="orbo" />
+
+    <remove-project name="platform/packages/apps/Browser2" />
+    <remove-project name="LineageOS/android_packages_apps_Gallery2" />
+    <remove-project name="platform/packages/apps/Music" />
+    <remove-project name="LineageOS/android_packages_apps_Trebuchet" />
+</manifest>

@@ -5,13 +5,18 @@ last phase in the build order: a LineageOS-based system image with Orbo
 preinstalled (Launcher as default Home, core apps present), updatable through
 the Store/Installer path.
 
-**Status (2026-12-30):** PLAN written and validation kit built + tested
-(steps 1–2). The Stage 7a toolkit — layer scripts and the 7a runbook — lives in
-the sibling public repo [`orbo-os`](https://github.com/jojin1709/orbo-os) and
-is verified on the emulator only (59/59 checks; no real device). **Stage 7a is
-blocked on open decision #4** (an unlockable spare test device and a chosen
-GSI); stage 7b additionally needs a Linux builder. No OS image has been built
-or flashed yet, and nothing in Phase 7 is device-verified.
+**Status (2026-12-30):** PLAN written, validation kit built + tested (steps
+1–2), and the Stage 7b source-tree integration kit added under
+[`vendor-orbo/`](vendor-orbo/) (step 4) — configuration for a Linux
+AOSP/LineageOS builder, checked statically only (29/29 checks, `aapt2`
+compile/link + permission policy). The Stage 7a toolkit — layer scripts and
+the 7a runbook — lives in the sibling public repo
+[`orbo-os`](https://github.com/jojin1709/orbo-os) and is verified on the
+emulator only (59/59 checks; no real device). **Stage 7a is blocked on open
+decision #4** (an unlockable spare test device and a chosen GSI); stage 7b
+additionally needs a Linux builder. No OS image has been built or flashed yet,
+the `vendor-orbo` layer has not been compiled by Soong or applied on a booted
+build, and nothing in Phase 7 is device-verified.
 
 ## Two stages
 
@@ -165,6 +170,58 @@ device still has to run the runbook.
   the production key; publishing over HTTPS still pending hosting/keys.
 - Re-run the full 7a matrix on the built image before claiming it works.
 
+### Stage 7b source-tree kit (`os/vendor-orbo/`)
+
+**Source-tree configuration only — no Soong/AOSP build, image, flash or boot
+has happened.** The kit lives in the main repo (not yet a standalone git
+project) and is documented in [`vendor-orbo/README.md`](vendor-orbo/README.md).
+
+- `Android.bp` — eight `android_app_import` modules (`OrboLauncher`,
+  `OrboNotes`, `OrboFiles`, `OrboGallery`, `OrboDialer`, `OrboMessages`,
+  `OrboStore`, `OrboLink`) with `presigned: true`, `preprocessed: true` and
+  `dex_preopt` disabled so Soong keeps the APK manifests/signatures untouched
+  (targetSdk 36 needs `preprocessed: true` with `presigned`). Launcher is
+  `privileged: true` and overrides `Launcher3`, `Launcher3QuickStep`,
+  `Trebuchet`; Gallery overrides `Gallery2`, `Glimpse`. No Dialer/Messaging
+  override (v1 non-default-role apps, decision 7-D6) and no DocumentsUI
+  override (Orbo Files is a SAF client and every picker depends on it). Two
+  product `runtime_resource_overlay` modules: `OrboThemeOverlay` (target
+  `android`) and `OrboSystemUiOverlay` (target `com.android.systemui`) — one
+  RRO package can target only one package, so the theme is split in two.
+- `overlay/OrboThemeOverlay/` — static (`isStatic=true`, `priority=800`)
+  framework RRO: light/dark `system_*` colours mapped to `#F5F3EE` /
+  `#000000` / `#FF6B57`, neutral surface tints from the design kit,
+  DeviceDefault accent/background aliases, 8dp framework radii (`dimens.xml`).
+- `overlay/OrboSystemUiOverlay/` — companion static SystemUI RRO:
+  `system_bar_background_opaque` (`#F5F3EE` / `#000000`) and 8dp
+  QS/notification/sheet/dialog radii. First-pass SU1 skeleton only: no
+  Material dynamic palette names, tile glyphs, layout or font overrides, and
+  no Quick Settings theming is claimed.
+- `orbo_gsi.mk` — `PRODUCT_PACKAGES` (8 apps + 2 overlays), overridable
+  `ORBO_OS_VARIANT ?= gsi` / `ORBO_VERSION ?= 1.0` feeding
+  `ro.orbo.os.variant` / `ro.orbo.version` via `PRODUCT_PROPERTY_OVERRIDES`.
+  No `PRODUCT_ARTIFACT_PATH_REQUIREMENT_ALLOWED_LIST` entries are added:
+  everything is product-partition and already covered by AOSP
+  `gsi_release.mk`'s `system/product/%` (redundant entries fail modern
+  LineageOS builds); documented for custom products.
+- `local_manifests/orbo_treble.xml` — sample local manifest with a placeholder
+  `vendor/orbo` project (mirror this kit or copy it in manually) and exactly
+  four `<remove-project>` entries for standalone bloat: `Browser2`,
+  `Gallery2`, `Music`, `Trebuchet` (names checked against LineageOS 22.2
+  manifest/snippets; confirm with `repo manifest` on the target branch).
+- `pack-apks.ps1` — builds the eight Gradle modules (`:app`, `:notes`,
+  `:files`, `:gallery`, `:dialer`, `:messages`, `:store`, `:link`), copies
+  them to `prebuilts/apk/Orbo*.apk` (git-ignored; no APKs/keys in git), runs
+  `aapt2 dump permissions` on all eight (fails unless `INTERNET` is present
+  only on Store and Link and each app's `android.*` permission set matches
+  policy), checks `zipalign`/`apksigner`/stored JNI libs, validates the BP/MK/
+  XML/local-manifest statically and compile+links both overlays in isolation
+  with `aapt2` against the SDK `android.jar`.
+- `README.md` — integration steps for the Linux builder, decisions, caveats
+  (`targetName`/overlayable and OverlayConfig static-overlay caveats, stored
+  dex if `PRODUCT_UNCOMPRESS_PRIV_APPS_DEX := true`, debug vs release-signed
+  APKs) and the honest not-verified list.
+
 ## Internet
 
 - **Runtime:** none. The OS adds no network use; updates go through
@@ -220,8 +277,11 @@ with the production key.
 - **Orbo System UI (Quick Settings, shade, status bar, lock screen):** the
   Quick Settings panel is SystemUI, part of the OS image, so the launcher
   cannot restyle it on stock Android. Design note and staged plan in
-  [`ORBO-SYSTEMUI.md`](ORBO-SYSTEMUI.md); needs the Stage 7b build; nothing
-  implemented. (An app can only add its own optional QS tiles.)
+  [`ORBO-SYSTEMUI.md`](ORBO-SYSTEMUI.md); needs the Stage 7b build. Only the
+  first-pass static resource-only RRO skeleton exists in `vendor-orbo/`
+  (colours/8dp radii, never built or booted); no QS tiles, layout, font,
+  Material dynamic palette or live SystemUI theming is implemented. (An app
+  can only add its own optional QS tiles.)
 
 ## Build steps (commit + push after each)
 
@@ -233,11 +293,15 @@ with the production key.
    (`runbook/7a-prebuilt-gsi.md`), verified on the emulator only; once
    7-D1/7-D2 are answered, add the chosen GSI upstream source + checksum and
    device-specific unlock/restore notes.
-4. 7a execution when an unlocked spare device exists: unlock (user), restore
+4. ✅ Stage 7b source-tree kit `os/vendor-orbo/` (`Android.bp`, `orbo_gsi.mk`,
+   two static RROs, sample local manifest, `pack-apks.ps1`, README) — static
+   checks + `aapt2` permission/overlay checks only (29/29, 1 packaging
+   warning); **not compiled by Soong or booted**. `orbo-os` links to it for 7b.
+5. 7a execution when an unlocked spare device exists: unlock (user), restore
    package ready, manifest, `check`, `flash`, boot, matrix, rollback; record
    results.
-5. 7b once 7a passes and a builder exists: build, integrate, sign, publish,
-   re-validate.
+6. 7b once 7a passes and a builder exists: mirror `vendor-orbo` into the tree,
+   stage signed APKs, build, integrate, sign, publish, boot, re-validate.
 
 ## Out of scope (7a / v1)
 
@@ -252,8 +316,24 @@ the 4,096-byte test image with a throwaway key — `gen` + `CatalogTool sign` +
 `check` against `orbo-installer` 1.0.0 release: 51/51 checks, including the
 negative cases above. Links/status in `ECOSYSTEM.md` and `README.md`.
 
+**Verified (2026-12-30, static only):** `os/vendor-orbo/pack-apks.ps1`
+(`-SkipBuild`, `-CheckOnly`, and the full `-Offline` Gradle build path) passed
+29/29 checks on Windows with 1 warning: `aapt2 dump permissions` confirms
+`INTERNET` only on `OrboStore` and `OrboLink` (and the expected non-INTERNET
+permission sets), `zipalign`/`apksigner`/stored JNI checks pass on all 8
+debug APKs, both RRO manifests/resources compile+link in isolation with
+`aapt2` against the SDK `android.jar` (`overlay: targetPackage='android'` and
+`'com.android.systemui'`, `priority='800'`, `isStatic='true'`), and the BP/
+MK/XML/local-manifest static checks pass. The warning is the privileged
+launcher's compressed `.dex` entries (only a problem if a product sets
+`PRODUCT_UNCOMPRESS_PRIV_APPS_DEX := true`).
+
 **Not verified (do not claim):** any GSI boot or flash, any real `fastboot`
 interaction, unlock/rollback, fastbootd/dynamic partitions, A/B slots, Orbo
 apps running on a GSI/LineageOS, the production signing key, public HTTPS
-hosting, any OS build. The kit has not been run on a real GSI image or with
-the production public key.
+hosting, any OS build. Soong has not parsed `vendor-orbo/Android.bp`, no
+LineageOS/AOSP tree has compiled the layer, the RROs have never been enabled
+or mapped at runtime, no default Home role or app override has been observed
+on a built image, and no Quick Settings theming is implemented or seen live.
+The validation kit has not been run on a real GSI image or with the production
+public key.

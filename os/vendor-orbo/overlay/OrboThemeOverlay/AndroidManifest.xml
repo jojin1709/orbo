@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Orbo OS Stage 7b - static framework resource overlay (target: android).
+  Resource-only package: no code, one target package per RRO.
+  android:targetName is intentionally omitted: these resources live in the
+  framework's own values files, and the checked AOSP main framework values
+  declare no overlayable.xml for them. If a target branch adds an overlayable
+  group covering them, add the matching android:targetName and make sure its
+  policy admits product-partition overlays. See ../../README.md.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="org.orbo.overlay.theme"
+    android:versionCode="1"
+    android:versionName="1.0">
+
+    <application
+        android:hasCode="false"
+        android:label="@string/orbo_overlay_label" />
+
+    <overlay
+        android:targetPackage="android"
+        android:isStatic="true"
+        android:priority="800" />
+</manifest>

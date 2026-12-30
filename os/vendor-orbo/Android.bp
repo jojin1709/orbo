@@ -1,0 +1,129 @@
+// Orbo OS Stage 7b - vendor/orbo integration kit.
+//
+// Source-tree configuration for a Linux AOSP/LineageOS builder. Nothing here
+// has been compiled by Soong, built into an image, or booted; see README.md.
+//
+// The APKs are not committed (no APKs or keys in git). Stage them with
+// pack-apks.ps1 into prebuilts/apk/Orbo*.apk before building the image.
+//
+// All eight imports are presigned + preprocessed so Soong copies the APKs
+// without touching their merged manifests or signatures (INTERNET stays only
+// on OrboStore and OrboLink). targetSdk >= 30 requires preprocessed: true.
+// Dex preopt is disabled for these prebuilt apps.
+
+android_app_import {
+    name: "OrboLauncher",
+    apk: "prebuilts/apk/OrboLauncher.apk",
+    presigned: true,
+    preprocessed: true,
+    privileged: true,
+    // Replaces stock launchers when their modules exist in the tree.
+    overrides: ["Launcher3", "Launcher3QuickStep", "Trebuchet"],
+    dex_preopt: {
+        enabled: false,
+    },
+}
+
+android_app_import {
+    name: "OrboNotes",
+    apk: "prebuilts/apk/OrboNotes.apk",
+    presigned: true,
+    preprocessed: true,
+    dex_preopt: {
+        enabled: false,
+    },
+}
+
+// No DocumentsUI override: Android's SAF picker/documents provider is used by
+// Orbo Files, Notes, Gallery, Store and Link (and by the rest of the system).
+// Orbo Files is a SAF client and must coexist with DocumentsUI.
+android_app_import {
+    name: "OrboFiles",
+    apk: "prebuilts/apk/OrboFiles.apk",
+    presigned: true,
+    preprocessed: true,
+    dex_preopt: {
+        enabled: false,
+    },
+}
+
+// Gallery replaces the stock gallery packages when present. Verify VIEW
+// intent handling on a booted build before relying on it as a replacement.
+android_app_import {
+    name: "OrboGallery",
+    apk: "prebuilts/apk/OrboGallery.apk",
+    presigned: true,
+    preprocessed: true,
+    overrides: ["Gallery2", "Glimpse"],
+    dex_preopt: {
+        enabled: false,
+    },
+}
+
+// No Dialer override: Orbo Dialer is a v1 non-default-role dial pad
+// (zero-call-permission ACTION_DIAL) and does not replace the system Dialer.
+android_app_import {
+    name: "OrboDialer",
+    apk: "prebuilts/apk/OrboDialer.apk",
+    presigned: true,
+    preprocessed: true,
+    dex_preopt: {
+        enabled: false,
+    },
+}
+
+// No Messaging override: Orbo Messages is a v1 non-default-role read-only SMS
+// viewer and does not replace the system SMS app.
+android_app_import {
+    name: "OrboMessages",
+    apk: "prebuilts/apk/OrboMessages.apk",
+    presigned: true,
+    preprocessed: true,
+    dex_preopt: {
+        enabled: false,
+    },
+}
+
+android_app_import {
+    name: "OrboStore",
+    apk: "prebuilts/apk/OrboStore.apk",
+    presigned: true,
+    preprocessed: true,
+    dex_preopt: {
+        enabled: false,
+    },
+}
+
+android_app_import {
+    name: "OrboLink",
+    apk: "prebuilts/apk/OrboLink.apk",
+    presigned: true,
+    preprocessed: true,
+    dex_preopt: {
+        enabled: false,
+    },
+}
+
+// An RRO package can target only one package (one android:targetPackage per
+// <overlay>), so the theme is split into two cooperating product RROs:
+//   OrboThemeOverlay     -> android (framework system_* colours + dimens)
+//   OrboSystemUiOverlay  -> com.android.systemui (SystemUI-owned colours/dimens)
+// Both are static (enabled at boot), priority 800, resource-only overlays.
+// The target's shared system_* colours are resolved by SystemUI through the
+// framework overlay; the SystemUI overlay adds only resources owned by
+// com.android.systemui. See README.md before enabling more SystemUI theming.
+runtime_resource_overlay {
+    name: "OrboThemeOverlay",
+    manifest: "overlay/OrboThemeOverlay/AndroidManifest.xml",
+    resource_dirs: ["overlay/OrboThemeOverlay/res"],
+    product_specific: true,
+    sdk_version: "current",
+}
+
+runtime_resource_overlay {
+    name: "OrboSystemUiOverlay",
+    manifest: "overlay/OrboSystemUiOverlay/AndroidManifest.xml",
+    resource_dirs: ["overlay/OrboSystemUiOverlay/res"],
+    product_specific: true,
+    sdk_version: "current",
+}

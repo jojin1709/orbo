@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Orbo radius token: 8dp for dialogs and cards. Only existing framework
+  dimens are overridden (names checked against AOSP main core/res dimens.xml).
+-->
+<resources>
+    <dimen name="dialog_corner_radius">8dp</dimen>
+    <dimen name="tooltip_corner_radius">8dp</dimen>
+    <dimen name="autofill_dialog_corner_radius">8dp</dimen>
+    <dimen name="chooser_corner_radius">8dp</dimen>
+</resources>

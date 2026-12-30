@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SystemUI-owned shell colour (dark): true black. -->
+<resources>
+    <color name="system_bar_background_opaque">#000000</color>
+</resources>
