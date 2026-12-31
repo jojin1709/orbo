@@ -11,14 +11,13 @@
   copy the directory into vendor/orbo manually and delete the <project> line
   below.
 
-  The <remove-project> entries only drop the standalone stock bloat apps
-  named in the Stage 7b plan (Browser2, Gallery2, Music, Trebuchet). Project
-  names below were checked against the LineageOS 22.2 default manifest and
-  snippets/lineage.xml; verify with `repo manifest` on your branch before
-  syncing, and remove any line whose project name does not exist there (repo
-  fails on unknown remove-project entries). Do not remove Dialer, Messaging or
-  DocumentsUI: v1 Orbo Dialer/Messages are non-default-role apps and Orbo
-  Files relies on the system DocumentsUI/SAF picker.
+  This manifest intentionally contains no <remove-project> entries. Removing
+  Trebuchet, Browser2, Gallery2 or Music caused lineage-22.2 Soong failures
+  (missing com_android_launcher3_flags_lib and Browser2 modules). Stock apps
+  are handled by vendor/orbo/Android.bp overrides instead. Do not remove
+  Dialer, Messaging or DocumentsUI either: v1 Orbo Dialer/Messages are
+  non-default-role apps and Orbo Files relies on the system DocumentsUI/SAF
+  picker.
 -->
 <manifest>
     <remote name="orbo" fetch="https://github.com/jojin1709/" />
@@ -27,9 +26,4 @@
         name="orbo-vendor"
         revision="master"
         remote="orbo" />
-
-    <remove-project name="platform/packages/apps/Browser2" />
-    <remove-project name="LineageOS/android_packages_apps_Gallery2" />
-    <remove-project name="platform/packages/apps/Music" />
-    <remove-project name="LineageOS/android_packages_apps_Trebuchet" />
 </manifest>

@@ -25,8 +25,8 @@
         PRODUCT_ARTIFACT_PATH_REQUIREMENT_ALLOWED_LIST entries.
       * Overlay manifests/resources parse and compile+link with aapt2
         against the SDK android.jar (static check, NOT a Soong/AOSP build).
-      * local_manifests/orbo_treble.xml: vendor/orbo project and only the
-        four safe remove-project entries.
+      * local_manifests/orbo_treble.xml: vendor/orbo project and no
+        remove-project entries (they broke lineage-22.2 Soong builds).
 
     Never writes to C: (dot-sources E:\dev\set-orbo-env.ps1 when present;
     verification scratch files stay under E:\dev\temp).
@@ -662,15 +662,10 @@ try {
         $projects = @($doc.SelectNodes('/manifest/project'))
         $orboProjects = @($projects | Where-Object { $_.GetAttribute('path') -eq 'vendor/orbo' })
         $removes = @($doc.SelectNodes('/manifest/remove-project') | ForEach-Object { $_.GetAttribute('name') } | Sort-Object)
-        $expectedRemoves = @(
-            'LineageOS/android_packages_apps_Gallery2',
-            'LineageOS/android_packages_apps_Trebuchet',
-            'platform/packages/apps/Browser2',
-            'platform/packages/apps/Music'
-        ) | Sort-Object
-        $ok = ($orboProjects.Count -eq 1) -and (($removes -join '|') -eq ($expectedRemoves -join '|'))
-        $detail = "projects=$($projects.Count) (vendor/orbo=$($orboProjects.Count)); remove-project=$($removes -join ', ')"
-        Add-Check 'local_manifests/orbo_treble.xml: vendor/orbo + only 4 safe remove-project entries' $ok $detail
+        $ok = ($orboProjects.Count -eq 1) -and ($removes.Count -eq 0)
+        $removeDetail = if ($removes.Count -eq 0) { '0' } else { "$($removes.Count) ($($removes -join ', '))" }
+        $detail = "projects=$($projects.Count) (vendor/orbo=$($orboProjects.Count)); remove-project=$removeDetail"
+        Add-Check 'local_manifests/orbo_treble.xml: vendor/orbo + no remove-project entries' $ok $detail
     } catch {
         Add-Check 'local_manifests/orbo_treble.xml parse' $false $_.Exception.Message
     }

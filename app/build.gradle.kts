@@ -34,6 +34,12 @@ android {
   }
 
   packaging {
+    // OrboLauncher is imported as a privileged prebuilt (presigned/preprocessed).
+    // Soong rejects privileged APKs with compressed .dex entries, so store dex
+    // uncompressed natively in Gradle builds (supported with minSdk 26 / AGP 9).
+    dex {
+      useLegacyPackaging = false
+    }
     resources {
       excludes += "/META-INF/{AL2.0,LGPL2.1}"
     }

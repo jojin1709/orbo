@@ -1,8 +1,9 @@
 # Orbo System UI (Quick Settings, shade, status bar) - design + feasibility
 
-**Status (2026-12-30): design note plus a first-pass static RRO skeleton
-(never built or booted). No Quick Settings layout, tile glyph, font, blur
-removal or live SystemUI theming is implemented or verified.** Written after a
+**Status (2026-12-31): design note plus a first-pass static RRO skeleton
+(included in the built+verified v1-alpha image, never booted). No Quick
+Settings layout, tile glyph, font, blur removal or live SystemUI theming is
+implemented or verified.** Written after a
 request to restyle the Android Quick Settings panel "in our style" and to
 customise everything that still looks stock. The only code-side piece is the
 resource-only `OrboThemeOverlay` + `OrboSystemUiOverlay` token/radius skeleton
@@ -76,13 +77,14 @@ Non-negotiables for this work:
 
 - **Only the static RRO skeleton exists** (`vendor-orbo/overlay/`: framework
   `system_*` colour tokens, `system_bar_background_opaque`, 8dp radii; checked
-  with `aapt2 compile`/`link` in isolation, **never built by Soong, enabled on
-  a device or seen live**). SU0-SU5 remain otherwise unimplemented: no QS
+  with `aapt2 compile`/`link` in isolation and built into the v1-alpha GSI,
+  **never booted, enabled on a device or seen live**). SU0-SU5 remain
+  otherwise unimplemented: no QS
   tile glyphs/states, layout, Manrope font, blur removal, lock-screen or
   volume work, and no Material dynamic palette overrides. On the current
   stock Android 16 emulator the Quick Settings panel stays stock.
-- **Blocked** on Stage 7b (Linux builder with >= 32 GB RAM / >= 400 GB free
-  disk) and on a device to run the build - see
+- **Blocked** on a booted v1-alpha/device pass (the first Stage 7b image was
+  built on Azure) - see
   [`PLAN.md`](PLAN.md) decisions 7-D1/7-D2 and
   [`orbo-os`](https://github.com/jojin1709/orbo-os).
 - An app-level Quick Settings tile (SU5) is the only piece that could be

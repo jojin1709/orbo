@@ -1,15 +1,22 @@
 # Orbo OS Stage 7b - `vendor/orbo` integration kit
 
-**Status (2026-12-30): source-tree configuration, static-only Linux builder
-script and offline release signing workflow.** This directory is the
-AOSP/LineageOS overlay layer for Stage 7b: the eight Orbo apps as prebuilt
-imports, a GSI product makefile snippet, two static theme RROs, a sample local
-manifest, a one-pass Ubuntu/Debian builder (`build-gsi.sh`) and an offline
-release key helper (`init-release-keys.ps1`). **Nothing here has been compiled
-by Soong, built into an image, flashed or booted, and no Quick Settings theme
-has been seen live.** `build-gsi.sh` has only been syntax/usage/line-ending
-checked on Windows (never executed on Linux). The remaining verification is
-static, `aapt2` and signed-release checks on the Windows dev machine (see
+**Status (2026-12-31): first real LineageOS 22.2 (`lineage_gsi_arm64`) GSI
+built and cryptographically verified — not flashed or booted.** This
+directory is the AOSP/LineageOS overlay layer for Stage 7b: the eight Orbo
+apps as prebuilt imports, a GSI product makefile snippet, two static theme
+RROs, a sample local manifest, a one-pass Ubuntu/Debian builder
+(`build-gsi.sh`) and an offline release key helper (`init-release-keys.ps1`).
+The first v1-alpha `system.img` (2,454,011,904 bytes, SHA-256
+`9f3d0a9872aea65f64ef4790ea8a66115ef8c881990e07661609c7d70c0025e8`) was built
+on a temporary Azure Ubuntu 24.04 VM from `lineage-22.2` target
+`lineage_gsi_arm64-trunk_staging-userdebug`; its offline-signed `orbo-os.json`
+passed `orbo-installer verify` (exit 0). Four real-build fixes are backported
+here (launcher dex stored uncompressed, no broken `remove-project` entries,
+`lineage_gsi_arm64` target/product-mk defaults + `git-lfs` preflight, 200 GiB
+`--skip-sync` disk gate). **No image has been flashed or booted, and no Quick
+Settings theme has been seen live.** The revised `build-gsi.sh` itself is
+`bash -n`/usage/line-ending checked only on Windows; Windows static, `aapt2`
+and signed-release checks pass 29/29 with 0 warnings (see
 [Verification](#verification)).
 
 The kit lives in the main [`orbo`](https://github.com/jojin1709/orbo)
@@ -35,11 +42,11 @@ os/vendor-orbo/
     res/values-night/colors.xml      dark SystemUI shell colour (#000000)
     res/values/dimens.xml            8dp QS/notification/sheet/dialog radii
     res/values/strings.xml           overlay label
-  local_manifests/orbo_treble.xml    sample local manifest (vendor/orbo project + 4 remove-project)
+  local_manifests/orbo_treble.xml    sample local manifest (vendor/orbo project, no remove-project)
   pack-apks.ps1                      build/stage APKs + privacy and static validation
   init-release-keys.ps1              creates offline release keys in E:\dev\orbo-keys (private keys never in git)
   keys/orbo-os-public.pem            public ECDSA P-256 key copied from E:\dev\orbo-keys (safe to commit)
-  build-gsi.sh                       one-pass Linux GSI builder + manifest/sign wrapper (static only)
+  build-gsi.sh                       one-pass Linux GSI builder + manifest/sign wrapper (real-build fixes backported)
   prebuilts/apk/.gitkeep             APKs are generated here and git-ignored
   .gitignore                         ignores prebuilts/apk/*.apk
   README.md                          this file
@@ -68,11 +75,21 @@ signing config (see [Offline release signing](#offline-release-signing)): with
 unsigned (so CI/contributors can still compile) and `-Variant release` refuses
 to stage a `*-release-unsigned.apk`.
 
-**Debug result:** 29/29 checks pass, 1 warning (privileged launcher has
-compressed `.dex` entries - see [APK packaging caveats](#apk-packaging-caveats)).
-The default path was also run (`pack-apks.ps1 -Offline`): Gradle reported
-`BUILD SUCCESSFUL` (tasks up-to-date at the time), re-staged all 8 APKs and
-returned the same 29/29 result.
+**Result after the dex-packaging fix (2026-12-31, release, offline on
+Windows):** `pack-apks.ps1 -Variant release -Offline` rebuilt and staged all
+8 APKs and returned **29/29 checks passed, 0 failed, 0 warnings**. The
+privileged launcher's `classes.dex` and `classes2.dex` are stored
+uncompressed (`compressed == uncompressed length`); all 8 APKs keep the
+release certificate matching the keystore and pass `apksigner verify`.
+`pack-apks.ps1 -Variant release -CheckOnly` confirms the same summary.
+
+**Earlier debug result (2026-12-30):** 29/29 checks passed with 1 warning
+(privileged launcher had compressed `.dex` entries before the
+`packaging.dex.useLegacyPackaging = false` fix - see
+[APK packaging caveats](#apk-packaging-caveats)). The default path was also
+run (`pack-apks.ps1 -Offline`): Gradle reported `BUILD SUCCESSFUL` (tasks
+up-to-date at the time), re-staged all 8 APKs and returned the same 29/29
+result.
 
 **Release signing result (2026-12-30, offline on Windows):**
 `init-release-keys.ps1` created `E:\dev\orbo-keys\orbo-release.p12`
@@ -82,8 +99,9 @@ the public key to `os/vendor-orbo/keys/orbo-os-public.pem` (SPKI SHA-256
 `AA:42:6C:F0:8E:AB:97:12:75:F0:95:EA:F8:AB:4F:0C:8A:A3:A2:A9:65:BF:E7:27:25:C6:EC:AD:14:E1:E5:5E`).
 `pack-apks.ps1 -Variant release -Offline` (with `ORBO_KEYSTORE_PATH` and
 `ORBO_KEYSTORE_PASS` set in the process) built all 8 modules, staged the 8
-`*-release.apk` outputs and returned 29/29 checks, 1 warning (the launcher now
-has 2 compressed `.dex` entries). All 8 staged APKs pass `apksigner verify
+`*-release.apk` outputs and returned 29/29 checks, 1 warning (the launcher
+had 2 compressed `.dex` entries; fixed on 2026-12-31 - see the result
+above). All 8 staged APKs pass `apksigner verify
 --verbose --print-certs` (v2 scheme; certificate SHA-256
 `DB:04:91:E8:58:F7:8A:CD:F9:87:9D:5C:09:CC:D3:B4:57:07:BF:ED:E3:07:3E:5E:76:3C:F9:15:1A:AD:50:0C`,
 matching the keystore) and `aapt2 dump permissions`. A manifest round-trip with
@@ -94,21 +112,45 @@ With the env vars unset, `:app:assembleRelease --offline` produced
 setting only one env var fails with an explicit message. These are local
 development keys, not the production key ceremony.
 
+### Real v1-alpha GSI build (2026-12-31, Azure Ubuntu 24.04)
+
+The first actual LineageOS build ran on a temporary Azure Ubuntu 24.04 VM
+from `lineage-22.2`, target `lineage_gsi_arm64-trunk_staging-userdebug`,
+using release-signed Orbo APKs. It exposed four issues that are now fixed in
+this repo:
+
+- `OrboLauncher` (privileged prebuilt) had compressed `.dex` entries, which
+  Soong rejects; `app/build.gradle.kts` now sets `packaging.dex.useLegacyPackaging = false`.
+- The four `remove-project` entries broke `lineage-22.2` Soong builds
+  (missing `com_android_launcher3_flags_lib` and `Browser2` modules); they
+  were removed from `local_manifests/orbo_treble.xml`.
+- `git-lfs` was missing, leaving 130-byte LFS pointer files for
+  `external/chromium-webview`; it is now a preflight requirement.
+- Incremental resumes need `--skip-sync` to pass a lower disk gate; the
+  fresh-sync gate stays 250 GiB and `--skip-sync` lowers it to 200 GiB.
+
+Built image: `system.img` **2,454,011,904 bytes**, SHA-256
+`9f3d0a9872aea65f64ef4790ea8a66115ef8c881990e07661609c7d70c0025e8`.
+`CatalogTool sign` with the local offline ECDSA P-256 key produced
+`orbo-os.json.sig`; `orbo-installer verify --manifest ... --sig ... --pubkey
+os/vendor-orbo/keys/orbo-os-public.pem --image .../system.img` exited 0 with
+`Manifest signature OK` and `Image OK`. **The image has not been flashed or
+booted on hardware or an emulator.** The keys are local development keys,
+not a production ceremony; image/manifest files stay outside git.
+
 ### `build-gsi.sh` static checks (Windows Git Bash only)
 
-`build-gsi.sh` was checked on 2026-12-30 from Git Bash 5.3.20 on Windows (temp
-files under `E:\dev\temp`):
+The revised script (real-build fixes backported) was checked on 2026-12-31
+from Git Bash on Windows:
 
 - `bash -n os/vendor-orbo/build-gsi.sh` exits 0;
-- `build-gsi.sh --help` exits 0 and prints usage;
-- invalid `--target`, invalid `--jobs`, an unknown option and a missing option
-  value each exit 2 before touching any build state;
+- `build-gsi.sh --help` exits 0 and prints usage with the new defaults,
+  `git-lfs` and the 200 GiB `--skip-sync` gate;
 - the file is LF-only (0 CR bytes) and git records it as mode `100755`.
 
-This is static validation only. **The script has never been executed on Linux:
-no `repo init`/`repo sync`, `lunch`, Soong build, `m systemimage`, manifest
-generation or signing has been run through it, and it has never flashed a
-device.** `pack-apks.ps1` was not changed and still reports 29/29.
+This is static validation of the revised script. The v1-alpha image was
+built on Azure with these fixes, but **this revised script itself has not
+been run end-to-end on Linux**, and it never flashes a device.
 
 ### `aapt2 dump permissions` result (only Store and Link have `INTERNET`)
 
@@ -154,10 +196,9 @@ other than Store and Link.
   `ro.orbo.os.variant=$(ORBO_OS_VARIANT)` (default `gsi`) and
   `ro.orbo.version=$(ORBO_VERSION)` (default `1.0`), and has no active
   `PRODUCT_ARTIFACT_PATH_REQUIREMENT_ALLOWED_LIST` entries.
-- `local_manifests/orbo_treble.xml` has the `vendor/orbo` project and exactly
-  four `remove-project` entries: `platform/packages/apps/Browser2`,
-  `LineageOS/android_packages_apps_Gallery2`, `platform/packages/apps/Music`,
-  `LineageOS/android_packages_apps_Trebuchet`.
+- `local_manifests/orbo_treble.xml` has the `vendor/orbo` project and **no**
+  `remove-project` entries (removing Trebuchet/Browser2/Gallery2/Music broke
+  `lineage-22.2` Soong builds).
 
 ## Offline release signing (free, no network)
 
@@ -237,14 +278,18 @@ production key ceremony.
 
 ## Using the kit on the Linux builder (Stage 7b)
 
-None of these steps has been run on an AOSP/LineageOS tree here. The one-pass
-script [`build-gsi.sh`](#one-pass-builder-build-gsish-static-only) automates
-manual steps 1, 3 and 4 below (including copying the already-staged APKs) and
-adds SHA-256/size manifest packaging plus optional signing; manual step 2
-(staging the APKs) is still a prerequisite. The manual steps are kept for
-reference and troubleshooting.
+The first real LineageOS 22.2 build (v1-alpha) ran on a temporary Azure
+Ubuntu 24.04 VM; see [Real v1-alpha GSI build](#real-v1-alpha-gsi-build-2026-12-31-azure-ubuntu-2404).
+The one-pass script
+[`build-gsi.sh`](#one-pass-builder-build-gsish-real-build-fixes-backported)
+has the four fixes backported from that build and automates manual steps 1,
+3 and 4 below (including copying the already-staged APKs) and adds
+SHA-256/size manifest packaging plus optional signing; manual step 2
+(staging the APKs) is still a prerequisite. The revised script itself has
+only been static-checked; the manual steps are kept for reference and
+troubleshooting.
 
-### One-pass builder: `build-gsi.sh` (static only)
+### One-pass builder: `build-gsi.sh` (real-build fixes backported)
 
 Run on an Ubuntu 22.04/24.04 x86_64 host with the eight APKs already staged in
 `os/vendor-orbo/prebuilts/apk/` (see manual step 2 below):
@@ -254,7 +299,7 @@ bash os/vendor-orbo/build-gsi.sh \
   --work-dir "$HOME/orbo-os-build" \
   --orbo-dir "$PWD" \
   --branch lineage-22.2 \
-  --target aosp_arm64-trunk_staging-userdebug \
+  --target lineage_gsi_arm64-trunk_staging-userdebug \
   --jobs "$(nproc)" \
   --pubkey /path/to/orbo-os-public.pem
 # optional, signs orbo-os.json -> orbo-os.json.sig:
@@ -271,34 +316,36 @@ Flags (run `build-gsi.sh --help` for the full list):
 | `--work-dir DIR` | Build tree and output root; default `$HOME/orbo-os-build` (`ORBO_WORK_DIR`); created if missing. |
 | `--orbo-dir DIR` | Main orbo checkout holding `os/vendor-orbo`, `os/OrboOsManifest.java` and `tools/catalog/CatalogTool.java`; default the checkout the script lives in (`ORBO_DIR`). |
 | `--branch BRANCH` | Manifest branch; default `lineage-22.2` (`ORBO_BRANCH`). |
-| `--target TARGET` | Three-part lunch combo `<product>-<release>-<variant>`; default `aosp_arm64-trunk_staging-userdebug` (`ORBO_TARGET`). |
+| `--target TARGET` | Three-part lunch combo `<product>-<release>-<variant>`; default `lineage_gsi_arm64-trunk_staging-userdebug` (`ORBO_TARGET`). |
 | `--jobs N`, `-j N` | Parallel jobs; default `nproc` (`ORBO_JOBS`). |
 | `--pubkey FILE` | ECDSA P-256 public key file (PEM/DER/base64/SEC1) placed in the printed `orbo-installer verify`/`flash` commands. |
 | `--privkey FILE` | Sign `orbo-os.json` with `CatalogTool.java sign` using an unencrypted PKCS#8 ECDSA P-256 key (PEM or DER). Omit for an unsigned manifest plus the exact signing command. |
-| `--skip-sync` | Reuse a tree already synced in `--work-dir`: skip `repo init`/`repo sync`, but still reinstall the local manifest (if `.repo` exists), copy the kit, inject the inherit line, build and package. |
-| `--manifest-url`, `--product-mk`, `--out-dir`, `--name`, `--version`, `--product`, `--image-url`, `--notes` | Optional overrides: manifest repo (default `https://github.com/LineageOS/android.git`), target product makefile, output directory (default `<work-dir>/orbo-out`), manifest name/version (default `Orbo OS GSI` / `1.0`), fastboot product allowlist (repeatable; omit for a generic image), image URL and notes. |
+| `--skip-sync` | Reuse a tree already synced in `--work-dir`: skip `repo init`/`repo sync` (lowers the free-disk gate from 250 GiB to 200 GiB), but still reinstall the local manifest (if `.repo` exists), copy the kit, inject the inherit line, build and package. |
+| `--manifest-url`, `--product-mk`, `--out-dir`, `--name`, `--version`, `--product`, `--image-url`, `--notes` | Optional overrides: manifest repo (default `https://github.com/LineageOS/android.git`), target product makefile (default `vendor/lineage/build/target/product/lineage_gsi_arm64.mk`, env `ORBO_PRODUCT_MK`), output directory (default `<work-dir>/orbo-out`), manifest name/version (default `Orbo OS GSI` / `1.0`), fastboot product allowlist (repeatable; omit for a generic image), image URL and notes. |
 
 What it does:
 
 1. **Preflight (fails early):** Linux x86_64 (warns if not Ubuntu 22.04/24.04);
-   free disk on `--work-dir` - fails below 250 GiB, warns below 400 GiB; RAM -
-   fails below 15 GiB `MemTotal` (~16 GB VM), warns below 30 GiB (~32 GB);
-   commands `git repo python3 java zip curl bc bison flex gperf` with Java 17
-   or newer; `libncurses5` (Ubuntu 24.04 does not package `libncurses5`, so
-   `libncurses-dev` or `libncurses.so.6` is accepted there with a warning); and
-   all 8 staged APKs present in `<orbo-dir>/os/vendor-orbo/prebuilts/apk/`.
+   free disk on `--work-dir` - fails below 250 GiB (200 GiB with
+   `--skip-sync`), warns below 400 GiB; RAM - fails below 15 GiB `MemTotal`
+   (~16 GB VM), warns below 30 GiB (~32 GB); commands `git repo python3 java
+   zip curl bc bison flex gperf git-lfs` with Java 17 or newer; `libncurses5`
+   (Ubuntu 24.04 does not package `libncurses5`, so `libncurses-dev` or
+   `libncurses.so.6` is accepted there with a warning); and all 8 staged APKs
+   present in `<orbo-dir>/os/vendor-orbo/prebuilts/apk/`.
 2. **Sync:** runs `repo init -u <manifest-url> -b <branch> --depth=1 -g
    default,-darwin,-x86,-riscv64,-notdefault`, copies
    `local_manifests/orbo_treble.xml` to
    `.repo/local_manifests/orbo_treble.xml` and removes only the placeholder
-   `vendor/orbo` `<project>` (and its unused `orbo` remote) from that copy,
-   keeping the four `remove-project` entries; then runs `repo sync -c
+   `vendor/orbo` `<project>` (and its unused `orbo` remote) from that copy
+   (the manifest has no `remove-project` entries); then runs `repo sync -c
    -j<jobs> --force-sync --no-clone-bundle --no-tags`.
 3. **Install kit:** copies `os/vendor-orbo/` (including the staged APKs) to
    `vendor/orbo/` in the tree.
-4. **Inherit line:** locates `<product>.mk` (parsed from `--target`, preferring
-   the candidate that defines `PRODUCT_NAME := <product>`; fails with the
-   candidate list if still ambiguous, or use `--product-mk`) and appends
+4. **Inherit line:** resolves the target product makefile (`--product-mk` /
+   `ORBO_PRODUCT_MK`, default
+   `vendor/lineage/build/target/product/lineage_gsi_arm64.mk`) under
+   `--work-dir` and appends
    `$(call inherit-product, vendor/orbo/orbo_gsi.mk)` once. Re-runs detect the
    line and leave the file unchanged.
 5. **Build:** `source build/envsetup.sh`, `lunch "<target>"`, `m
@@ -319,14 +366,17 @@ What it does:
    commands. The script never runs `orbo-installer`, `fastboot` or `adb`, never
    flashes and never touches a device.
 
-Caveats: the target must be the three-part lunch combo used by lineage-22.2;
-the sample `remove-project` names were checked against lineage-22.2 (on
-another branch confirm with `repo manifest`, because `repo` fails on unknown
-remove-project entries). `--skip-sync` is the recommended way to rebuild an
-existing tree because the injected inherit line modifies the tracked product
-makefile. Manifests are never overwritten: move the old `orbo-os.json`/`.sig`
-or pass a fresh `--out-dir`. Debug-staged APKs are only for local validation
-images; a release GSI needs release-signed APKs.
+Caveats: the target must be the three-part lunch combo used by lineage-22.2
+(default `lineage_gsi_arm64-trunk_staging-userdebug`). The sample manifest
+intentionally has no `remove-project` entries because removing
+Trebuchet/Browser2/Gallery2/Music broke `lineage-22.2` Soong builds; stock
+apps are handled by `vendor/orbo/Android.bp` overrides instead. `--skip-sync`
+is the recommended way to rebuild an existing tree because the injected
+inherit line modifies the tracked product makefile and because it lowers the
+disk gate to 200 GiB for incremental resumes. Manifests are never overwritten:
+move the old `orbo-os.json`/`.sig` or pass a fresh `--out-dir`.
+Debug-staged APKs are only for local validation images; a release GSI needs
+release-signed APKs.
 
 ### Manual steps (what the script automates)
 
@@ -334,9 +384,8 @@ images; a release GSI needs release-signed APKs.
    repo named in `local_manifests/orbo_treble.xml` (the sample uses the
    placeholder `orbo-vendor` under `https://github.com/jojin1709/`), or copy
    `os/vendor-orbo/` to `vendor/orbo` in the tree and drop the `<project>`
-   line. Copy the local manifest to `.repo/local_manifests/orbo_treble.xml`.
-   Check the four `remove-project` names with `repo manifest` on the chosen
-   branch before syncing; `repo` fails on unknown `remove-project` entries.
+   line. Copy the local manifest to `.repo/local_manifests/orbo_treble.xml`;
+   it intentionally contains no `remove-project` entries.
 2. **Stage the APKs.** Run `pack-apks.ps1` (debug builds for validation, or
    `-Variant release -Offline` with `ORBO_KEYSTORE_PATH`/`ORBO_KEYSTORE_PASS`
    set after `init-release-keys.ps1` for release-signed APKs) and copy
@@ -426,10 +475,11 @@ Caveats that need a booted build to settle:
 
 - **OrboLauncher**: `privileged: true`, `overrides: ["Launcher3",
   "Launcher3QuickStep", "Trebuchet"]`. `Launcher3`/`Launcher3QuickStep` are
-  inert on a tree that does not define those modules; `Trebuchet` is removed
-  in the sample manifest. Whether Orbo Launcher is automatically the resolved
-  HOME app on first boot still has to be checked on the built image; the 7a
-  layer script sets the HOME role explicitly.
+  inert on a tree that does not define those modules; `Trebuchet` is replaced
+  by this Android.bp override rather than by a manifest `remove-project`
+  entry. Whether Orbo Launcher is automatically the resolved HOME app on
+  first boot still has to be checked on the built image; the 7a layer script
+  sets the HOME role explicitly.
 - **OrboGallery**: `overrides: ["Gallery2", "Glimpse"]` as specified for 7b.
   This removes the stock gallery packages when they are part of the product;
   check image/video `VIEW` intents and any stock app that links to them on the
@@ -459,15 +509,14 @@ Caveats that need a booted build to settle:
 ### APK packaging caveats
 
 - Soong's `check_prebuilt_presigned_apk.py` (run when `preprocessed: true`)
-  requires `zipalign -c -p 4`, uncompressed `lib/*.so`, and - only when the
-  product sets `PRODUCT_UNCOMPRESS_PRIV_APPS_DEX := true` - uncompressed `.dex`
-  for privileged apps. Both debug and release Gradle APKs pass alignment and
-  stored JNI checks, but `OrboLauncher.apk` has compressed `.dex` entries
-  (10 in the debug build, 2 in the release build; minSdk 26 default packaging).
-  `pack-apks.ps1` reports this as a warning. If the chosen
-  product enables `PRODUCT_UNCOMPRESS_PRIV_APPS_DEX`, either store dex
-  uncompressed in the launcher APK (Gradle packaging option / minSdk 28
-  build) or leave that product flag off; untested here.
+  requires `zipalign -c -p 4` and uncompressed `lib/*.so`; it also rejected
+  the privileged `OrboLauncher` with `Contains compressed dex files and is
+  privileged`. `app/build.gradle.kts` now sets
+  `packaging { dex { useLegacyPackaging = false } }` (minSdk 26 / AGP 9.0.1),
+  so both `classes.dex` and `classes2.dex` are stored uncompressed. Rebuilt
+  release APKs verified `compressed == uncompressed length` for both entries,
+  and `pack-apks.ps1` reports 29/29 with 0 warnings. This works whether or not
+  the product sets `PRODUCT_UNCOMPRESS_PRIV_APPS_DEX := true`.
 - Release signing is optional via `ORBO_KEYSTORE_PATH` / `ORBO_KEYSTORE_PASS`
   (see [Offline release signing](#offline-release-signing)). With the variables
   unset, release outputs are unsigned and `-Variant release` fails with a clear
@@ -491,32 +540,32 @@ stricter path check, add only the exact path it reports.
 copy the directory into the tree and delete the `<project>` line.
 `build-gsi.sh` copies the file into the tree and removes the placeholder
 `<project>`/`orbo` remote from its copy before syncing (it copies the kit into
-`vendor/orbo/` itself). The four `remove-project` names were checked against
-the LineageOS 22.2 default
-manifest (`packages/apps/Trebuchet`, `platform/packages/apps/Browser2`,
-`platform/packages/apps/Music`) and `snippets/lineage.xml`
-(`LineageOS/android_packages_apps_Gallery2`). They remove only standalone
-stock bloat and must be confirmed with `repo manifest` on the target branch.
+`vendor/orbo/` itself). It contains **no `remove-project` entries**: removing
+`Trebuchet`, `Browser2`, `Gallery2` or `Music` on LineageOS 22.2 caused Soong
+failures (missing `com_android_launcher3_flags_lib` and `Browser2` modules).
+Stock apps are handled by `vendor/orbo/Android.bp` overrides instead.
 
 ## Not verified (do not claim)
 
-- No Soong/Blueprint parse, AOSP/LineageOS build, GSI image, AVB signing or
-  flashing has been done. Blueprint syntax is validated only by the script's
-  static block parser and by following AOSP `android_app_import` /
-  `runtime_resource_overlay` property definitions.
-- No device has booted this layer: overlay enablement/idmap mapping,
+- **The v1-alpha GSI has not been flashed or booted on real hardware or an
+  emulator.** Image size/SHA-256 and the detached ECDSA signature over
+  `orbo-os.json` are verified (`orbo-installer verify` exit 0), but runtime
+  behavior is unverified: overlay enablement/idmap mapping,
   `targetName`/signature policy, default Home resolution, SystemUI colour and
   radius changes, dialogs, notifications, light/dark switching and app
-  replacement are all untested at runtime.
+  replacement have not been observed on a booted image.
+- No real `fastboot` flash, unlock/rollback, fastbootd/dynamic-partition or
+  A/B-slot validation has been done; AVB signing is not claimed.
 - No Quick Settings restyle (tiles, glyphs, layout, font, Material dynamic
   palette) is implemented here.
 - The production key ceremony (secure key custody/backup and replacing the
   committed development public key) and public image hosting are still
-  pending. Release APKs built with the local keys are development artifacts,
-  not production-signed releases.
-- `build-gsi.sh` has never been executed on Linux and no GSI has been built
-  with it: `repo init`/`repo sync`, `lunch`, Soong, `m systemimage`,
+  pending. Release APKs and the v1-alpha manifest were signed with local
+  development keys, not production releases.
+- The revised `build-gsi.sh` itself has not been run end-to-end on Linux: the
+  v1-alpha image was built on Azure using the backported fixes, but
+  `repo init`/`repo sync`, `lunch`, Soong, `m systemimage`,
   `OrboOsManifest gen`, `CatalogTool sign` and the printed `orbo-installer`
-  commands are all untested through the script. Only `bash -n`, `--help`,
-  argument-error exits, LF line endings and the git executable bit were checked
-  on Windows Git Bash.
+  commands have not been executed through this revised script. Only
+  `bash -n`, `--help`, argument-error exits, LF line endings and the git
+  executable bit were checked on Windows Git Bash after the changes.

@@ -3,9 +3,10 @@
 # Orbo OS Stage 7b - one-pass Linux GSI builder for a fresh Ubuntu 22.04/24.04
 # x86_64 host.
 #
-# STATUS: static/syntax-checked only. This script has NOT been executed on a
-# Linux host; no GSI/system.img has been produced, signed, flashed or booted
-# with it. See README.md for the full list of what is verified and not verified.
+# STATUS: real-build fixes backported from the first Azure Ubuntu 24.04
+# LineageOS 22.2 (lineage_gsi_arm64) build: the v1-alpha system.img was built
+# and verified with orbo-installer, but not flashed or booted. This revised
+# script itself is bash -n / LF checked only. See README.md for details.
 #
 # What it does:
 #   1. Preflight: Linux x86_64, free disk, RAM, build packages, 8 staged APKs.
@@ -33,21 +34,25 @@ ORBO_APKS=(
   OrboLink.apk
 )
 
-# Disk gate is 250 GiB free (warn below 400 GiB recommended).
+# Disk gate is 250 GiB free for a fresh sync, lowered to 200 GiB with
+# --skip-sync so incremental resumes with an existing out/ tree succeed.
+# Warn below 400 GiB recommended for a full build.
 # RAM gate is 15 GiB MemTotal (~16 GB VM; the kernel reserves part of RAM);
 # warn below 30 GiB MemTotal (~32 GB recommended for the full build).
 MIN_DISK_GIB=250
+MIN_DISK_SKIP_SYNC_GIB=200
 RECOMMENDED_DISK_GIB=400
 MIN_RAM_GIB=15
 RECOMMENDED_RAM_GIB=30
+DEFAULT_PRODUCT_MK="vendor/lineage/build/target/product/lineage_gsi_arm64.mk"
 
 WORK_DIR="${ORBO_WORK_DIR:-$HOME/orbo-os-build}"
 ORBO_DIR="${ORBO_DIR:-$DEFAULT_ORBO_DIR}"
 BRANCH="${ORBO_BRANCH:-lineage-22.2}"
-TARGET="${ORBO_TARGET:-aosp_arm64-trunk_staging-userdebug}"
+TARGET="${ORBO_TARGET:-lineage_gsi_arm64-trunk_staging-userdebug}"
 JOBS="${ORBO_JOBS:-$(nproc 2>/dev/null || getconf _NPROCESSORS_ONLN 2>/dev/null || printf '%s' 4)}"
 MANIFEST_URL="${ORBO_MANIFEST_URL:-https://github.com/LineageOS/android.git}"
-PRODUCT_MK=""
+PRODUCT_MK="${ORBO_PRODUCT_MK:-$DEFAULT_PRODUCT_MK}"
 OUT_DIR=""
 PUBKEY=""
 PRIVKEY=""
@@ -104,8 +109,9 @@ Usage: build-gsi.sh [OPTIONS]
 Build a LineageOS/AOSP GSI system.img with the Orbo layer and generate an
 orbo-os-image/v1 manifest on an Ubuntu 22.04/24.04 x86_64 host.
 
-STATUS: static/syntax-checked only - never executed on Linux yet, no image
-built/signed/flashed with it. See os/vendor-orbo/README.md.
+STATUS: real-build fixes backported from the first LineageOS 22.2
+lineage_gsi_arm64 build (v1-alpha system.img built and verified with
+orbo-installer; not flashed or booted). See os/vendor-orbo/README.md.
 
 Options:
   --work-dir DIR        Build tree and output root (default: $HOME/orbo-os-build;
@@ -115,7 +121,7 @@ Options:
                         (default: the checkout this script lives in; env ORBO_DIR).
   --branch BRANCH       Manifest branch to sync (default: lineage-22.2).
   --target TARGET       Lunch combo <product>-<release>-<variant>
-                        (default: aosp_arm64-trunk_staging-userdebug).
+                        (default: lineage_gsi_arm64-trunk_staging-userdebug).
   --jobs N, -j N        Parallel jobs (default: nproc; env ORBO_JOBS).
   --pubkey FILE         ECDSA P-256 public key file (PEM/DER/base64/SEC1)
                         used in the printed orbo-installer verify/flash commands.
@@ -129,8 +135,9 @@ Options:
   --manifest-url URL    Manifest repository (default:
                         https://github.com/LineageOS/android.git; env ORBO_MANIFEST_URL).
   --product-mk FILE     Target product makefile (absolute or relative to
-                        --work-dir). By default the script finds
-                        <product>.mk for <product> parsed from --target.
+                        --work-dir; default:
+                        vendor/lineage/build/target/product/lineage_gsi_arm64.mk;
+                        env ORBO_PRODUCT_MK).
   --out-dir DIR         Where orbo-os.json (+ .sig) goes (default:
                         <work-dir>/orbo-out). Must not already contain one.
   --name NAME           Manifest release name (default: "Orbo OS GSI").
@@ -143,18 +150,19 @@ Options:
 
 Preflight:
   - Linux x86_64; warns if the OS is not Ubuntu 22.04/24.04.
-  - Free disk on --work-dir: fails below 250 GiB, warns below 400 GiB.
+  - Free disk on --work-dir: fails below 250 GiB (200 GiB with --skip-sync),
+    warns below 400 GiB.
   - RAM: fails below 15 GiB MemTotal (~16 GB VM), warns below 30 GiB (~32 GB).
-  - Commands: git repo python3 java(17+) zip curl bc bison flex gperf and
-    libncurses5 (on Ubuntu 24.04, where libncurses5 is not packaged, accepts
-    libncurses-dev / libncurses.so.6 with a warning).
+  - Commands: git repo python3 java(17+) zip curl bc bison flex gperf git-lfs
+    and libncurses5 (on Ubuntu 24.04, where libncurses5 is not packaged,
+    accepts libncurses-dev / libncurses.so.6 with a warning).
   - All 8 Orbo APKs staged in <orbo-dir>/os/vendor-orbo/prebuilts/apk/.
 
 Steps:
   1. repo init -u URL -b BRANCH --depth=1 -g default,-darwin,-x86,-riscv64,-notdefault
   2. Copy local_manifests/orbo_treble.xml to .repo/local_manifests/ with the
-     placeholder vendor/orbo <project> removed; repo sync -c -jJOBS
-     --force-sync --no-clone-bundle --no-tags.
+     placeholder vendor/orbo <project> removed (no remove-project entries);
+     repo sync -c -jJOBS --force-sync --no-clone-bundle --no-tags.
   3. Copy os/vendor-orbo/ (including the staged APKs) to vendor/orbo/.
   4. Append $(call inherit-product, vendor/orbo/orbo_gsi.mk) to the target
      product makefile once (idempotent).
@@ -216,7 +224,7 @@ detect_os() {
 validate_config() {
   [[ -n "$BRANCH" && "$BRANCH" != *[[:space:]]* ]] || usage_error "--branch must be a non-empty branch name without spaces"
   [[ -n "$TARGET" && "$TARGET" != *[[:space:]]* ]] || usage_error "--target must be one lunch combo without spaces"
-  [[ "$TARGET" == *-*-* ]] || usage_error "--target must look like <product>-<release>-<variant> (for example aosp_arm64-trunk_staging-userdebug)"
+  [[ "$TARGET" == *-*-* ]] || usage_error "--target must look like <product>-<release>-<variant> (for example lineage_gsi_arm64-trunk_staging-userdebug)"
   [[ "$JOBS" =~ ^[1-9][0-9]*$ ]] || usage_error "--jobs must be a positive integer (got '$JOBS')"
   [[ -n "$RELEASE_NAME" ]] || usage_error "--name must not be empty"
   [[ -n "$RELEASE_VERSION" ]] || usage_error "--version must not be empty"
@@ -293,15 +301,22 @@ check_host() {
 }
 
 check_disk() {
-  local free_kb free_gib min_kb rec_kb
+  local free_kb free_gib min_disk_gib gate_note min_kb rec_kb
   free_kb="$(df -Pk -- "$WORK_DIR" | awk 'NR == 2 { print $4 }')"
   [[ "$free_kb" =~ ^[0-9]+$ ]] || die "Could not read free disk space for $WORK_DIR"
   free_gib="$(( free_kb / 1048576 ))"
-  min_kb="$(( MIN_DISK_GIB * 1048576 ))"
+  if (( SKIP_SYNC == 1 )); then
+    min_disk_gib="$MIN_DISK_SKIP_SYNC_GIB"
+    gate_note=", --skip-sync"
+  else
+    min_disk_gib="$MIN_DISK_GIB"
+    gate_note=""
+  fi
+  min_kb="$(( min_disk_gib * 1048576 ))"
   rec_kb="$(( RECOMMENDED_DISK_GIB * 1048576 ))"
-  log "Free disk on $WORK_DIR: ${free_gib} GiB (gate ${MIN_DISK_GIB} GiB; recommended ${RECOMMENDED_DISK_GIB} GiB)"
+  log "Free disk on $WORK_DIR: ${free_gib} GiB (gate ${min_disk_gib} GiB${gate_note}; recommended ${RECOMMENDED_DISK_GIB} GiB)"
   if (( free_kb < min_kb )); then
-    die "Only ${free_gib} GiB free on $WORK_DIR; at least ${MIN_DISK_GIB} GiB free is required for a LineageOS/AOSP build"
+    die "Only ${free_gib} GiB free on $WORK_DIR; at least ${min_disk_gib} GiB free is required for a LineageOS/AOSP build"
   fi
   if (( free_kb < rec_kb )); then
     warn "Only ${free_gib} GiB free; ${RECOMMENDED_DISK_GIB} GiB or more is recommended for a full build with out/"
@@ -328,7 +343,7 @@ check_packages() {
   local -a missing=()
   local -a apt_pkgs=()
   local cmd ldconfig_bin="" java_missing=0 jv="" major=""
-  for cmd in git repo python3 java zip curl bc bison flex gperf; do
+  for cmd in git repo python3 java zip curl bc bison flex gperf git-lfs; do
     if ! command -v "$cmd" >/dev/null 2>&1; then
       missing+=("$cmd")
       if [[ "$cmd" == "java" ]]; then
@@ -412,10 +427,12 @@ Notes:
     into ~/bin and make sure ~/bin is on PATH.
   - java must be JDK 17+ (used by OrboOsManifest/CatalogTool single-file launch).
   - Ubuntu 24.04 dropped libncurses5; libncurses-dev is accepted there.
+  - git-lfs is required so external/chromium-webview checks out real files
+    instead of 130-byte LFS pointers.
 EOF
     exit 1
   fi
-  log "Build packages OK: git repo python3 java(17+) zip curl bc bison flex gperf libncurses5"
+  log "Build packages OK: git repo python3 java(17+) zip curl bc bison flex gperf git-lfs libncurses5"
 }
 
 check_apks() {
@@ -455,8 +472,9 @@ install_local_manifest() {
   cp -- "$LOCAL_MANIFEST_SRC" "$dst"
   # The sample's <project path="vendor/orbo" name="orbo-vendor"> is a
   # placeholder for a standalone repo that does not exist. This script copies
-  # the kit into vendor/orbo itself, so drop only that project (and its remote)
-  # and keep the remove-project entries for the stock bloat apps.
+  # the kit into vendor/orbo itself, so drop only that project (and its remote).
+  # There are no remove-project entries: removing Trebuchet/Browser2/Gallery2/
+  # Music broke lineage-22.2 Soong builds (missing flags lib / Browser2).
   python3 - "$dst" <<'PY'
 import os
 import sys
@@ -490,7 +508,7 @@ except BaseException:
         pass
     raise
 PY
-  log "Installed local manifest: $dst (placeholder vendor/orbo project removed; stock remove-project entries kept)"
+  log "Installed local manifest: $dst (placeholder vendor/orbo project removed; no remove-project entries)"
 }
 
 copy_kit() {
@@ -522,49 +540,12 @@ prepare_tree() {
 }
 
 inject_orbo_inherit() {
-  local product_name="${TARGET%%-*}"
   local mk="$PRODUCT_MK"
-  if [[ -z "$mk" ]]; then
-    local -a candidates=()
-    mapfile -t candidates < <(
-      find "$WORK_DIR" \
-        \( -path "$WORK_DIR/.repo" -o -path "$WORK_DIR/out" \) -prune -o \
-        -type f -name "${product_name}.mk" -print 2>/dev/null |
-        while IFS= read -r p; do readlink -f -- "$p"; done |
-        sort -u
-    )
-    if (( ${#candidates[@]} == 0 )); then
-      die "Could not find the target product makefile ${product_name}.mk under $WORK_DIR; pass --product-mk <path> (relative to $WORK_DIR or absolute)"
-    elif (( ${#candidates[@]} == 1 )); then
-      mk="${candidates[0]}"
-    else
-      # Prefer the candidate that actually defines this product name.
-      local -a named=()
-      local candidate
-      for candidate in "${candidates[@]}"; do
-        if grep -Eq "^[[:space:]]*PRODUCT_NAME[[:space:]]*[:?+]?=[[:space:]]*${product_name}[[:space:]]*(#.*)?$" -- "$candidate"; then
-          named+=("$candidate")
-        fi
-      done
-      if (( ${#named[@]} == 1 )); then
-        mk="${named[0]}"
-      elif (( ${#named[@]} > 1 )); then
-        printf '[orbo][FAIL] Multiple %s.mk files define PRODUCT_NAME := %s; pass --product-mk explicitly:\n' "$product_name" "$product_name" >&2
-        printf '  %s\n' "${named[@]}" >&2
-        exit 1
-      else
-        printf '[orbo][FAIL] Multiple %s.mk candidates and none defines PRODUCT_NAME := %s; pass --product-mk explicitly:\n' "$product_name" "$product_name" >&2
-        printf '  %s\n' "${candidates[@]}" >&2
-        exit 1
-      fi
-    fi
-  else
-    if [[ "$mk" != /* ]]; then
-      mk="$WORK_DIR/$mk"
-    fi
-    [[ -f "$mk" ]] || die "--product-mk not found: $mk"
-    mk="$(readlink -f -- "$mk")"
+  if [[ "$mk" != /* ]]; then
+    mk="$WORK_DIR/$mk"
   fi
+  [[ -f "$mk" ]] || die "--product-mk not found: $mk (default: $DEFAULT_PRODUCT_MK; pass --product-mk <path>)"
+  mk="$(readlink -f -- "$mk")"
   PRODUCT_MK_RESOLVED="$mk"
   local inherit_line='$(call inherit-product, vendor/orbo/orbo_gsi.mk)'
   if grep -v '^[[:space:]]*#' -- "$mk" | grep -F -- "$inherit_line" >/dev/null; then
