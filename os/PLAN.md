@@ -7,21 +7,30 @@ the Store/Installer path.
 
 **Status (2026-12-31):** first real LineageOS 22.2 (`lineage_gsi_arm64`)
 GSI build completed on the temporary Azure Ubuntu 24.04 builder (steps 1–6
-plus the first 7b image build): the v1-alpha `system.img` is **built and
-cryptographically verified**, **not flashed or booted on real hardware or an
-emulator**. `system.img` is `2,454,011,904` bytes with SHA-256
+plus the first 7b image build): the v1-alpha `system.img` is **built,
+cryptographically verified and published as a GitHub pre-release**
+(`v1-alpha`), **not flashed or booted on real hardware**. `system.img` is
+`2,454,011,904` bytes with SHA-256
 `9f3d0a9872aea65f64ef4790ea8a66115ef8c881990e07661609c7d70c0025e8`;
 the offline-signed `orbo-os.json` manifest passes `orbo-installer verify`
-(exit 0: ECDSA P-256 / SHA-256 signature OK, image hash/size OK). Four
+(exit 0: ECDSA P-256 / SHA-256 signature OK, image hash/size OK). Downloadable
+assets (`system.img.gz`, manifest, signature, public key, installer, APK zip,
+checksums) are attached to
+<https://github.com/jojin1709/orbo/releases/tag/v1-alpha>; the tag-triggered
+`.github/workflows/release.yml` also publishes source/kit bundles. Four
 real-build fixes were backported into `app/build.gradle.kts`,
 `local_manifests/orbo_treble.xml` and `build-gsi.sh` (uncompressed launcher
 dex, no broken remove-project entries, lineage_gsi_arm64 target/product-mk
 defaults + `git-lfs` preflight + 200 GiB `--skip-sync` disk gate). The kit is
 also validated statically (release `pack-apks.ps1`: 29/29 checks, 0 warnings).
-**No image has been flashed or booted**, the RROs/default Home have not been
-observed at runtime, and nothing in Phase 7 is device-verified. Stage 7a is
-still blocked on an unlockable spare test device; production key ceremony and
-public hosting remain pending.
+An experimental upstream arm64 `qemu-system-aarch64` TCG harness
+(`os/vendor-orbo/boot-arm64-qemu.ps1`) reaches ANGLE/SwiftShader RenderEngine
+startup but does not complete boot yet: SurfaceFlinger aborts because the
+stock ranchu HWC needs the emulator goldfish pipe missing from upstream QEMU.
+**No image has been flashed or booted on physical hardware**, the
+RROs/default Home have not been observed at runtime on a booted image, and
+nothing in Phase 7 is device-verified. Stage 7a is still blocked on an
+unlockable spare test device; production key ceremony remains pending.
 
 ## Two stages
 
@@ -165,7 +174,7 @@ device still has to run the runbook.
   no `INTERNET`.
 - **Rollback:** restoring stock firmware is verified.
 
-## 7b — full source build (first build done; flash/boot pending)
+## 7b - full source build (first build done, v1-alpha pre-release published; hardware flash/boot pending)
 
 - **Builder:** Linux (Ubuntu 22.04/24.04), ≥32 GB RAM, ≥400 GB free disk,
   JDK 17 + `repo` + `git-lfs` + the device/GSI branch. WSL2 on this laptop is
@@ -186,15 +195,19 @@ device still has to run the runbook.
 `system.img` is `2,454,011,904` bytes, SHA-256
 `9f3d0a9872aea65f64ef4790ea8a66115ef8c881990e07661609c7d70c0025e8`;
 the offline-signed `orbo-os.json` manifest passed `orbo-installer verify`
-(exit 0). **Not flashed or booted on hardware or an emulator.** Local
-development signing key, not production.
+(exit 0). **Not flashed or booted on physical hardware**; the experimental
+upstream QEMU TCG harness has not completed boot (see Verified / not verified).
+Published as GitHub pre-release `v1-alpha` with downloadable image/manifest/
+signature/public key/installer/APK zip assets. Local development signing key,
+not production.
 
 ### Stage 7b source-tree kit (`os/vendor-orbo/`)
 
 **Source-tree integration kit with real-build fixes backported; the first
 LineageOS 22.2 GSI build completed on Azure and its image/manifest passed
-cryptographic verification — not flashed or booted.** The kit lives in the
-main repo (not yet a standalone git project) and is documented in
+cryptographic verification and was published as the `v1-alpha` GitHub
+pre-release — not flashed or booted on physical hardware.** The kit lives in
+the main repo (not yet a standalone git project) and is documented in
 [`vendor-orbo/README.md`](vendor-orbo/README.md).
 
 - `Android.bp` — eight `android_app_import` modules (`OrboLauncher`,
@@ -283,9 +296,26 @@ main repo (not yet a standalone git project) and is documented in
   `--skip-sync` (plus optional manifest/product overrides). **Revised script
   is `bash -n`/help/argument/LF checked only; the v1-alpha build used these
   fixes on Azure.**
+- `boot-arm64-qemu.ps1` — experimental free upstream `qemu-system-aarch64`
+  TCG boot/verify harness for Windows (VirtIO block/gpu/keyboard/tablet/net,
+  serial TCP console + `serial.log`, ADB host forward `5556 -> 5555`,
+  isolated ADB server `15037`, `-Fresh` blank ext4 images via WSL, `-NoLaunch`
+  / `-NoWait` / `-StopAfter`). The companion derived images live outside git in
+  `E:\dev\orbo-arm64-vm` and are documented in the kit README. **Not yet a
+  verified boot:** mapper loading, VINTF-stable allocator binder, `virtio_net`
+  and ANGLE/SwiftShader RenderEngine startup work, but SurfaceFlinger still
+  aborts because the stock ranchu composer3 HAL needs the emulator goldfish
+  pipe; ADB policy route (`ip rule ... lookup main`) is also still to add.
+- GitHub release packaging — `.github/workflows/release.yml` runs on `v*` tag
+  push (or `workflow_dispatch` for an existing tag), builds source/kit archives
+  plus SHA-256 sums and creates a GitHub pre-release. The `v1-alpha`
+  pre-release has `system.img.gz`, `orbo-os.json`, `orbo-os.json.sig`,
+  `orbo-os-public.pem`, `orbo-installer.exe` (Windows x64 1.0.0), the 8-APK
+  zip and checksums uploaded separately; no image/signing keys in git.
 - `README.md` — integration steps for the Linux builder (including
   `build-gsi.sh` flags, steps, real-build fixes and static-check status),
-  offline release signing workflow, decisions, caveats
+  offline release signing workflow, GitHub Releases/download/flash steps,
+  experimental QEMU harness, decisions, caveats
   (`targetName`/overlayable and OverlayConfig static-overlay caveats,
   uncompressed dex fix + 0-warning APK validation, debug vs release-signed
   APKs) and the honest not-verified list.
@@ -398,18 +428,23 @@ with the production key.
 8. 7b: first LineageOS 22.2 (`lineage_gsi_arm64`) build done on a temporary
    Azure Ubuntu 24.04 VM — release-signed APKs staged, `system.img` built,
    manifest signed with the offline development key and verified with
-   `orbo-installer` (exit 0). **Remaining:** flash/boot on an unlocked test
-   device, re-run the 7a validation matrix on the booted image, switch to the
-   production key ceremony, publish over HTTPS. Four real-build fixes are
-   backported to the repo (stored launcher dex, no remove-project entries,
-   `lineage_gsi_arm64` target/product-mk + `git-lfs`, 200 GiB `--skip-sync`
-   gate).
+   `orbo-installer` (exit 0); published as the `v1-alpha` GitHub pre-release
+   through `.github/workflows/release.yml` (source/kit bundles) plus separately
+   uploaded image/manifest/signature/public key/installer/APK assets.
+   **Remaining:** complete the experimental QEMU composer3 HWC + ADB policy
+   route so the software-emulated boot evidence passes, flash/boot on an
+   unlocked test device, re-run the 7a validation matrix on the booted image,
+   switch to the production key ceremony and production HTTPS distribution.
+   Four real-build fixes are backported to the repo (stored launcher dex, no
+   remove-project entries, `lineage_gsi_arm64` target/product-mk + `git-lfs`,
+   200 GiB `--skip-sync` gate).
 
 ## Out of scope (7a / v1)
 
 - Custom kernel or vendor modifications, device trees, an OTA update system,
-  MicroG/GMS, production key ceremony (pending), public image hosting
-  (pending), non-arm64 targets.
+  MicroG/GMS, production key ceremony (pending), production HTTPS image
+  hosting (the alpha `v1-alpha` GitHub pre-release uses local development keys
+  and is not the final hosting ceremony), non-arm64 targets.
 
 ## Verified / not verified
 
@@ -427,9 +462,13 @@ offline P-256 key produced `orbo-os.json.sig` (96 bytes); `orbo-installer
 verify --manifest ... --sig ... --pubkey os/vendor-orbo/keys/orbo-os-public.pem
 --image .../system.img` exited 0 with `Manifest signature OK (ECDSA P-256 /
 SHA-256)` and `Image OK`. Built with release-signed APKs staged by the
-packaging fix below. **Not flashed or booted** (hardware/emulator); no real
-`fastboot` run. The image, manifest and signature stay outside git in
-`E:\dev\orbo-releases\v1-alpha\`.
+packaging fix below. **Published as the `v1-alpha` GitHub pre-release** with
+`system.img.gz`, manifest, signature, public key, Windows `orbo-installer.exe`
+1.0.0, the 8-APK zip and checksums attached outside git; `.github/workflows/
+release.yml` publishes source/kit archives on `v*` tags. **Not flashed or
+booted on physical hardware**; the experimental upstream QEMU TCG harness is
+not yet a completed boot (see below). No real `fastboot` run. Local originals
+stay outside git in `E:\dev\orbo-releases\v1-alpha\`.
 
 **Verified (2026-12-31, Windows dev machine, release APKs):** after adding
 `packaging.dex.useLegacyPackaging = false` to `app/build.gradle.kts`,
@@ -485,11 +524,16 @@ backported fixes, but no `repo init`/`repo sync`, `lunch`, Soong,
 `m systemimage`, manifest generation/signing, `orbo-installer` verification
 or flash has been executed *through this revised script*.
 
-**Not verified (do not claim):** any GSI flash or boot on hardware or an
-emulator, any real `fastboot` interaction, unlock/rollback, fastbootd/dynamic
-partitions, A/B slots, Orbo apps running on a GSI/LineageOS, RRO enablement/
-idmap mapping or default Home/app overrides at runtime, production signing
-key ceremony/custody, public HTTPS hosting, AVB signing. The v1-alpha image
-and its manifest are cryptographically verified only. No Quick Settings
-theming is implemented or seen live. The validation kit has not been run with
-the production public key.
+**Not verified (do not claim):** any GSI flash or boot on physical hardware,
+any completed GSI boot in the experimental upstream QEMU TCG harness, any real
+`fastboot` interaction, unlock/rollback, fastbootd/dynamic partitions, A/B
+slots, Orbo apps running on a GSI/LineageOS, RRO enablement/idmap mapping or
+default Home/app overrides at runtime, production signing key ceremony/custody,
+production HTTPS hosting, AVB signing. The v1-alpha image and its manifest are
+cryptographically verified and downloadable from the `v1-alpha` GitHub
+pre-release (local development keys); runtime behavior on a booted image is
+still unverified. The QEMU harness reaches ANGLE/SwiftShader RenderEngine
+startup, but SurfaceFlinger aborts on the stock ranchu composer3 HAL's missing
+goldfish pipe and no Home/overlay/screenshot checks have passed. No Quick
+Settings theming is implemented or seen live. The validation kit has not been
+run with the production public key.

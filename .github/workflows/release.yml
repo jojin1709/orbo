@@ -1,0 +1,78 @@
+name: Publish release package
+
+# Triggered by pushing a version tag (for example v1-alpha), or manually for an
+# existing tag. Builds source/kit bundles from the tagged commit and publishes
+# them as GitHub Release assets. Large prebuilt images (system.img.gz, manifest,
+# signature) are uploaded to the release separately and are never committed.
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing tag to publish (for example v1-alpha)
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout tagged commit
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ inputs.tag || github.ref }}
+
+      - name: Resolve tag
+        id: meta
+        shell: bash
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          tag="${INPUT_TAG:-${GITHUB_REF_NAME}}"
+          git fetch --tags --force origin
+          git rev-parse -q --verify "refs/tags/${tag}" >/dev/null
+          echo "tag=${tag}" >> "$GITHUB_OUTPUT"
+          echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
+
+      - name: Build release bundles
+        shell: bash
+        env:
+          TAG: ${{ steps.meta.outputs.tag }}
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          git archive --format=tar.gz --prefix="orbo-os-${VERSION}/" \
+            -o "dist/orbo-os-${VERSION}-source.tar.gz" "${TAG}"
+          git archive --format=zip --prefix="orbo-vendor-orbo-${VERSION}/" \
+            -o "dist/orbo-vendor-orbo-${VERSION}.zip" "${TAG}" os/vendor-orbo
+          (cd dist && sha256sum orbo-* > "SHA256SUMS-${VERSION}.txt")
+          ls -lh dist
+
+      - name: Publish GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber
+          else
+            gh release create "$TAG" dist/* \
+              --verify-tag \
+              --prerelease \
+              --title "Orbo OS ${TAG}" \
+              --generate-notes
+          fi

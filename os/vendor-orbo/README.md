@@ -1,11 +1,13 @@
 # Orbo OS Stage 7b - `vendor/orbo` integration kit
 
 **Status (2026-12-31): first real LineageOS 22.2 (`lineage_gsi_arm64`) GSI
-built and cryptographically verified — not flashed or booted.** This
+built, cryptographically verified and published as the `v1-alpha` GitHub
+pre-release — not flashed or booted on physical hardware.** This
 directory is the AOSP/LineageOS overlay layer for Stage 7b: the eight Orbo
 apps as prebuilt imports, a GSI product makefile snippet, two static theme
 RROs, a sample local manifest, a one-pass Ubuntu/Debian builder
-(`build-gsi.sh`) and an offline release key helper (`init-release-keys.ps1`).
+(`build-gsi.sh`), an offline release key helper (`init-release-keys.ps1`) and
+an experimental arm64 QEMU boot harness (`boot-arm64-qemu.ps1`).
 The first v1-alpha `system.img` (2,454,011,904 bytes, SHA-256
 `9f3d0a9872aea65f64ef4790ea8a66115ef8c881990e07661609c7d70c0025e8`) was built
 on a temporary Azure Ubuntu 24.04 VM from `lineage-22.2` target
@@ -13,8 +15,12 @@ on a temporary Azure Ubuntu 24.04 VM from `lineage-22.2` target
 passed `orbo-installer verify` (exit 0). Four real-build fixes are backported
 here (launcher dex stored uncompressed, no broken `remove-project` entries,
 `lineage_gsi_arm64` target/product-mk defaults + `git-lfs` preflight, 200 GiB
-`--skip-sync` disk gate). **No image has been flashed or booted, and no Quick
-Settings theme has been seen live.** The revised `build-gsi.sh` itself is
+`--skip-sync` disk gate). **No image has been flashed or booted on real
+hardware, and no Quick Settings theme has been seen live.** The upstream
+`qemu-system-aarch64` (TCG) harness is experimental: it reaches ANGLE/
+SwiftShader RenderEngine startup, but SurfaceFlinger still aborts on the
+stock ranchu HWC's goldfish-pipe dependency and the default Home/overlay
+evidence has not been captured yet. The revised `build-gsi.sh` itself is
 `bash -n`/usage/line-ending checked only on Windows; Windows static, `aapt2`
 and signed-release checks pass 29/29 with 0 warnings (see
 [Verification](#verification)).
@@ -47,6 +53,7 @@ os/vendor-orbo/
   init-release-keys.ps1              creates offline release keys in E:\dev\orbo-keys (private keys never in git)
   keys/orbo-os-public.pem            public ECDSA P-256 key copied from E:\dev\orbo-keys (safe to commit)
   build-gsi.sh                       one-pass Linux GSI builder + manifest/sign wrapper (real-build fixes backported)
+  boot-arm64-qemu.ps1                experimental free arm64 QEMU (TCG) boot/verify harness (not yet fully booting; see below)
   prebuilts/apk/.gitkeep             APKs are generated here and git-ignored
   .gitignore                         ignores prebuilts/apk/*.apk
   README.md                          this file
@@ -199,6 +206,128 @@ other than Store and Link.
 - `local_manifests/orbo_treble.xml` has the `vendor/orbo` project and **no**
   `remove-project` entries (removing Trebuchet/Browser2/Gallery2/Music broke
   `lineage-22.2` Soong builds).
+
+## GitHub Releases and the `v1-alpha` download
+
+Pushing a version tag (`v*`) triggers
+[`.github/workflows/release.yml`](../../.github/workflows/release.yml), which
+checks out the tagged commit, builds a source archive and a `vendor-orbo` kit
+archive, writes their SHA-256 checksums and creates (or updates) a GitHub
+**pre-release** for the tag. The workflow can also be started manually with an
+existing tag (`workflow_dispatch`). It never builds or signs the huge GSI and
+never has access to the offline signing keys.
+
+The prebuilt v1-alpha files live **outside git** (GitHub's 2 GB per-asset limit
+is why the raw 2.45 GB image is not uploaded) and are attached to the
+`v1-alpha` pre-release:
+
+| Asset | Purpose |
+| :--- | :--- |
+| `system.img.gz` | gzip of the 2,454,011,904-byte arm64 GSI (`system.img`) |
+| `orbo-os.json` | signed `orbo-os-image/v1` manifest |
+| `orbo-os.json.sig` | detached ECDSA P-256 signature (96 bytes) |
+| `orbo-os-public.pem` | public verification key (same as `keys/orbo-os-public.pem`) |
+| `orbo-installer.exe` | Windows x64 `orbo-installer` 1.0.0 (verify/flash helper) |
+| `orbo-v1-alpha-apks.zip` | the 8 release-signed Orbo APKs for optional sideloading |
+| `SHA256SUMS-images-v1-alpha.txt` | checksums for the image/assets above |
+| `orbo-os-1-alpha-source.tar.gz`, `orbo-vendor-orbo-1-alpha.zip`, `SHA256SUMS-1-alpha.txt` | source/kit bundles created by the tag workflow |
+
+Download page: <https://github.com/jojin1709/orbo/releases/tag/v1-alpha>.
+
+### Verify and flash v1-alpha (test devices only)
+
+These are **alpha artifacts signed with local development keys**. They have
+not been booted on physical hardware; use an unlocked spare arm64 device and
+keep a stock firmware restore path. On Windows (with the downloaded files in
+one folder):
+
+```powershell
+# 1. Decompress system.img.gz with 7-Zip/gzip; system.img must be 2,454,011,904 bytes.
+#    Expected SHA-256: 9f3d0a9872aea65f64ef4790ea8a66115ef8c881990e07661609c7d70c0025e8
+.\orbo-installer.exe verify --manifest .\orbo-os.json --sig .\orbo-os.json.sig `
+    --pubkey .\orbo-os-public.pem --image .\system.img
+
+# 2. With the device unlocked and in fastboot mode, flash (typed FLASH confirmation):
+.\orbo-installer.exe flash --image .\system.img --manifest .\orbo-os.json `
+    --sig .\orbo-os.json.sig --pubkey .\orbo-os-public.pem --reboot
+```
+
+`orbo-installer flash` runs an offline `fastboot flash system`; it never
+unlocks, wipes or erases, and it refuses an image whose signature/hash fails.
+A generic manifest (`products: []`) is not tied to a device model — check the
+GSI/partition compatibility of your test device first. The zip of APKs is
+optional; the apps are already inside `system.img`.
+
+## arm64 QEMU software-emulation harness (experimental)
+
+`boot-arm64-qemu.ps1` is a Windows PowerShell 5.1 harness for booting the
+v1-alpha GSI under free upstream `qemu-system-aarch64` in software TCG mode
+(no paid emulator, KVM or physical device required). It launches QEMU with
+`-M virt -cpu cortex-a72 -accel tcg,thread=multi`, VirtIO block devices for
+`system`, derived `vendor`, `userdata` and `metadata`, a serial console
+(TCP `127.0.0.1:<SerialPort>`, default `15557`, and `serial.log`) and a user
+network host forward from host TCP `5556` to guest ADB TCP `5555`. An isolated
+ADB server (default port `15037`) is used so the user's normal ADB devices
+(including unrelated emulators/phones) are not touched.
+
+**Current status: experimental, not a verified boot.** The harness work so far
+fixed a `mapper.orbo.so` symbol dependency, marked the custom AIDL allocator
+v1/v2 binder as VINTF-stable so composer/SystemUI can call it, and got
+SurfaceFlinger to load the mapper and initialize ANGLE/SwiftShader RenderEngine
+(`OpenGL ES 3.2.0`). Two blockers remain before `sys.boot_completed=1`,
+default Home, overlay and screenshot evidence can be captured:
+
+- the stock ranchu HWC (`composer3-service.ranchu`) requires the emulator
+  goldfish pipe / vsock host connection to discover a display, which upstream
+  QEMU does not provide; SurfaceFlinger aborts with
+  `Can't create AidlComposerClient, fallback to HIDL` (a minimal AIDL
+  composer3 HWC stub is the next step);
+- the guest needs a policy-routing rule (`ip rule add pref 1 from all lookup
+  main`) for Android's unmarked host-forward replies to reach `10.0.2.15`;
+  `virtio_net.ko` + `net_failover.ko` + `failover.ko` were added to the
+  ramdisk and `eth0` comes up with `10.0.2.15/24`.
+
+Usage once the companion images in `%ORBO_ARM64_VM%` (default
+`E:\dev\orbo-arm64-vm`) exist:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\boot-arm64-qemu.ps1 -Fresh
+# -NoLaunch verifies an already-running VM; -NoWait starts QEMU and returns;
+# -StopAfter stops the harness QEMU after verification.
+```
+
+The script expects these **uncommitted companion images** (built locally from
+the AOSP `android-35/default/arm64-v8a` SDK image plus the v1-alpha GSI; no
+binaries/images are committed):
+
+- `system-boot.img` — copy of the v1-alpha `system.img`.
+- `kernel-Image` — gunzipped AOSP SDK `kernel-ranchu` (Linux 6.6.30 arm64).
+- `ramdisk-orbo.cpio` — uncompressed stock AOSP arm64 ramdisk plus
+  `first_stage_ramdisk/fstab.ranchu` (raw ext4 `vda`–`vdd`), `/adbkey.pub`
+  and VirtIO modules (including `virtio_net`/`failover`/`net_failover`).
+- `vendor-boot.img` — 512 MiB ext4 derived from the AOSP SDK vendor image with
+  the Orbo graphics runtime: raw `fstab.ranchu`, `orbo-qemu.rc`,
+  `orbo-gralloc.rc`, `orbo-graphics.xml`, AIDL allocator V2
+  (`android.hardware.graphics.allocator-service.orbo`) and
+  `mapper.orbo.so` (memfd-backed Gralloc5 for SwiftShader/ANGLE),
+  `vulkan.swiftshader.so`, `vendor_service_contexts`, vendor `build.prop` and
+  the embedded ADB public key; goldfish-only vendor services are overridden
+  with `/system/bin/true`.
+- `userdata.img` (2 GiB) and `metadata.img` (16 MiB) — blank ext4 images;
+  `-Fresh` recreates both via WSL (`Ubuntu-24.04`, `/sbin/mke2fs`).
+- `adb-home\adbkey` and `adbkey.pub` — local ADB key pair; the public key must
+  match `/vendor/etc/orbo-adbkey.pub` in `vendor-boot.img`.
+
+The harness verification path collects `getprop`, HOME resolution
+(`cmd package resolve-activity --brief -a android.intent.action.MAIN -c
+android.intent.category.HOME`), `cmd overlay list`, `pm list packages` and a
+PNG screenshot to `E:\dev\temp\orbo-gsi-arm64-boot.png`, writing a report to
+`E:\dev\temp\orbo-gsi-arm64-boot-report.txt`. It must not be described as
+proving hardware or emulator boot until that report shows all checks PASS.
+Known caveats: TCG boot is very slow (roughly 10 minutes to SurfaceFlinger on
+a desktop CPU), SELinux is permissive because debugfs-added vendor files are
+unlabeled (the custom allocator runs in the `init` domain), and the upstream
+`virt` machine has no goldfish devices.
 
 ## Offline release signing (free, no network)
 
@@ -547,21 +676,27 @@ Stock apps are handled by `vendor/orbo/Android.bp` overrides instead.
 
 ## Not verified (do not claim)
 
-- **The v1-alpha GSI has not been flashed or booted on real hardware or an
-  emulator.** Image size/SHA-256 and the detached ECDSA signature over
-  `orbo-os.json` are verified (`orbo-installer verify` exit 0), but runtime
-  behavior is unverified: overlay enablement/idmap mapping,
-  `targetName`/signature policy, default Home resolution, SystemUI colour and
-  radius changes, dialogs, notifications, light/dark switching and app
-  replacement have not been observed on a booted image.
+- **The v1-alpha GSI has not been flashed or booted on real hardware, and the
+  QEMU software-emulation boot is not yet complete.** Image size/SHA-256 and
+  the detached ECDSA signature over `orbo-os.json` are verified
+  (`orbo-installer verify` exit 0), and the files are downloadable from the
+  `v1-alpha` GitHub pre-release; runtime behavior on a booted device is still
+  unverified: overlay enablement/idmap mapping, `targetName`/signature policy,
+  default Home resolution, SystemUI colour and radius changes, dialogs,
+  notifications, light/dark switching and app replacement have not been
+  observed on a booted image. The QEMU harness reaches ANGLE/SwiftShader
+  RenderEngine startup but SurfaceFlinger aborts on the stock ranchu HWC
+  goldfish-pipe dependency, so the harness's HOME/overlay/screenshot checks
+  have not passed yet.
 - No real `fastboot` flash, unlock/rollback, fastbootd/dynamic-partition or
   A/B-slot validation has been done; AVB signing is not claimed.
 - No Quick Settings restyle (tiles, glyphs, layout, font, Material dynamic
   palette) is implemented here.
 - The production key ceremony (secure key custody/backup and replacing the
-  committed development public key) and public image hosting are still
-  pending. Release APKs and the v1-alpha manifest were signed with local
-  development keys, not production releases.
+  committed development public key) is still pending. Release APKs and the
+  v1-alpha manifest were signed with local development keys, not production
+  releases; the GitHub pre-release is an alpha download, not a production
+  signing/HTTPS distribution ceremony.
 - The revised `build-gsi.sh` itself has not been run end-to-end on Linux: the
   v1-alpha image was built on Azure using the backported fixes, but
   `repo init`/`repo sync`, `lunch`, Soong, `m systemimage`,
