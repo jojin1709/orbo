@@ -243,7 +243,7 @@ its own.
     (references reworded as former/historical). Correction (same day): a
     separate `orbo-site` repo was briefly recreated in error to publish
     this update; per the owner's "everything in `orbo` only" instruction it
-    is being deleted again, and the site now publishes from this repo via
+    has been deleted again (verified gone), and the site now publishes from this repo via
     `.github/workflows/pages.yml` at <https://jojin1709.github.io/orbo/>
     (`404.html` base updated to `/orbo/`). No layout/CSS changes beyond
     that base fix.

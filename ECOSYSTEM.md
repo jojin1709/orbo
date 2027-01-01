@@ -390,7 +390,7 @@ of need with a working denied-state.
   site itself has no build step. Updated again 2027-01-01 for v1-alpha +
   the protocol/catalog hardening (see `website/PLAN.md` item 12), and
   moved to GitHub Pages Actions publishing from this repo (no separate
-  site repo; the briefly recreated `orbo-site` is being deleted again).
+  site repo; the briefly recreated `orbo-site` has been deleted again).
 
 ## 6. Installer
 
