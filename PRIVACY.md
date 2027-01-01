@@ -46,7 +46,8 @@ list is the [Internet register in `ECOSYSTEM.md`](ECOSYSTEM.md#internet-register
 ## Website (GitHub Pages)
 
 The static site in `website/`, published at
-<https://jojin1709.github.io/orbo-site/>, is served by GitHub Pages:
+<https://jojin1709.github.io/orbo/> by GitHub Pages Actions from this
+repository, is served by GitHub Pages:
 
 - No analytics, cookies, beacons, ads, third-party fonts/scripts/images,
   or social-media trackers. Every resource is same-origin.

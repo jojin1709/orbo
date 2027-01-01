@@ -4,8 +4,8 @@ Status: **proposal + live status (updated 2027-01-01).** Shipped so far:
 Launcher v1, `:design-kit`, **all five core apps** — **Notes**, **Files**,
 **Gallery**, **Dialer**, **Messages** — the **Store client + catalog
 signing tool** (`apps/store`, `tools/catalog`), the **static website**
-(`website/`, published at <https://jojin1709.github.io/orbo-site/> from the
-public `orbo-site` Pages repo, recreated 2027-01-01 after owner deletion),
+(`website/`, published at <https://jojin1709.github.io/orbo/> by GitHub
+Pages Actions from this repo — no separate site repo),
 and **PC Link** (USB + LAN, protocol v2) — the **Orbo
 Link** phone app (`apps/link`, declares only `INTERNET` for the local
 socket) plus the **`orbo-link`** desktop CLI (`tools/pc-link`, Rust). All
@@ -349,11 +349,13 @@ of need with a working denied-state.
 - **Internet: YES by definition** — it is a website. Zero-tracking rules for
   the site itself: no analytics, no cookies, no third-party fonts/scripts
   (self-host everything, Manrope included), no social-media trackers.
-- **Buildable here:** ✅ trivially (static files). ⚠️ Hosting note: GitHub
-  Pages does not serve from *private* repos on free plans, so the site needs
-  a small public Pages repo — **decided (2026-12-28):** public `orbo-site`
-  repo holding only the published `website/` copy (no `PLAN.md`), Pages from
-  `main` root, no custom domain for now. Content licence: CC BY 4.0 (site
+- **Buildable here:** ✅ trivially (static files). **Hosting (updated
+  2027-01-01):** GitHub Pages Actions from this repo
+  (`.github/workflows/pages.yml` publishes `website/` minus `PLAN.md` on
+  pushes touching `website/**`); no separate site repository. (Originally
+  decided 2026-12-28 as a separate public `orbo-site` repo when this repo
+  was private; superseded — the owner deleted `orbo-site` and wants
+  everything in this repo.) Content licence: CC BY 4.0 (site
   CSS/JS are code under GPL-3.0).
 - **Status (2026-12-29):** built as `website/` — `index.html`,
   `apps.html`, `privacy.html`, `roadmap.html`, `404.html`; self-hosted
@@ -361,12 +363,13 @@ of need with a working denied-state.
   screenshots with dummy data; light/dark themes with system default and an
   optional `orbo-theme` toggle; no analytics, cookies, beacons, ads, GMS, or
   third-party requests; content and navigation work with JavaScript off.
-  **Published at <https://jojin1709.github.io/orbo-site/>** (public
-  `orbo-site` repo, copy of `website/` without `PLAN.md`, Pages from `main`
-  root, HTTPS enforced). Verified locally in headless Chromium/Edge (1440px
+  **Published at <https://jojin1709.github.io/orbo/>** (GitHub Pages
+  Actions from this repo, artifact = `website/` without `PLAN.md`,
+  HTTPS enforced; earlier deployments used a separate `orbo-site` repo).
+  Verified locally in headless Chromium/Edge (1440px
   + 390px, light + dark, JS on + off, plus a layout sweep of all five pages
   at 11 widths from 320px to 1440px): all pages and files return 200
-  under the `/orbo-site/` prefix, zero external requests, no horizontal
+  under the `/orbo/` prefix, zero external requests, no horizontal
   overflow, all images load, decorative circles never sit under text,
   contrast ≥ 6.27:1, no console errors; the live deployment was checked the
   same way plus its 404 page. **Updated and republished 2026-12-29** after
@@ -385,8 +388,9 @@ of need with a working denied-state.
   physical-phone checks of this website are not done.** CI
   (`.github/workflows/ci.yml`) now runs the app/tool unit tests; the static
   site itself has no build step. Updated again 2027-01-01 for v1-alpha +
-  the protocol/catalog hardening (see `website/PLAN.md` item 12); the
-  `orbo-site` repo was recreated after owner deletion to publish it.
+  the protocol/catalog hardening (see `website/PLAN.md` item 12), and
+  moved to GitHub Pages Actions publishing from this repo (no separate
+  site repo; the briefly recreated `orbo-site` is being deleted again).
 
 ## 6. Installer
 
@@ -760,16 +764,18 @@ must not touch the network.
 | 1 | Launcher v1 (Steps D–H) | Phase 0 |
 | 2 | Core apps: Notes + Files + Gallery + Dialer + Messages (all done) | Phase 0 (+ device for role apps) |
 | 3 | Store: catalog format **v2** → generator → client (done; pinned catalog key, expiry/sequence/replay checks, APK signer verification); public catalog hosting pending | Signed releases from phases 1–2 |
-| 4 | Website — built locally, published to `main`/root of the public `orbo-site` Pages repo (https://jojin1709.github.io/orbo-site/) | Release artifacts from phase 3 |
+| 4 | Website — built locally, published by GitHub Pages Actions from `website/` in this repo (https://jojin1709.github.io/orbo/) | Release artifacts from phase 3 |
 | 5 | PC Link: USB + LAN, **protocol v2** commit-reveal pairing + “Pair new PC” gate/rate limit (shipped: `apps/link` + `tools/pc-link`; v1 emulator-verified USB/TCP and LAN on a real Android 13 phone over Wi-Fi, v2 unit-tested; physical USB cable pending) | Phase 0 (phone UI), protocol spec |
 | 6 | Installer: `tools/installer` CLI shipped (verify, fetch, catalog v2, devices, sideload, flash with safety gates; pinned release/catalog keys, replay state, generic-manifest `--product` gate, backup/wipe/AVB/fastbootd guidance); verified with 96 tests + real `adb`/`curl` on emulator (earlier build) + fake `fastboot`; **real flashing pending** an unlocked device + a Phase 7 image | Phase 3 artifacts, phase 7 images |
 | 7 | OS: PLAN + manifest validation kit (`os/`, tested with `orbo-installer` on the test image); Stage 7a layer scripts + runbook formerly in `orbo-os` (deleted by owner; emulator-verified only, 59/59 checks historically; predate catalog v2); Stage 7b kit has real-build fixes backported (29/29, 0 warnings; launcher now non-privileged with no launcher overrides, `userdebug` labeled developer/testing build, QEMU ADB loopback-only); **first v1-alpha LineageOS 22.2 `system.img` built on Azure and cryptographically verified, not flashed or booted**; Stage 7a device validation blocked on an unlockable spare device (decision #4); a `user` build with release keys, key custody/rotation and hosting pending | Phases 0–3 stable; §7 hardware gate |
 
 ## Open decisions (gate each before building that component)
 
-1. ~~Store/Website public channel~~ **Answered (2026-12-28):** separate
-   public `orbo-site` Pages repo (website-only copy, `main` root, no custom
-   domain) — the site is now live at <https://jojin1709.github.io/orbo-site/>.
+1. ~~Store/Website public channel~~ **Answered (2026-12-28), superseded
+   2027-01-01:** originally a separate public `orbo-site` Pages repo; the
+   owner deleted it and the site is now published by GitHub Pages Actions
+   from this repo at <https://jojin1709.github.io/orbo/> (no separate site
+   repo).
    Public hosting of signed release artifacts/catalogs is still pending;
    the Store catalog keypair was generated offline and its public half is
    pinned in Store + installer (key custody/rotation and hosting pending).

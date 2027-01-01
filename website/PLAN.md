@@ -2,9 +2,10 @@
 
 Phase 4 of [`ECOSYSTEM.md`](../ECOSYSTEM.md), section 5. Static site source
 lives in `website/` inside this repo. **Status (2026-12-29): all steps done.**
-Built and verified locally, then published to the public `orbo-site` repo
-(GitHub Pages, `main` root) and verified live at
-<https://jojin1709.github.io/orbo-site/>. **Updated 2026-12-29** for the
+Built and verified locally, then published to GitHub Pages and verified
+live — originally via a separate public `orbo-site` repo, **now (2027-01-01)
+via GitHub Pages Actions from this repo** at
+<https://jojin1709.github.io/orbo/> (`.github/workflows/pages.yml`). **Updated 2026-12-29** for the
 Installer v1 CLI (status wording on the home, roadmap and apps pages, plus a
 new Installer section and internet-register row on the privacy page) and
 republished. **Updated 2026-12-30** for the Stage 7a OS toolkit in the new
@@ -17,9 +18,12 @@ and alt text on `index.html`, republished (`bd29240`).
 ## Decision gates (answered 2026-12-28)
 
 1. **Public channel (ECOSYSTEM open decision #1):** GitHub Pages cannot serve
-   the private `orbo` repo on a free plan. **Decided:** a small public
-   `orbo-site` repo holding only the published site (copy of `website/`
+   the private `orbo` repo on a free plan. **Decided (2026-12-28):** a small
+   public `orbo-site` repo holding only the published site (copy of `website/`
    without `PLAN.md`), Pages from `main` root, no custom domain for now.
+   **Superseded (2027-01-01):** this repo is public and the owner wants
+   everything in `jojin1709/orbo` only — the site is published by Pages
+   Actions from `website/` here; no separate site repo.
 2. **Licence (ECOSYSTEM open decision #5):** **Decided:** GPL-3.0 for the
    Orbo source code; CC BY 4.0 for website content. `LICENSE` files record
    both; publishing to `orbo-site` still happens only in the final gated
@@ -114,8 +118,10 @@ its own.
 5. **Publish (separate, gated on decisions #1 and #5 — both answered):**
    create public `orbo-site` repo, push site (without PLAN.md), enable
    GitHub Pages, verify live URL. **Done 2026-12-29:**
-   <https://jojin1709.github.io/orbo-site/>. To redeploy, copy `website/`
-   minus `PLAN.md` into `orbo-site` and push to `main`.
+   <https://jojin1709.github.io/orbo-site/>. **Superseded 2027-01-01:** to
+   redeploy now, push `website/**` changes to `master` in this repo — the
+   Pages Actions workflow redeploys automatically (artifact excludes
+   `PLAN.md`); live at <https://jojin1709.github.io/orbo/>.
 6. **Post-publish layout polish (2026-12-29):** a width sweep (320–1440px,
    5 pages) found the hero and page-head coral circles could sit under text
    at some widths. Fixed in `assets/css/orbo.css`: below 900px the hero
@@ -234,8 +240,13 @@ its own.
     `--product` flash wording), `roadmap.html` (phases 3/5/6/7, decisions
     1/4, not-tested bullets, Downloads now links v1-alpha, date). The owner
     deleted the `orbo-os` and `orbo-site` repos; `orbo-os` stays deleted
-    (references reworded as former/historical) and `orbo-site` is recreated
-    to publish this update. No layout/CSS changes.
+    (references reworded as former/historical). Correction (same day): a
+    separate `orbo-site` repo was briefly recreated in error to publish
+    this update; per the owner's "everything in `orbo` only" instruction it
+    is being deleted again, and the site now publishes from this repo via
+    `.github/workflows/pages.yml` at <https://jojin1709.github.io/orbo/>
+    (`404.html` base updated to `/orbo/`). No layout/CSS changes beyond
+    that base fix.
 
 ## Out of scope (v1)
 

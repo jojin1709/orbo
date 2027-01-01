@@ -44,10 +44,11 @@ Orbo is pre-1.0 alpha; versions are tags (`v1-alpha`, …) on `master`.
 
 ### Notes
 
-- The sibling `orbo-os` repo (Stage 7a scripts/runbook) and the `orbo-site`
-  Pages repo were deleted by the owner; `orbo-site` was recreated to
-  publish the updated website. Stage 7a scripts/runbook are no longer
-  online.
+- The sibling `orbo-os` repo (Stage 7a scripts/runbook) was deleted by the
+  owner and is no longer online. The website is now published by GitHub
+  Pages Actions from this repo (`website/`); no separate site repo
+  (`orbo-site` was briefly recreated in error on 2027-01-01 and is being
+  deleted again).
 
 ## v1-alpha
 
