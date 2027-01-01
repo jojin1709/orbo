@@ -11,14 +11,15 @@
 // on OrboStore and OrboLink). targetSdk >= 30 requires preprocessed: true.
 // Dex preopt is disabled for these prebuilt apps.
 
+// Installed as a regular product app (not privileged, no overrides). The
+// stock Launcher3/Launcher3QuickStep/Trebuchet stays in place so Recents and
+// gesture navigation keep working; the user can choose Orbo Launcher as the
+// Home app (it does not replace the stock launcher).
 android_app_import {
     name: "OrboLauncher",
     apk: "prebuilts/apk/OrboLauncher.apk",
     presigned: true,
     preprocessed: true,
-    privileged: true,
-    // Replaces stock launchers when their modules exist in the tree.
-    overrides: ["Launcher3", "Launcher3QuickStep", "Trebuchet"],
     dex_preopt: {
         enabled: false,
     },

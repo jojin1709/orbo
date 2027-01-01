@@ -30,6 +30,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import kotlinx.coroutines.delay
 import org.orbo.notes.R
 import org.orbo.notes.data.Note
@@ -44,6 +46,9 @@ fun NoteEditorScreen(
 ) {
   var titleDraft by rememberSaveable(noteId) { mutableStateOf("") }
   var bodyDraft by rememberSaveable(noteId) { mutableStateOf("") }
+  // True once this editor has either loaded the note or restored a saved draft.
+  // A restored draft must never be overwritten by the database copy.
+  var draftRestored by rememberSaveable(noteId) { mutableStateOf(false) }
   var loadedNote by remember(noteId) { mutableStateOf<Note?>(null) }
   var loaded by remember(noteId) { mutableStateOf(false) }
   var lastSavedTitle by remember(noteId) { mutableStateOf("") }
@@ -53,25 +58,30 @@ fun NoteEditorScreen(
   LaunchedEffect(noteId) {
     val note = viewModel.getById(noteId)
     loadedNote = note
-    titleDraft = note?.title.orEmpty()
-    bodyDraft = note?.body.orEmpty()
-    pinnedDraft = note?.pinned ?: false
-    lastSavedTitle = titleDraft
-    lastSavedBody = bodyDraft
+    val storedTitle = note?.title.orEmpty()
+    val storedBody = note?.body.orEmpty()
+    if (!draftRestored) {
+      titleDraft = storedTitle
+      bodyDraft = storedBody
+      pinnedDraft = note?.pinned ?: false
+      draftRestored = true
+    }
+    // On a restored draft these are what is actually in the database, so the
+    // autosave effect saves the restored text if it differs.
+    lastSavedTitle = storedTitle
+    lastSavedBody = storedBody
     loaded = true
   }
 
-  LaunchedEffect(titleDraft, bodyDraft) {
-    if (!loaded) return@LaunchedEffect
-    delay(400)
-    if (titleDraft != lastSavedTitle || bodyDraft != lastSavedBody) {
+  val saveIfChanged: () -> Unit = {
+    if (loaded && (titleDraft != lastSavedTitle || bodyDraft != lastSavedBody)) {
       val base = loadedNote
       viewModel.save(
         Note(
           id = noteId,
           title = titleDraft,
           body = bodyDraft,
-          pinned = base?.pinned ?: false,
+          pinned = base?.pinned ?: pinnedDraft,
           createdAt = base?.createdAt ?: System.currentTimeMillis(),
           updatedAt = System.currentTimeMillis(),
         ),
@@ -80,6 +90,16 @@ fun NoteEditorScreen(
       lastSavedBody = bodyDraft
     }
   }
+
+  LaunchedEffect(titleDraft, bodyDraft) {
+    if (!loaded) return@LaunchedEffect
+    delay(400)
+    saveIfChanged()
+  }
+
+  // Flush the draft as soon as the editor leaves the foreground (app switch,
+  // screen off, navigating away) instead of waiting for the debounce timer.
+  LifecycleEventEffect(Lifecycle.Event.ON_STOP) { saveIfChanged() }
 
   BackHandler { onBack(titleDraft, bodyDraft) }
 

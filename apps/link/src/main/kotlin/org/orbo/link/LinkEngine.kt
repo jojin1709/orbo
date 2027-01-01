@@ -3,6 +3,7 @@ package org.orbo.link
 import android.content.Context
 import android.net.Uri
 import android.os.Build
+import android.os.SystemClock
 import android.provider.OpenableColumns
 import android.util.Log
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -55,6 +56,8 @@ data class LinkUiState(
     val notice: String? = null,
     val connectedName: String? = null,
     val pairing: PairingUi? = null,
+    /** True after the user tapped "Pair new PC"; allows one pairing handshake. */
+    val pairingOpen: Boolean = false,
     val pairings: List<PairingRecord> = emptyList(),
     val texts: List<StoredText> = emptyList(),
     val files: List<StoredInboxFile> = emptyList(),
@@ -84,6 +87,8 @@ class LinkEngine(context: Context) {
 
     private val pairLock = Any()
     private var pendingPairing: PendingPairing? = null
+    private var pairingOpen = false
+    private val pairingAttempts = ArrayList<Long>()
 
     private val sendExecutor = Executors.newSingleThreadExecutor { r ->
         Thread(r, "orbo-link-send").apply { isDaemon = true }
@@ -240,6 +245,7 @@ class LinkEngine(context: Context) {
                 listening = false,
                 lanStatus = null,
                 pairing = null,
+                pairingOpen = false,
                 connectedName = null,
                 incoming = null,
                 outgoing = null,
@@ -345,8 +351,41 @@ class LinkEngine(context: Context) {
 
     // ----- pairing prompt -------------------------------------------------------------------------
 
+    /**
+     * Lets the user start pairing from the phone UI. Unsolicited LAN
+     * connections cannot open pairing on their own; this opens a single-use
+     * window and the allowance is consumed by [EnginePrompt.allowPairing].
+     */
+    fun openPairing() {
+        val st = _state.value
+        if (!st.enabled || !st.listening) {
+            postNotice("Turn PC Link on first.")
+            return
+        }
+        synchronized(pairLock) {
+            if (pendingPairing != null) return
+            pairingOpen = true
+        }
+        _state.update { it.copy(pairingOpen = true, notice = null) }
+    }
+
     private inner class EnginePrompt : PairingPrompt {
         private var mine: PendingPairing? = null
+
+        override fun allowPairing(): String? {
+            synchronized(pairLock) {
+                val now = SystemClock.elapsedRealtime()
+                pairingAttempts.removeAll { now - it > PAIR_ATTEMPT_WINDOW_MS }
+                if (pairingAttempts.size >= MAX_PAIR_ATTEMPTS) return "rate_limited"
+                // Never displace an in-progress prompt: one pairing at a time.
+                if (pendingPairing != null) return "pairing_busy"
+                if (!pairingOpen) return "pairing_not_open"
+                pairingOpen = false
+                pairingAttempts.add(now)
+            }
+            _state.update { it.copy(pairingOpen = false) }
+            return null
+        }
 
         override fun onChallenge(pc: HelloInfo, code: String, alreadyPaired: Boolean) {
             val p = PendingPairing(pc.name, code, alreadyPaired)
@@ -523,6 +562,8 @@ class LinkEngine(context: Context) {
     companion object {
         const val APP_VERSION = "1.0"
         private const val HANDSHAKE_READ_TIMEOUT_MS = 15_000
+        private const val MAX_PAIR_ATTEMPTS = 5
+        private const val PAIR_ATTEMPT_WINDOW_MS = 60_000L
         private const val TAG = "OrboLink"
 
         fun friendlyReason(reason: String): String = when {

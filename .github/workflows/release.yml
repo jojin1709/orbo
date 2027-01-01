@@ -27,7 +27,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout tagged commit
-        uses: actions/checkout@v4
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           fetch-depth: 0
           ref: ${{ inputs.tag || github.ref }}
@@ -68,11 +68,13 @@ jobs:
         run: |
           set -euo pipefail
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" dist/* --clobber
+            # No --clobber: never silently replace assets that were already
+            # published for this tag. A deliberate re-upload is manual.
+            gh release upload "$TAG" dist/*
           else
             gh release create "$TAG" dist/* \
               --verify-tag \
-              --prerelease \
+              --latest \
               --title "Orbo OS ${TAG}" \
               --generate-notes
           fi

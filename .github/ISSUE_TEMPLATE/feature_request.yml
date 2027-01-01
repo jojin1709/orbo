@@ -1,0 +1,46 @@
+name: Feature request
+description: Suggest an improvement consistent with Orbo's privacy/design rules
+title: "[Feature] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Orbo is privacy-first and local-only: no analytics, ads, accounts, or Google Play services.
+        Please check AGENTS.md / ECOSYSTEM.md first — ideas needing new network use, permissions,
+        or a server must say why and how they stay within the internet register.
+  - type: dropdown
+    id: component
+    attributes:
+      label: Component
+      options:
+        - Launcher (app)
+        - Notes / Files / Gallery / Dialer / Messages
+        - Store (apps/store, tools/catalog)
+        - Orbo Link / PC Link (apps/link, tools/pc-link)
+        - Orbo Installer (tools/installer)
+        - Orbo OS / GSI kit (os/)
+        - Website (website/)
+        - Other / docs
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem / motivation
+      description: What are you trying to do that you can't today?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+      description: How should it behave? Note any permission/network/privacy impact.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+    validations:
+      required: false

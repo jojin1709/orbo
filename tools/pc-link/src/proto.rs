@@ -1,8 +1,8 @@
-//! Orbo Link protocol v1: handshake, pairing, sessions and secure framing.
+//! Orbo Link protocol v2: handshake, pairing, sessions and secure framing.
 //!
 //! See `docs/PC_LINK_PROTOCOL.md` for the wire specification. This module
 //! implements the PC (initiator) side and the shared cryptographic
-//! derivations that the Android app mirrors.
+//! derivations that the Android app mirrors. Protocol v1 is rejected.
 
 use crate::crypto::*;
 use crate::frame::*;
@@ -12,14 +12,15 @@ use sha2::Sha256;
 use std::fmt;
 use std::io::{Read, Write};
 
-pub const PROTOCOL_VERSION: u8 = 1;
+pub const PROTOCOL_VERSION: u8 = 2;
 pub const MAX_NAME_CHARS: usize = 64;
-pub const PAIR_LABEL: &[u8] = b"orbo-link/v1 pair";
-pub const SESSION_LABEL: &[u8] = b"orbo-link/v1 session";
-pub const SAS_LABEL: &[u8] = b"orbo-link/v1 sas";
-pub const PAIR_KEY_INFO: &[u8] = b"orbo-link/v1 pair-key";
-pub const KEY_PC_TO_PHONE: &[u8] = b"orbo-link/v1 key pc->phone";
-pub const KEY_PHONE_TO_PC: &[u8] = b"orbo-link/v1 key phone->pc";
+pub const PAIR_LABEL: &[u8] = b"orbo-link/v2 pair";
+pub const SESSION_LABEL: &[u8] = b"orbo-link/v2 session";
+pub const SAS_LABEL: &[u8] = b"orbo-link/v2 sas";
+pub const PAIR_KEY_INFO: &[u8] = b"orbo-link/v2 pair-key";
+pub const KEY_PC_TO_PHONE: &[u8] = b"orbo-link/v2 key pc->phone";
+pub const KEY_PHONE_TO_PC: &[u8] = b"orbo-link/v2 key phone->pc";
+pub const COMMIT_LABEL: &[u8] = b"orbo-link/v2 commit";
 pub const PROOF_PC: &[u8] = b"pc-confirm";
 pub const PROOF_PHONE: &[u8] = b"phone-approve";
 
@@ -119,18 +120,41 @@ impl HelloInfo {
         Ok(Self { name, id, eph, nonce })
     }
 
+    /// Parses a session `hello` (the initiator's full hello fields). Pairing
+    /// hellos carry only a commitment and are rejected here.
+    #[allow(clippy::too_many_arguments)]
+    pub fn from_session_hello(
+        v: u8,
+        name: &str,
+        id: Option<&str>,
+        eph: Option<&str>,
+        nonce: Option<&str>,
+        commit: Option<&str>,
+        pair: bool,
+    ) -> Result<Self, ProtoError> {
+        if pair || commit.is_some() {
+            return Err(ProtoError::BadMessage("expected session hello, got pairing hello".into()));
+        }
+        let id = id.ok_or_else(|| ProtoError::BadMessage("missing identity key".into()))?;
+        let eph = eph.ok_or_else(|| ProtoError::BadMessage("missing ephemeral key".into()))?;
+        let nonce = nonce.ok_or_else(|| ProtoError::BadMessage("missing nonce".into()))?;
+        Self::from_fields(v, name, id, eph, nonce)
+    }
+
     pub fn device_id(&self) -> String {
         device_id(&self.id)
     }
 
-    pub fn to_hello(&self, pair: bool) -> HandshakeMsg {
+    /// Phone's full `hello` used by a session (never by pairing).
+    pub fn to_session_hello(&self) -> HandshakeMsg {
         HandshakeMsg::Hello {
             v: PROTOCOL_VERSION,
             name: self.name.clone(),
-            id: b64(&self.id),
-            eph: b64(&self.eph),
-            nonce: b64(&self.nonce),
-            pair,
+            id: Some(b64(&self.id)),
+            eph: Some(b64(&self.eph)),
+            nonce: Some(b64(&self.nonce)),
+            commit: None,
+            pair: false,
         }
     }
 
@@ -145,6 +169,22 @@ impl HelloInfo {
     }
 }
 
+/// Pairing commitment: SHA-256("orbo-link/v2 commit" ‖ id ‖ eph ‖ nonce).
+pub fn commit_to(id: &[u8; 32], eph: &[u8; 32], nonce: &[u8; 16]) -> [u8; 32] {
+    use sha2::Digest;
+    let mut h = Sha256::new();
+    h.update(COMMIT_LABEL);
+    h.update(id);
+    h.update(eph);
+    h.update(nonce);
+    h.finalize().into()
+}
+
+/// Constant-time check of a pairing commitment against the revealed fields.
+pub fn verify_commit(commit: &[u8; 32], id: &[u8; 32], eph: &[u8; 32], nonce: &[u8; 16]) -> bool {
+    constant_time_eq(commit, &commit_to(id, eph, nonce))
+}
+
 /// Plaintext handshake frames.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "t", rename_all = "snake_case")]
@@ -152,9 +192,14 @@ pub enum HandshakeMsg {
     Hello {
         v: u8,
         name: String,
-        id: String,
-        eph: String,
-        nonce: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        id: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        eph: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        nonce: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        commit: Option<String>,
         #[serde(default)]
         pair: bool,
     },
@@ -165,6 +210,12 @@ pub enum HandshakeMsg {
         eph: String,
         nonce: String,
     },
+    Reveal {
+        id: String,
+        eph: String,
+        nonce: String,
+    },
+    PairReady,
     PairProof {
         proof: String,
     },
@@ -183,6 +234,8 @@ fn hs_name(m: &HandshakeMsg) -> &'static str {
     match m {
         HandshakeMsg::Hello { .. } => "hello",
         HandshakeMsg::PairChallenge { .. } => "pair_challenge",
+        HandshakeMsg::Reveal { .. } => "reveal",
+        HandshakeMsg::PairReady => "pair_ready",
         HandshakeMsg::PairProof { .. } => "pair_proof",
         HandshakeMsg::PairConfirm { .. } => "pair_confirm",
         HandshakeMsg::PairReject => "pair_reject",
@@ -452,11 +505,44 @@ impl PcHello {
         };
         Ok(Self { hello, eph })
     }
+
+    fn commit(&self) -> [u8; 32] {
+        commit_to(&self.hello.id, &self.hello.eph, &self.hello.nonce)
+    }
+
+    /// Pairing `hello`: carries only a commitment to id/eph/nonce.
+    fn to_pair_hello(&self) -> HandshakeMsg {
+        HandshakeMsg::Hello {
+            v: PROTOCOL_VERSION,
+            name: self.hello.name.clone(),
+            id: None,
+            eph: None,
+            nonce: None,
+            commit: Some(b64(&self.commit())),
+            pair: true,
+        }
+    }
+
+    /// Reveals the fields committed to in the pairing `hello`.
+    fn reveal(&self) -> HandshakeMsg {
+        HandshakeMsg::Reveal {
+            id: b64(&self.hello.id),
+            eph: b64(&self.hello.eph),
+            nonce: b64(&self.hello.nonce),
+        }
+    }
 }
 
 /// Runs the PC side of the pairing handshake. `ask_code` receives the phone
 /// info and the PC's computed code and returns the code the user typed from
 /// the phone screen.
+///
+/// Protocol v2 commit-then-reveal: the PC's `hello` carries only a hash
+/// commitment to its identity key, ephemeral key and nonce. The phone sends
+/// its `pair_challenge` first, then the PC reveals its fields, the phone
+/// verifies the commitment and replies `pair_ready`, and only then are the
+/// codes shown. This stops an active MITM from grinding its own handshake
+/// fields to force both SAS codes to match.
 pub fn pc_pair<S: Read + Write, F>(
     stream: &mut S,
     identity: &Identity,
@@ -467,15 +553,20 @@ where
     F: FnMut(&HelloInfo, &str) -> Result<String, ProtoError>,
 {
     let me = PcHello::new(identity, name)?;
-    send_handshake(stream, &me.hello.to_hello(true))?;
+    send_handshake(stream, &me.to_pair_hello())?;
     let phone = match recv_handshake(stream)? {
-        HandshakeMsg::PairChallenge { v, name, id, eph, nonce } => {
-            HelloInfo::from_fields(v, &name, &id, &eph, &nonce)?
-        }
+        HandshakeMsg::PairChallenge { v, name, id, eph, nonce } => HelloInfo::from_fields(v, &name, &id, &eph, &nonce)?,
         HandshakeMsg::Error { code, message } => return Err(ProtoError::Remote { code, message }),
         HandshakeMsg::PairReject => return Err(ProtoError::PairRejected),
         other => return Err(ProtoError::Unexpected(format!("expected pair_challenge, got {}", hs_name(&other)))),
     };
+    send_handshake(stream, &me.reveal())?;
+    match recv_handshake(stream)? {
+        HandshakeMsg::PairReady => {}
+        HandshakeMsg::PairReject => return Err(ProtoError::PairRejected),
+        HandshakeMsg::Error { code, message } => return Err(ProtoError::Remote { code, message }),
+        other => return Err(ProtoError::Unexpected(format!("expected pair_ready, got {}", hs_name(&other)))),
+    }
     let keys = compute_pairing(Role::Pc, identity, &me.eph, &me.hello, &phone)?;
     let typed = ask_code(&phone, &keys.sas)?;
     if sas_digits(&typed) != sas_digits(&keys.sas) {
@@ -513,9 +604,17 @@ pub fn pc_session<S: Read + Write>(
     peers: &[[u8; 32]],
 ) -> Result<PcSession<S>, ProtoError> {
     let me = PcHello::new(identity, name)?;
-    send_handshake(&mut stream, &me.hello.to_hello(false))?;
+    send_handshake(&mut stream, &me.hello.to_session_hello())?;
     let phone = match recv_handshake(&mut stream)? {
-        HandshakeMsg::Hello { v, name, id, eph, nonce, .. } => HelloInfo::from_fields(v, &name, &id, &eph, &nonce)?,
+        HandshakeMsg::Hello { v, name, id, eph, nonce, commit, pair } => HelloInfo::from_session_hello(
+            v,
+            &name,
+            id.as_deref(),
+            eph.as_deref(),
+            nonce.as_deref(),
+            commit.as_deref(),
+            pair,
+        )?,
         HandshakeMsg::Error { code, .. } if code == "not_paired" => return Err(ProtoError::NotPaired),
         HandshakeMsg::Error { code, message } => return Err(ProtoError::Remote { code, message }),
         other => return Err(ProtoError::Unexpected(format!("expected hello, got {}", hs_name(&other)))),
@@ -693,8 +792,44 @@ mod tests {
         let parsed: ControlMsg = serde_json::from_str(r#"{"t":"file_end","id":"ab"}"#).unwrap();
         assert_eq!(parsed, ControlMsg::FileEnd { id: "ab".into() });
         assert!(serde_json::from_str::<ControlMsg>(r#"{"t":"nope"}"#).is_err());
-        let hs: HandshakeMsg = serde_json::from_str(r#"{"t":"hello","v":1,"name":"x","id":"a","eph":"b","nonce":"c"}"#).unwrap();
-        assert!(matches!(hs, HandshakeMsg::Hello { pair: false, .. }));
+        let hs: HandshakeMsg = serde_json::from_str(r#"{"t":"hello","v":2,"name":"x","id":"a","eph":"b","nonce":"c"}"#).unwrap();
+        assert!(matches!(hs, HandshakeMsg::Hello { pair: false, commit: None, .. }));
+        let hs: HandshakeMsg =
+            serde_json::from_str(r#"{"t":"hello","v":2,"name":"x","commit":"AAAA","pair":true}"#).unwrap();
+        assert!(matches!(hs, HandshakeMsg::Hello { pair: true, commit: Some(_), id: None, .. }));
+        assert_eq!(serde_json::to_string(&HandshakeMsg::PairReady).unwrap(), r#"{"t":"pair_ready"}"#);
+        assert_eq!(
+            serde_json::to_string(&HandshakeMsg::Reveal { id: "a".into(), eph: "b".into(), nonce: "c".into() }).unwrap(),
+            r#"{"t":"reveal","id":"a","eph":"b","nonce":"c"}"#
+        );
+    }
+
+    #[test]
+    fn commit_binds_fields_and_v1_is_rejected() {
+        let pc_static = Identity::generate();
+        let pc_eph = Identity::generate();
+        let ph_static = Identity::generate();
+        let ph_eph = Identity::generate();
+        let pc = info("pc", &pc_static, &pc_eph, [1u8; 16]);
+        let ph = info("phone", &ph_static, &ph_eph, [2u8; 16]);
+
+        let commit = commit_to(&pc.id, &pc.eph, &pc.nonce);
+        assert!(verify_commit(&commit, &pc.id, &pc.eph, &pc.nonce));
+        assert!(!verify_commit(&commit, &ph_static.public_bytes(), &pc.eph, &pc.nonce));
+        assert!(!verify_commit(&commit, &pc.id, &ph_eph.public_bytes(), &pc.nonce));
+        assert!(!verify_commit(&commit, &pc.id, &pc.eph, &ph.nonce));
+        assert_ne!(commit, commit_to(&pc.id, &ph_eph.public_bytes(), &pc.nonce));
+
+        // Protocol v1 hellos / challenges are rejected as unsupported.
+        let id = b64(&pc.id);
+        let eph = b64(&pc.eph);
+        let nonce = b64(&pc.nonce);
+        assert!(matches!(
+            HelloInfo::from_fields(1, "Old PC", &id, &eph, &nonce),
+            Err(ProtoError::UnsupportedVersion(1))
+        ));
+        assert_eq!(PROTOCOL_VERSION, 2);
+        let _ = ph;
     }
 
     #[test]

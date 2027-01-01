@@ -27,13 +27,15 @@ class PhoneFlowTest {
     private val phoneIdentity = IdentityKeys.generate()
     private val pcIdentity = IdentityKeys.generate()
 
-    private class TestPrompt(private val autoApprove: Boolean) : PairingPrompt {
+    private class TestPrompt(private val autoApprove: Boolean, private val refusal: String? = null) : PairingPrompt {
         val events = CopyOnWriteArrayList<String>()
         val codes = CopyOnWriteArrayList<String>()
         val verified = CountDownLatch(1)
         private val decision = CountDownLatch(1)
 
         @Volatile private var approve = autoApprove
+
+        override fun allowPairing(): String? = refusal
 
         override fun onChallenge(pc: HelloInfo, code: String, alreadyPaired: Boolean) {
             codes.add(code)
@@ -222,14 +224,24 @@ class PhoneFlowTest {
     }
 
     private fun helloJson(pcIdentity: IdentityKeys, pcEph: IdentityKeys, pcNonce: ByteArray, pair: Boolean): JSONObject =
-        JSONObject()
-            .put("t", "hello")
-            .put("v", 1)
-            .put("name", "Test PC")
-            .put("id", LinkCrypto.b64(pcIdentity.publicKey))
-            .put("eph", LinkCrypto.b64(pcEph.publicKey))
-            .put("nonce", LinkCrypto.b64(pcNonce))
-            .put("pair", pair)
+        if (pair) {
+            // Protocol v2 pairing hello: commitment only, no id/eph/nonce yet.
+            JSONObject()
+                .put("t", "hello")
+                .put("v", LinkLimits.PROTOCOL_VERSION)
+                .put("name", "Test PC")
+                .put("commit", LinkCrypto.b64(LinkProtocol.commit(pcIdentity.publicKey, pcEph.publicKey, pcNonce)))
+                .put("pair", true)
+        } else {
+            JSONObject()
+                .put("t", "hello")
+                .put("v", LinkLimits.PROTOCOL_VERSION)
+                .put("name", "Test PC")
+                .put("id", LinkCrypto.b64(pcIdentity.publicKey))
+                .put("eph", LinkCrypto.b64(pcEph.publicKey))
+                .put("nonce", LinkCrypto.b64(pcNonce))
+                .put("pair", false)
+        }
 
     private fun pcHelloInfo(pcIdentity: IdentityKeys, pcEph: IdentityKeys, pcNonce: ByteArray) =
         HelloInfo("Test PC", pcIdentity.publicKey, pcEph.publicKey, pcNonce)
@@ -247,8 +259,8 @@ class PhoneFlowTest {
         val stream = LinkSecureStream(socket.getInputStream(), socket.getOutputStream(), keys.sendKey, keys.recvKey)
         val ready = stream.recv() as SecureFrame.Json
         assertEquals("ready", ready.obj.getString("t"))
-        assertEquals(1, ready.obj.getInt("v"))
-        stream.sendJson(JSONObject().put("t", "ready").put("v", 1))
+        assertEquals(LinkLimits.PROTOCOL_VERSION, ready.obj.getInt("v"))
+        stream.sendJson(JSONObject().put("t", "ready").put("v", LinkLimits.PROTOCOL_VERSION))
         return stream
     }
 
@@ -272,7 +284,10 @@ class PhoneFlowTest {
         assertEquals("pair_challenge", challenge.getString("t"))
         val ph = LinkProtocol.parseHelloLike(challenge, "pair_challenge")
         assertArrayEquals(phoneIdentity.publicKey, ph.id)
-        val keys = LinkProtocol.computePairing(Role.PC, pcIdentity, pcEph, pcHelloInfo(pcIdentity, pcEph, pcNonce), ph)
+        val pcInfo = pcHelloInfo(pcIdentity, pcEph, pcNonce)
+        LinkProtocol.writeHandshake(out, pcInfo.toRevealJson())
+        assertEquals("pair_ready", LinkProtocol.readHandshake(input).getString("t"))
+        val keys = LinkProtocol.computePairing(Role.PC, pcIdentity, pcEph, pcInfo, ph)
         // The phone shows the same code the PC computes.
         while (prompt.codes.isEmpty()) Thread.sleep(5)
         assertEquals(keys.sas, prompt.codes[0])
@@ -298,6 +313,98 @@ class PhoneFlowTest {
     }
 
     @Test
+    fun pairingHelloRevealsNothingBeforeTheChallenge() {
+        val stored = CopyOnWriteArrayList<HelloInfo>()
+        val prompt = TestPrompt(autoApprove = true)
+        val h = startPhone(prompt = prompt, storedPairings = stored)
+        val sock = h.connect()
+        val pcEph = IdentityKeys.generate()
+        val pcNonce = ByteArray(16) { 9 }
+        val hello = helloJson(pcIdentity, pcEph, pcNonce, pair = true)
+        assertFalse(hello.has("id"))
+        assertFalse(hello.has("eph"))
+        assertFalse(hello.has("nonce"))
+        assertEquals(44, hello.getString("commit").length)
+        LinkProtocol.writeHandshake(sock.getOutputStream(), hello)
+        val challenge = LinkProtocol.readHandshake(sock.getInputStream())
+        assertEquals("pair_challenge", challenge.getString("t"))
+        // Before the PC reveals, the phone has not shown any code.
+        Thread.sleep(100)
+        assertTrue(prompt.codes.isEmpty())
+        sock.close()
+    }
+
+    @Test
+    fun pairingRefusedByGateSendsErrorWithoutChallengeOrCode() {
+        val stored = CopyOnWriteArrayList<HelloInfo>()
+        val prompt = TestPrompt(autoApprove = true, refusal = "pairing_not_open")
+        val h = startPhone(prompt = prompt, storedPairings = stored)
+        val sock = h.connect()
+        val pcEph = IdentityKeys.generate()
+        val pcNonce = ByteArray(16) { 5 }
+        LinkProtocol.writeHandshake(
+            sock.getOutputStream(),
+            helloJson(pcIdentity, pcEph, pcNonce, pair = true),
+        )
+        val reply = LinkProtocol.readHandshake(sock.getInputStream())
+        assertEquals("error", reply.getString("t"))
+        assertEquals("pairing_not_open", reply.getString("code"))
+        val outcome = h.awaitOutcome() as HandshakeOutcome.Refused
+        assertEquals("pairing_not_open", outcome.code)
+        assertTrue(prompt.codes.isEmpty())
+        assertTrue(prompt.events.isEmpty())
+        assertTrue(stored.isEmpty())
+        sock.close()
+    }
+
+    @Test
+    fun badCommitIsRejectedBeforeShowingCode() {
+        val stored = CopyOnWriteArrayList<HelloInfo>()
+        val prompt = TestPrompt(autoApprove = true)
+        val h = startPhone(prompt = prompt, storedPairings = stored)
+        val sock = h.connect()
+        val pcEph = IdentityKeys.generate()
+        val pcNonce = ByteArray(16) { 6 }
+        val hello = helloJson(pcIdentity, pcEph, pcNonce, pair = true)
+        hello.put("commit", LinkCrypto.b64(ByteArray(32) { 9 }))
+        LinkProtocol.writeHandshake(sock.getOutputStream(), hello)
+        val challenge = LinkProtocol.readHandshake(sock.getInputStream())
+        assertEquals("pair_challenge", challenge.getString("t"))
+        LinkProtocol.writeHandshake(sock.getOutputStream(), pcHelloInfo(pcIdentity, pcEph, pcNonce).toRevealJson())
+        val reply = LinkProtocol.readHandshake(sock.getInputStream())
+        assertEquals("error", reply.getString("t"))
+        assertEquals("bad_commit", reply.getString("code"))
+        val outcome = h.awaitOutcome() as HandshakeOutcome.Refused
+        assertEquals("bad_commit", outcome.code)
+        assertTrue(prompt.codes.isEmpty())
+        assertFalse(prompt.events.contains("verified"))
+        assertTrue(stored.isEmpty())
+        sock.close()
+    }
+
+    @Test
+    fun protocolV1HelloIsRejected() {
+        val prompt = TestPrompt(autoApprove = true)
+        val h = startPhone(prompt = prompt)
+        val sock = h.connect()
+        val old = JSONObject()
+            .put("t", "hello")
+            .put("v", 1)
+            .put("name", "Old PC")
+            .put("id", LinkCrypto.b64(pcIdentity.publicKey))
+            .put("eph", LinkCrypto.b64(IdentityKeys.generate().publicKey))
+            .put("nonce", LinkCrypto.b64(ByteArray(16) { 1 }))
+            .put("pair", false)
+        LinkProtocol.writeHandshake(sock.getOutputStream(), old)
+        val reply = LinkProtocol.readHandshake(sock.getInputStream())
+        assertEquals("error", reply.getString("t"))
+        assertEquals("unsupported_version", reply.getString("code"))
+        val outcome = h.awaitOutcome() as HandshakeOutcome.Refused
+        assertEquals("unsupported_version", outcome.code)
+        sock.close()
+    }
+
+    @Test
     fun wrongPcProofIsRejectedAndNothingIsStored() {
         val stored = CopyOnWriteArrayList<HelloInfo>()
         val prompt = TestPrompt(autoApprove = true)
@@ -308,6 +415,8 @@ class PhoneFlowTest {
         LinkProtocol.writeHandshake(sock.getOutputStream(), helloJson(pcIdentity, pcEph, pcNonce, pair = true))
         val challenge = LinkProtocol.readHandshake(sock.getInputStream())
         assertEquals("pair_challenge", challenge.getString("t"))
+        LinkProtocol.writeHandshake(sock.getOutputStream(), pcHelloInfo(pcIdentity, pcEph, pcNonce).toRevealJson())
+        assertEquals("pair_ready", LinkProtocol.readHandshake(sock.getInputStream()).getString("t"))
         // A proof that does not verify.
         LinkProtocol.writeHandshake(sock.getOutputStream(), JSONObject().put("t", "pair_proof").put("proof", LinkCrypto.b64(ByteArray(32))))
         val reply = LinkProtocol.readHandshake(sock.getInputStream())
@@ -331,7 +440,10 @@ class PhoneFlowTest {
         LinkProtocol.writeHandshake(sock.getOutputStream(), helloJson(pcIdentity, pcEph, pcNonce, pair = true))
         val challenge = LinkProtocol.readHandshake(sock.getInputStream())
         val ph = LinkProtocol.parseHelloLike(challenge, "pair_challenge")
-        val keys = LinkProtocol.computePairing(Role.PC, pcIdentity, pcEph, pcHelloInfo(pcIdentity, pcEph, pcNonce), ph)
+        val pcInfo = pcHelloInfo(pcIdentity, pcEph, pcNonce)
+        LinkProtocol.writeHandshake(sock.getOutputStream(), pcInfo.toRevealJson())
+        assertEquals("pair_ready", LinkProtocol.readHandshake(sock.getInputStream()).getString("t"))
+        val keys = LinkProtocol.computePairing(Role.PC, pcIdentity, pcEph, pcInfo, ph)
         LinkProtocol.writeHandshake(sock.getOutputStream(), JSONObject().put("t", "pair_proof").put("proof", LinkCrypto.b64(LinkProtocol.pcProof(keys.pairKey))))
         // Wait until the phone verified the PC proof, then the user taps Reject.
         assertTrue(prompt.verified.await(5, TimeUnit.SECONDS))

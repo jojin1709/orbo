@@ -63,11 +63,24 @@ class HelloInfo(
 
     fun toChallengeJson(): JSONObject = toJson(false).put("t", "pair_challenge")
 
+    /** Protocol v2 `reveal`: opens the commitment sent in the pairing `hello`. */
+    fun toRevealJson(): JSONObject = JSONObject()
+        .put("t", "reveal")
+        .put("id", LinkCrypto.b64(id))
+        .put("eph", LinkCrypto.b64(eph))
+        .put("nonce", LinkCrypto.b64(nonce))
+
     fun sameKeys(other: HelloInfo): Boolean =
         LinkCrypto.constantTimeEquals(id, other.id) &&
             LinkCrypto.constantTimeEquals(eph, other.eph) &&
             LinkCrypto.constantTimeEquals(nonce, other.nonce)
 }
+
+/** Parsed `reveal` fields (protocol v2 pairing). */
+class RevealInfo(val id: ByteArray, val eph: ByteArray, val nonce: ByteArray)
+
+/** Parsed `hello`: either a session hello (full fields) or a pairing hello (commitment only). */
+class HelloEnvelope(val name: String, val pair: Boolean, val commit: ByteArray?, val info: HelloInfo?)
 
 class PairingKeys(val sas: String, val pairKey: ByteArray)
 
@@ -84,12 +97,13 @@ object LinkProtocol {
     const val PROTOCOL_VERSION = LinkLimits.PROTOCOL_VERSION
     const val MAX_NAME_CHARS = 64
     const val MAX_LAN_LABEL_BYTES = 63
-    val PAIR_LABEL = "orbo-link/v1 pair".toByteArray(Charsets.UTF_8)
-    val SESSION_LABEL = "orbo-link/v1 session".toByteArray(Charsets.UTF_8)
-    val SAS_LABEL = "orbo-link/v1 sas".toByteArray(Charsets.UTF_8)
-    val PAIR_KEY_INFO = "orbo-link/v1 pair-key".toByteArray(Charsets.UTF_8)
-    val KEY_PC_TO_PHONE = "orbo-link/v1 key pc->phone".toByteArray(Charsets.UTF_8)
-    val KEY_PHONE_TO_PC = "orbo-link/v1 key phone->pc".toByteArray(Charsets.UTF_8)
+    val PAIR_LABEL = "orbo-link/v2 pair".toByteArray(Charsets.UTF_8)
+    val SESSION_LABEL = "orbo-link/v2 session".toByteArray(Charsets.UTF_8)
+    val SAS_LABEL = "orbo-link/v2 sas".toByteArray(Charsets.UTF_8)
+    val PAIR_KEY_INFO = "orbo-link/v2 pair-key".toByteArray(Charsets.UTF_8)
+    val KEY_PC_TO_PHONE = "orbo-link/v2 key pc->phone".toByteArray(Charsets.UTF_8)
+    val KEY_PHONE_TO_PC = "orbo-link/v2 key phone->pc".toByteArray(Charsets.UTF_8)
+    val COMMIT_LABEL = "orbo-link/v2 commit".toByteArray(Charsets.UTF_8)
     val PROOF_PC = "pc-confirm".toByteArray(Charsets.UTF_8)
     val PROOF_PHONE = "phone-approve".toByteArray(Charsets.UTF_8)
     val AEAD_AAD = LinkCrypto.LABEL_BYTES
@@ -149,6 +163,62 @@ object LinkProtocol {
         } catch (e: LinkCryptoException) {
             throw LinkProtocolException("bad_message", e.message ?: "invalid $what", e)
         }
+
+    /**
+     * Parses a `hello`. Session hellos (`pair` absent/false) carry id/eph/nonce;
+     * pairing hellos (`pair` true) carry only `commit`, a 32-byte hash binding
+     * the PC's identity key, ephemeral key and nonce.
+     */
+    fun parseHello(obj: JSONObject): HelloEnvelope {
+        val t = obj.optString("t", "")
+        if (t != "hello") throw LinkProtocolException("bad_message", "expected hello")
+        val v = obj.optInt("v", -1)
+        if (v != PROTOCOL_VERSION) throw LinkProtocolException("unsupported_version", "unsupported protocol version $v")
+        val name = sanitizeName(obj.optString("name", ""))
+        if (name.isEmpty()) throw LinkProtocolException("bad_message", "empty device name")
+        val pairValue = obj.opt("pair")
+        if (pairValue != null && pairValue !is Boolean) {
+            throw LinkProtocolException("bad_message", "invalid pair flag")
+        }
+        val pair = pairValue == true
+        return if (pair) {
+            val commit = b64DecodeExact(obj.opt("commit"), 32, "commit")
+            HelloEnvelope(name, true, commit, null)
+        } else {
+            val info = HelloInfo(
+                name = name,
+                id = b64DecodeExact(obj.opt("id"), 32, "identity key"),
+                eph = b64DecodeExact(obj.opt("eph"), 32, "ephemeral key"),
+                nonce = b64DecodeExact(obj.opt("nonce"), 16, "nonce"),
+            )
+            HelloEnvelope(name, false, null, info)
+        }
+    }
+
+    fun parseReveal(obj: JSONObject): RevealInfo {
+        val t = obj.optString("t", "")
+        if (t != "reveal") throw LinkProtocolException("bad_message", "expected reveal")
+        return RevealInfo(
+            id = b64DecodeExact(obj.opt("id"), 32, "identity key"),
+            eph = b64DecodeExact(obj.opt("eph"), 32, "ephemeral key"),
+            nonce = b64DecodeExact(obj.opt("nonce"), 16, "nonce"),
+        )
+    }
+
+    /** SHA-256("orbo-link/v2 commit" ‖ id ‖ eph ‖ nonce). */
+    fun commit(id: ByteArray, eph: ByteArray, nonce: ByteArray): ByteArray {
+        require(id.size == 32 && eph.size == 32 && nonce.size == 16) { "invalid commit fields" }
+        val md = java.security.MessageDigest.getInstance("SHA-256")
+        md.update(COMMIT_LABEL)
+        md.update(id)
+        md.update(eph)
+        md.update(nonce)
+        return md.digest()
+    }
+
+    /** Constant-time check of the pairing commitment against the revealed fields. */
+    fun verifyCommit(commit: ByteArray, info: HelloInfo): Boolean =
+        commit.size == 32 && LinkCrypto.constantTimeEquals(commit, commit(info.id, info.eph, info.nonce))
 
     fun parseHelloLike(obj: JSONObject, expectedType: String): HelloInfo {
         val t = obj.optString("t", "")

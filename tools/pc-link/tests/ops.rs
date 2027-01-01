@@ -41,14 +41,23 @@ where
         sock.set_read_timeout(Some(Duration::from_secs(20))).unwrap();
         sock.set_write_timeout(Some(Duration::from_secs(20))).unwrap();
         let hello = match recv_handshake(&mut sock).map_err(|e| e.to_string())? {
-            HandshakeMsg::Hello { v, name, id, eph, nonce, pair } => (v, name, id, eph, nonce, pair),
+            HandshakeMsg::Hello { v, name, id, eph, nonce, commit, pair } => (v, name, id, eph, nonce, commit, pair),
             _ => return Err("expected hello".into()),
         };
-        let (v, name, id, eph, nonce, pair) = hello;
+        let (v, name, id, eph, nonce, commit, pair) = hello;
         if pair {
             return Err("unexpected pairing hello".into());
         }
-        let pc = HelloInfo::from_fields(v, &name, &id, &eph, &nonce).map_err(|e| e.to_string())?;
+        let pc = HelloInfo::from_session_hello(
+            v,
+            &name,
+            id.as_deref(),
+            eph.as_deref(),
+            nonce.as_deref(),
+            commit.as_deref(),
+            pair,
+        )
+        .map_err(|e| e.to_string())?;
         if pc.id != pc_id {
             send_handshake(&mut sock, &HandshakeMsg::Error { code: "not_paired".into(), message: "Run orbo-link pair on the PC.".into() })
                 .map_err(|e| e.to_string())?;
@@ -61,12 +70,12 @@ where
             eph: ph_eph.public_bytes(),
             nonce: random_bytes::<16>(),
         };
-        send_handshake(&mut sock, &ph.to_hello(false)).map_err(|e| e.to_string())?;
+        send_handshake(&mut sock, &ph.to_session_hello()).map_err(|e| e.to_string())?;
         let keys = compute_session(Role::Phone, &phone_id, &ph_eph, &pc, &ph).map_err(|e| e.to_string())?;
         let mut stream = SecureStream::new(sock, keys);
-        stream.send_json(&ControlMsg::Ready { v: 1 }).map_err(|e| e.to_string())?;
+        stream.send_json(&ControlMsg::Ready { v: PROTOCOL_VERSION }).map_err(|e| e.to_string())?;
         match stream.recv().map_err(|e| e.to_string())? {
-            SecureFrame::Json(ControlMsg::Ready { v: 1 }) => {}
+            SecureFrame::Json(ControlMsg::Ready { v }) if v == PROTOCOL_VERSION => {}
             _ => return Err("expected ready".into()),
         }
         handler(&mut stream, &pc)
@@ -133,12 +142,14 @@ fn pair_stores_the_phone_in_the_state_directory() {
             let (mut sock, _) = listener.accept().unwrap();
             sock.set_read_timeout(Some(Duration::from_secs(10))).unwrap();
             let hello = match recv_handshake(&mut sock).map_err(|e| e.to_string())? {
-                HandshakeMsg::Hello { v, name, id, eph, nonce, pair } => (v, name, id, eph, nonce, pair),
+                HandshakeMsg::Hello { v, name, id, eph, nonce, commit, pair } => (v, name, id, eph, nonce, commit, pair),
                 _ => return Err("expected hello".into()),
             };
-            let (v, name, id, eph, nonce, pair) = hello;
+            let (v, name, id, eph, nonce, commit, pair) = hello;
             assert!(pair, "pair flag must be true");
-            let pc = HelloInfo::from_fields(v, &name, &id, &eph, &nonce).unwrap();
+            assert_eq!(v, PROTOCOL_VERSION);
+            assert!(id.is_none() && eph.is_none() && nonce.is_none(), "pairing hello must only commit");
+            let commit = unb64_exact::<32>(commit.as_deref().ok_or("missing commit")?, "commit").map_err(|e| e.to_string())?;
             let ph_eph = Identity::generate();
             let ph = HelloInfo {
                 name: "Pixel Phone".into(),
@@ -147,6 +158,18 @@ fn pair_stores_the_phone_in_the_state_directory() {
                 nonce: random_bytes::<16>(),
             };
             send_handshake(&mut sock, &ph.to_challenge()).unwrap();
+            let (rid, reph, rnonce) = match recv_handshake(&mut sock).map_err(|e| e.to_string())? {
+                HandshakeMsg::Reveal { id, eph, nonce } => (id, eph, nonce),
+                _ => return Err("expected reveal".into()),
+            };
+            let pc_id = unb64_exact::<32>(&rid, "identity key").map_err(|e| e.to_string())?;
+            let pc_eph = unb64_exact::<32>(&reph, "ephemeral key").map_err(|e| e.to_string())?;
+            let pc_nonce = unb64_exact::<16>(&rnonce, "nonce").map_err(|e| e.to_string())?;
+            if !verify_commit(&commit, &pc_id, &pc_eph, &pc_nonce) {
+                return Err("commit mismatch".into());
+            }
+            let pc = HelloInfo { name: sanitize_name(&name), id: pc_id, eph: pc_eph, nonce: pc_nonce };
+            send_handshake(&mut sock, &HandshakeMsg::PairReady).unwrap();
             let keys = compute_pairing(Role::Phone, &phone_for_thread, &ph_eph, &pc, &ph).unwrap();
             tx.send(keys.sas.clone()).unwrap();
             match recv_handshake(&mut sock).unwrap() {

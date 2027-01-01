@@ -8,20 +8,26 @@ plain-language checks at every destructive step. Windows first (same
 toolchain and conventions as `tools/pc-link`); the library is portable Rust.
 Small steps; each builds, tests, commits and pushes.
 
-**Status (2026-12-29):** v1 implemented — steps 1–5 done (`orbo-installer`
-1.0.0, release binary 0.54 MB, 93 tests passing: 63 library unit tests + 30
-CLI integration tests). Verified with real `adb` and `curl` on the
-`orbo-test` emulator and with fake `fastboot`; **real flashing is NOT
-verified** (needs an unlocked device + a Phase 7 image). Step 6 docs and
-website in progress; see [Step log](#step-log) and
-[Verified / not verified](#verified--not-verified).
+**Status (2027-01-01):** v1 implemented — steps 1–6 done (`orbo-installer`
+1.0.0, release binary 0.54 MB, **96 tests passing**: 66 library unit tests +
+1 bin test + 29 CLI integration tests). Verified with real `adb` and `curl`
+on the `orbo-test` emulator (earlier build) and with fake `fastboot`;
+**real flashing is NOT verified** (needs an unlocked device + a Phase 7
+image). Review-fix hardening (pinned keys, catalog v2 + replay state,
+generic-manifest `--product` gate, expanded flash guidance) is on `master`;
+see [Step log](#step-log) and [Verified / not verified](#verified--not-verified).
 
 ## Scope (v1)
 
 - **Verify** — SHA-256 (streaming) and detached ECDSA P-256 /
-  SHA256withECDSA signatures; signed OS-image manifests.
-- **Catalog** — verify/list a Store catalog (local files or an explicit URL)
-  using the same v1 catalog format as `apps/store` / `tools/catalog`.
+  SHA256withECDSA signatures; signed OS-image manifests. The OS release
+  public key is pinned by default; `--pubkey` overrides.
+- **Catalog** — verify/list a Store catalog **v2** (local files or an
+  explicit URL) using the same format as `apps/store` / `tools/catalog`
+  (required rising `sequence`, `expires`, per-app `signerSha256`, strict
+  package names; URL catalogs reject expired/replayed sequences via a
+  persisted per-URL high-water mark). Catalog signature defaults to the
+  pinned catalog key; `--pubkey` overrides.
 - **Fetch** — explicit download of a file the user names (HTTPS only;
   loopback HTTP for local servers/tests), verify SHA-256 and/or signature
   before the file appears at its destination; never overwrite.
@@ -43,16 +49,29 @@ website in progress; see [Step log](#step-log) and
    (`<file>.sig`, text). The signature covers the **exact raw bytes** of the
    file (catalog or manifest). Public keys are X.509 SubjectPublicKeyInfo DER
    (accepted as a `.der` file, PEM, base64 text, or a base64 string on the
-   command line) or a raw 65-byte uncompressed SEC1 point. There is no
-   production key yet (Store's is the ephemeral test key), so v1 takes
-   `--pubkey` explicitly; a release build will pin the production public key.
-   The Installer never needs or accepts a private key.
-2. **Store catalog v1 is reused verbatim** (`catalog.json` +
-   `catalog.json.sig`): `version`, `updated`, `apps[]` with `package`,
-   `name`, `versionName`, `apkUrl`, `sha256`, `permissions`, `notes`; strict
-   validation (version 1, non-empty package, URL scheme rules, valid
-   sha256). Signed bytes are the raw file bytes, exactly like
-   `CatalogSecurity.kt`.
+   command line) or a raw 65-byte uncompressed SEC1 point.
+   **Updated (2027-01-01):** two separate public keys are embedded in the
+   binary and used by default — the **OS release key** (SPKI DER SHA-256
+   `aa426cf08eab971275f095eaf8ab4f0c8aa3a2a965bfe72725c6ecad14e1e55e`) for
+   `verify --manifest`/`--sig`, `fetch` with a signature and
+   `flash --manifest`, and the **Store catalog key** (SPKI DER SHA-256
+   `98e427aabfc1130a57c504225eef3e9e7c99d476c2f2e17bb85ad3ff6fad51bb`) for
+   `catalog`, downloaded catalogs and `sideload`. The private halves are held
+   offline outside the repo; fixtures use a regenerated throwaway test key
+   (public half committed, private half at
+   `E:\dev\orbo-keys\fixture-test-private.pem`). `--pubkey` still overrides
+   for tests/custom keys; the default pinned keys reject the fixtures. The
+   Installer never needs or accepts a private key.
+2. **Store catalog v2** (`catalog.json` + `catalog.json.sig`; updated
+   2027-01-01 from v1): `version` (must be 2), `sequence` (rising integer >= 1),
+   `updated`, `expires` (`YYYY-MM-DD` UTC, inclusive; expired rejected),
+   `apps[]` with `package` (valid Android package id — 2+ dot-separated
+   `[A-Za-z][A-Za-z0-9_]*` segments, <= 255 chars), `name`, `versionName`,
+   `apkUrl`, `sha256`, required `signerSha256` (64 lowercase hex), `permissions`,
+   `notes`; duplicates rejected. Signed bytes are the raw file bytes, exactly
+   like `CatalogSecurity.kt`. URL catalogs (`catalog --url`) persist the last
+   accepted sequence per URL and reject `sequence <= last`; local `--catalog`
+   only checks structure/expiry.
 3. **OS image manifest `orbo-os-image/v1`** (UTF-8 JSON, signed with a
    detached `.sig` the same way):
    ```json
@@ -70,7 +89,8 @@ website in progress; see [Step log](#step-log) and
    ```
    `format`, `name`, `version`, `imageName`, `sha256`, `size` are required;
    `products` is an optional fastboot `product` allowlist (empty/absent means
-   any product — valid for a generic GSI, and printed loudly); `imageUrl` and
+   a generic image, and now **requires an explicit `--product <device product>`**
+   at flash time that must match the connected device); `imageUrl` and
    `notes` are optional. Unknown fields are rejected so a future format
    change cannot be silently misread. `tools/catalog/CatalogTool.java sign`
    can sign any file, including manifests.
@@ -85,8 +105,11 @@ website in progress; see [Step log](#step-log) and
    verifies size/hash/signature, then renames; never overwrites an existing
    destination; deletes the temp file on any failure. Caps: catalog and
    manifest 1 MiB, signature 4 KiB, APK 100 MB (same as Store), image
-   8 GiB. No telemetry, update checks, or background access; no state files
-   are written outside the files the user asks to create/download.
+   8 GiB. No telemetry, update checks, or background access. The only state
+   file is the catalog replay high-water map `catalog-sequence.json` under
+   `ORBO_INSTALLER_STATE_DIR` (else `%LOCALAPPDATA%\orbo-installer`,
+   `$XDG_STATE_HOME/orbo-installer`, `~/.local/state/orbo-installer`), written
+   only for accepted URL catalogs.
 5. **Tools.** `adb`/`fastboot` resolve from `--adb`/`--fastboot`, then
    `ORBO_ADB`/`ORBO_FASTBOOT`, then `ANDROID_HOME`/`ANDROID_SDK_ROOT`
    `platform-tools/`, then PATH. `curl` resolves from `--curl`, `ORBO_CURL`,
@@ -105,19 +128,26 @@ website in progress; see [Step log](#step-log) and
 8. **Flash safety (every check is a hard stop unless noted).** Image
    SHA-256/size must match the signed manifest (or explicit `--sha256`);
    exactly one fastboot device; `fastboot getvar product` must be readable
-   and, if the manifest lists `products`, match; `fastboot getvar unlocked`
-   must be `yes`; the device must already be in fastboot/fastbootd (the
-   Installer never runs `fastboot flashing unlock` / `oem unlock` and never
-   attempts to bypass a locked bootloader); the user sees image name/hash,
-   device product/serial, slot/userspace state and what will be overwritten
-   and must type `FLASH` unless `--yes`. If `is-userspace` is `no` (still in
+   and match the manifest's `products` allowlist or `--product` — a generic
+   manifest (`products: []`) is refused unless `--product` is given, and
+   `--product` with any manifest must match the device; `fastboot getvar
+   unlocked` must be `yes`; the device must already be in fastboot/fastbootd
+   (the Installer never runs `fastboot flashing unlock` / `oem unlock` and
+   never attempts to bypass a locked bootloader); the user sees image
+   name/hash, device product/serial, slot/userspace state, backup and
+   stock-firmware guidance, the possible need for a data wipe
+   (`fastboot -w`, which the installer does not run), the AVB/`vbmeta`
+   caveat, a developer/testing-build + no-hardware-validation warning, and
+   must type `FLASH` unless `--yes`. If `is-userspace` is `no` (still in
    the bootloader), a notice explains that dynamic-partition devices may need
    `adb reboot fastboot` (fastbootd) first. Only `flash system` is performed;
    `--reboot` runs `fastboot reboot` after a successful flash. Any failed
    check or non-zero fastboot exit is an error, never a success message.
-9. **No runtime state.** The Installer keeps no config, cache, or history;
-   it writes only files the user asked for (downloaded files, output dirs
-   none else) and its temp download files, which are removed on failure.
+9. **Minimal runtime state.** The Installer keeps no config, cache, or
+   history; it writes only files the user asked for (downloaded files), its
+   temp download files (removed on failure), and — for `catalog --url` only —
+   the per-URL accepted-sequence map `catalog-sequence.json` used to reject
+   catalog replays.
 
 ## Internet: optional, declared
 
@@ -131,42 +161,47 @@ Every download is hash- and/or signature-verified before use.
 
 ```
 orbo-installer verify   --file <path> [--sha256 <hex>] [--size <bytes>]
-                        [--sig <path> --pubkey <key>]
-orbo-installer verify   --manifest <orbo-os.json> --sig <file.sig> --pubkey <key>
+                        [--sig <path> [--pubkey <key>]]
+orbo-installer verify   --manifest <orbo-os.json> --sig <file.sig> [--pubkey <key>]
                         [--image <path>]
-orbo-installer catalog  --catalog <catalog.json> --sig <catalog.json.sig> --pubkey <key>
-orbo-installer catalog  --url <https://…/catalog.json> [--sig-url <url>] --pubkey <key>
+orbo-installer catalog  --catalog <catalog.json> --sig <catalog.json.sig> [--pubkey <key>]
+orbo-installer catalog  --url <https://…/catalog.json> [--sig-url <url>] [--pubkey <key>]
                         [--package <pkg>]
 orbo-installer fetch    <url> --out <file> [--sha256 <hex>] [--size <bytes>]
                         [--sig-url <url> | --sig <file>] [--pubkey <key>]
                         [--max-bytes <n>] [--curl <path>]
 orbo-installer devices  [--adb <path>] [--fastboot <path>]
-orbo-installer sideload --catalog <catalog.json> --sig <file.sig> --pubkey <key>
+orbo-installer sideload --catalog <catalog.json> --sig <file.sig> [--pubkey <key>]
                         --package <pkg> [--apk <file>] [--serial <serial>]
                         [--adb <path>] [--curl <path>]
 orbo-installer sideload --catalog-url <https://…/catalog.json> [--sig-url <url>]
-                        --pubkey <key> --package <pkg> [--apk <file>]
+                        [--pubkey <key>] --package <pkg> [--apk <file>]
                         [--serial <serial>] [--adb <path>] [--curl <path>]
 orbo-installer flash    --image <path> --manifest <orbo-os.json> --sig <file.sig>
-                        --pubkey <key> [--serial <serial>] [--fastboot <path>]
+                        [--pubkey <key>] [--product <device product>]
+                        [--serial <serial>] [--fastboot <path>]
                         [--yes] [--reboot]
 orbo-installer flash    --image <path> --sha256 <hex> [--size <bytes>]
                         [--product <expected>] [--serial <serial>]
                         [--fastboot <path>] [--yes] [--reboot]
 ```
 
-`--pubkey` accepts a path to a DER/PEM/base64 text public key, or the base64
-string itself. `--sig`/`--sig-url` are UTF-8 base64 text. `verify --file
---sig --pubkey` checks a detached signature directly over any file.
-`verify --manifest` checks the manifest signature and prints its fields.
-`catalog` lists the entries by default; `--package` shows one. With `--url`,
-the signature comes from `--sig-url` or defaults to `<url>.sig`. `--curl`
+`--pubkey` is optional: without it the pinned release key (manifest/verify/
+fetch/flash) or pinned catalog key (catalog/sideload) is used. It accepts a
+path to a DER/PEM/base64 text public key, or the base64 string itself, and
+overrides the pinned default for tests/custom keys. `--sig`/`--sig-url` are
+UTF-8 base64 text. `verify --file --sig` checks a detached signature directly
+over any file. `verify --manifest` checks the manifest signature and prints
+its fields. `catalog` lists the entries by default (with sequence/expires);
+`--package` shows one. With `--url`, the signature comes from `--sig-url` or
+defaults to `<url>.sig`, and the accepted sequence is stored per URL. `--curl`
 defaults to `ORBO_CURL` or `curl` on PATH.
 
-Implementation notes (2026-12-29):
+Implementation notes (2027-01-01):
 
-- A catalog v1 entry carries `sha256` but no file size, so `sideload` checks
-  the APK's SHA-256 only (and caps any download at 100 MB).
+- A catalog v2 entry carries `sha256` and required `signerSha256` but still no
+  file size, so `sideload` checks the APK's SHA-256 only (and caps any
+  download at 100 MB).
 - Downloaded APKs are saved to a temp file whose name ends in `.apk`
   (`orbo-installer-<pid>-<nanos>-<n>.apk`), because real `adb install`
   rejects other extensions; it is deleted when `sideload` returns. Other
@@ -178,22 +213,33 @@ Implementation notes (2026-12-29):
   required, `is-userspace` and `current-slot` are best-effort.
 - `flash` accepts success only when fastboot exits 0, prints a
   `Writing … system … OKAY` line, and prints no `FAILED`.
-- `--product` is only valid in the `--sha256` mode; with `--manifest` the
-  manifest's `products` list is the allowlist. `--size` with a manifest is
-  rejected because the manifest already carries the size.
+- `--product` is allowed with any manifest (sha256 or signed manifest) and
+  must match the connected device's product. A generic manifest
+  (`products: []`) requires an explicit `--product`; a manifest with a
+  `products` list requires the device to match that list (or the explicit
+  `--product`, which must also match the device). `--size` with a manifest
+  is rejected because the manifest already carries the size.
+- `catalog --url` replay state lives in `catalog-sequence.json` under
+  `ORBO_INSTALLER_STATE_DIR` (else platform state dirs above); it is updated
+  only after signature + v2 structure + expiry + sequence checks pass. Tests
+  set the env var to an isolated temp directory.
 - `devices` tolerates one missing/unrunnable tool (prints the reason and
   still lists the other); it exits 1 only when neither tool can run.
   `sideload`/`flash` failures exit 1; usage errors exit 2.
 
-Typical OS flow (signing key ceremony/GSI still pending):
+Typical OS flow (the release/catalog public keys are pinned; replace
+`<device product>` with the value from `fastboot getvar product`; back up
+your data and save the stock firmware first):
 
 ```
 orbo-installer fetch https://host/orbo-os.json --out orbo-os.json \
-    --sig-url https://host/orbo-os.json.sig --pubkey orbo-release.pub
+    --sig-url https://host/orbo-os.json.sig
 orbo-installer fetch https://host/orbo-os-0.1-system.img --out orbo-os-0.1-system.img \
     --sha256 <hash from manifest>
+orbo-installer verify --manifest orbo-os.json --sig orbo-os.json.sig \
+    --image orbo-os-0.1-system.img
 orbo-installer flash --image orbo-os-0.1-system.img --manifest orbo-os.json \
-    --sig orbo-os.json.sig --pubkey orbo-release.pub
+    --sig orbo-os.json.sig --product <device product>
 ```
 
 ## Test strategy
@@ -204,9 +250,11 @@ orbo-installer flash --image orbo-os-0.1-system.img --manifest orbo-os.json \
   (adb/fastboot/getvar), device selection, flash safety gates, sideload
   planning.
 - Cross-language fixtures: generated with `tools/catalog/CatalogTool.java`
-  (same code path as Store) using a throwaway test key whose **public** half
-  and signed fixtures are committed under `tests/fixtures/`; the private half
-  stays outside the repo in `E:\dev\temp\installer-test-keys\`.
+  (same code path as Store) using a regenerated throwaway test key whose
+  **public** half and signed fixtures are committed under `tests/fixtures/`;
+  the private half stays outside the repo at
+  `E:\dev\orbo-keys\fixture-test-private.pem`. Tests that omit `--pubkey`
+  assert the pinned default keys reject these fixtures.
 - Command layer runs through a `Runner` trait so library tests never spawn
   processes; CLI integration tests use fake `adb`/`fastboot`/`curl` `.cmd`
   scripts on Windows (recording args, emitting realistic output) plus the
@@ -215,17 +263,18 @@ orbo-installer flash --image orbo-os-0.1-system.img --manifest orbo-os.json \
   running `orbo-test` emulator; a real `sideload` of a local APK to the
   emulator through a signed test catalog (non-destructive `adb install -r`).
 - **Never claimed without running:** actual flashing/flashing a GSI on any
-  device, bootloader unlock, fastbootd dynamic partitions, production-key
-  signatures. Those need an unlocked device and a Phase 7 image
+  device, bootloader unlock, fastbootd dynamic partitions, real-device flows
+  with the pinned keys. Those need an unlocked device and a Phase 7 image
   (ECOSYSTEM open decision #4).
 
 ## Out of scope v1
 
 GUI; bootloader unlocking; owning/bundling `adb`/`fastboot`/`curl`; building
-OS images (Phase 7); production signing key ceremony / pinning; flashing
-super partitions, A/B slot switching, `fastboot update` zip packages; backup
-or restore; Linux/macOS packaging (source builds, Windows is the verified
-target); automatic catalog subscriptions or update checks.
+OS images (Phase 7); key custody/rotation or revocation lists (public keys are
+pinned; private keys stay offline); flashing super partitions, A/B slot
+switching, `fastboot update` zip packages; backup or restore of user data;
+Linux/macOS packaging (source builds, Windows is the verified target);
+automatic catalog subscriptions or update checks.
 
 ## Build steps (commit + push after each)
 
@@ -275,6 +324,18 @@ target); automatic catalog subscriptions or update checks.
   `os-manifest-generic.json[.sig]` fixture (no product restriction). Unit
   tests + fake `fastboot.cmd` CLI tests. 93 tests. Release build:
   `orbo-installer.exe` 0.54 MB (`opt-level = "s"`, LTO, stripped).
+- **Review-fix hardening (2027-01-01, uncommitted in the worktree until the
+  hardening commit)** — `trust.rs` adds the pinned OS release key (default
+  for manifest/verify/download signature/flash) and pinned Store catalog key
+  (catalog/sideload); catalog parser upgraded to v2 with `sequence`,
+  `expires`, `signerSha256`, package-name validation and per-URL replay state
+  (`catalog-sequence.json` under the state dir, `ORBO_INSTALLER_STATE_DIR`
+  override); generic manifests (`products: []`) now require an explicit
+  matching `--product`, and `--product` is allowed with any manifest if it
+  matches; flash plan text/help adds backup/stock-firmware guidance, data
+  wipe (`fastboot -w`, not run), AVB/`vbmeta` caveat, fastbootd note and
+  developer/testing-build warning; fixtures re-signed with a regenerated
+  throwaway key. Tests updated to 96 passing.
 - **Step 6 (`e5dbb07`, site `6728e3c`)** — docs/website update: ECOSYSTEM
   (§6 status, summary + build-order rows, Internet register, phase table),
   README (Installer section, roadmap row, not-tested-yet list, layout),
@@ -293,30 +354,37 @@ target); automatic catalog subscriptions or update checks.
 
 ## Verified / not verified
 
-**Verified (2026-12-29):**
+**Verified (2027-01-01):**
 
-- `cargo test --offline` in `tools/installer`: **93 passed, 0 failed** — 63
+- `cargo test --offline` in `tools/installer`: **96 passed, 0 failed** — 66
   library unit tests, 1 bin test, 7 `cli_fetch_catalog`, 5 `cli_verify`,
   7 `cli_devices_sideload`, 10 `cli_flash` (all CLI mock-tool tests are
-  `#[cfg(windows)]` `.cmd` scripts).
-- `orbo-installer devices` with real `adb`/`fastboot`
-  (`E:\dev\android-sdk\platform-tools`): listed
+  `#[cfg(windows)]` `.cmd` scripts). Includes catalog v2 parsing/expiry/
+  replay state, pinned key defaults rejecting the fixture key, generic
+  manifest requiring `--product`, and flash-plan guidance assertions.
+- `orbo-installer verify --manifest E:\dev\orbo-releases\v1-alpha\orbo-os.json
+  --sig ...sig` passes with the pinned release key default (no `--pubkey`).
+- Earlier real-tool checks (2026-12-29, before the v2/pinned-key changes):
+  `orbo-installer devices` with real `adb`/`fastboot`
+  (`E:\dev\android-sdk\platform-tools`) listed
   `adb-R9ZT601N1ST-Fn8cmg (2)._adb-tls-connect._tcp (SM A032F)` and
-  `emulator-5554 (Android SDK built for x86 64)`, no fastboot devices + hint.
-- Real `sideload` on `emulator-5554` (see step 4): local APK and downloaded
-  APK paths both `Success`.
-- Release binary `E:\dev\temp\installer-target\release\orbo-installer.exe`
-  (0.54 MB) runs `--version` and `verify --manifest --image` on fixtures.
+  `emulator-5554 (Android SDK built for x86 64)`, no fastboot devices + hint;
+  real `sideload` on `emulator-5554` local APK and downloaded APK paths both
+  `Success`; release binary
+  `E:\dev\temp\installer-target\release\orbo-installer.exe` (0.54 MB) ran
+  `--version` and `verify --manifest --image` on fixtures.
 
 **Not verified (do not claim):**
 
 - Flashing any image on any device; real `fastboot flash`; fastbootd /
   dynamic partitions; A/B slots; real `fastboot getvar` output on physical
-  hardware (parse tests use documented output + fake tool).
+  hardware (parse tests use documented output + fake tool); any real-device
+  flow with the new pinned-key/v2 binary.
 - Bootloader unlock (out of scope; never attempted) and any device with a
   locked bootloader.
-- Production-key signing/pinning (fixtures use the throwaway test key;
-  `--pubkey` is explicit; no pinned production key yet).
+- Key custody/rotation/revocation or a real production signing ceremony
+  (pinned public keys are tested against fixtures; fixture private key is a
+  throwaway outside the repo; `--pubkey` overrides).
 - Real HTTPS download from a public host (only loopback HTTP + real curl was
   run; HTTPS enforcement is asserted on the curl argument list).
 - Non-Windows build/run (source is portable Rust; only Windows was built).

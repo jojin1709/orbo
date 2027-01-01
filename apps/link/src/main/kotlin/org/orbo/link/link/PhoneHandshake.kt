@@ -24,6 +24,15 @@ sealed class HandshakeOutcome {
  * passes.
  */
 interface PairingPrompt {
+    /**
+     * Called before a pairing `pair_challenge` is sent. Returns null to allow
+     * the attempt, or an error code (for example `pairing_not_open`,
+     * `pairing_busy`, `rate_limited`) to refuse it without revealing anything
+     * or showing a code. The default allows pairing for simple/test prompts;
+     * the real UI overrides this and requires the user to tap "Pair new PC".
+     */
+    fun allowPairing(): String? = null
+
     fun onChallenge(pc: HelloInfo, code: String, alreadyPaired: Boolean)
     fun onProofVerified()
 
@@ -35,6 +44,7 @@ interface PairingPrompt {
 }
 
 object PhoneHandshake {
+    const val PAIR_REVEAL_TIMEOUT_MS = 15_000
     const val PAIR_PROMPT_TIMEOUT_MS = 120_000L
     const val PAIR_PROOF_TIMEOUT_MS = 130_000
     const val PAIR_FINISH_TIMEOUT_MS = 10_000
@@ -69,18 +79,20 @@ object PhoneHandshake {
             trySendHandshake(output, LinkProtocol.errorJson("bad_message", message))
             return HandshakeOutcome.Refused("bad_message", message)
         }
-        val pc = try {
-            LinkProtocol.parseHelloLike(first, "hello")
+        val hello = try {
+            LinkProtocol.parseHello(first)
         } catch (e: LinkProtocolException) {
             trySendHandshake(output, LinkProtocol.errorJson(e.code, e.message ?: "bad hello"))
             return HandshakeOutcome.Refused(e.code, e.message ?: "bad hello")
         }
-        val wantsPair = first.optBoolean("pair", false)
         val name = LinkProtocol.sanitizeName(phoneName).ifEmpty { "Phone" }
-        return if (wantsPair) {
-            pair(input, output, identity, name, pc, knownPcs, prompt, storePairing, setReadTimeout)
+        return if (hello.pair) {
+            pair(
+                input, output, identity, name, hello.name, hello.commit!!,
+                knownPcs, prompt, storePairing, setReadTimeout,
+            )
         } else {
-            session(input, output, identity, name, pc, knownPcs)
+            session(input, output, identity, name, hello.info!!, knownPcs)
         }
     }
 
@@ -89,26 +101,40 @@ object PhoneHandshake {
         output: OutputStream,
         identity: IdentityKeys,
         phoneName: String,
-        pc: HelloInfo,
+        pcName: String,
+        commit: ByteArray,
         knownPcs: List<PairingRecord>,
         prompt: PairingPrompt,
         storePairing: (HelloInfo) -> Unit,
         setReadTimeout: (Int) -> Unit,
     ): HandshakeOutcome {
+        // Gate before sending anything: unsolicited LAN connections must not
+        // start pairing, pop UI, or displace an existing pairing prompt.
+        val refusal = prompt.allowPairing()
+        if (refusal != null) {
+            val message = when (refusal) {
+                "pairing_not_open" -> "Tap \"Pair new PC\" on the phone first"
+                "pairing_busy" -> "A pairing request is already in progress on the phone"
+                "rate_limited" -> "Too many pairing attempts; wait a minute and try again"
+                else -> "Pairing is not available on the phone right now"
+            }
+            trySendHandshake(output, LinkProtocol.errorJson(refusal, message))
+            return HandshakeOutcome.Refused(refusal, message)
+        }
         val eph = IdentityKeys.generate()
         val ph = HelloInfo(phoneName, identity.publicKey, eph.publicKey, LinkCrypto.randomBytes(16))
-        val alreadyPaired = knownPcs.any { LinkCrypto.constantTimeEquals(it.publicKey, pc.id) }
-        val keys = LinkProtocol.computePairing(Role.PHONE, identity, eph, pc, ph)
         try {
             LinkProtocol.writeHandshake(output, ph.toChallengeJson())
         } catch (e: IOException) {
             prompt.onFinished(false, "Connection lost")
             return HandshakeOutcome.Refused("io_error", e.message ?: "connection lost")
         }
-        prompt.onChallenge(pc, keys.sas, alreadyPaired)
 
-        // The PC user types the code shown above; give them up to 120 s.
-        setReadTimeout(PAIR_PROOF_TIMEOUT_MS)
+        // Protocol v2 commit-then-reveal: the PC's hello only carried a hash
+        // of its id/eph/nonce. Read its reveal, verify it matches the commit,
+        // and only then send pair_ready and show the code. This stops an
+        // active MITM from grinding its fields to force both codes to match.
+        setReadTimeout(PAIR_REVEAL_TIMEOUT_MS)
         val second = try {
             LinkProtocol.readHandshake(input)
         } catch (e: Exception) {
@@ -117,9 +143,60 @@ object PhoneHandshake {
             return HandshakeOutcome.Refused(if (e is java.net.SocketTimeoutException) "timeout" else "io_error", message)
         }
         when (second.optString("t", "")) {
+            "reveal" -> Unit
+            "pair_reject" -> {
+                prompt.onFinished(false, "The PC cancelled pairing")
+                return HandshakeOutcome.Refused("pair_rejected", "pairing rejected on the PC")
+            }
+            "error" -> {
+                val code = second.optString("code", "error")
+                val message = second.optString("message", "The PC reported an error")
+                prompt.onFinished(false, message)
+                return HandshakeOutcome.Refused(code, message)
+            }
+            else -> {
+                trySendHandshake(output, LinkProtocol.errorJson("bad_message", "expected reveal"))
+                prompt.onFinished(false, "Unexpected message from the PC")
+                return HandshakeOutcome.Refused("bad_message", "expected reveal")
+            }
+        }
+        val reveal = try {
+            LinkProtocol.parseReveal(second)
+        } catch (e: LinkProtocolException) {
+            trySendHandshake(output, LinkProtocol.errorJson(e.code, e.message ?: "bad reveal"))
+            prompt.onFinished(false, "The PC sent an invalid reveal")
+            return HandshakeOutcome.Refused(e.code, e.message ?: "invalid reveal")
+        }
+        val pc = HelloInfo(pcName, reveal.id, reveal.eph, reveal.nonce)
+        if (!LinkProtocol.verifyCommit(commit, pc)) {
+            trySendHandshake(output, LinkProtocol.errorJson("bad_commit", "pairing commit did not match"))
+            prompt.onFinished(false, "The PC's pairing check failed")
+            return HandshakeOutcome.Refused("bad_commit", "pairing commit did not match")
+        }
+        try {
+            LinkProtocol.writeHandshake(output, JSONObject().put("t", "pair_ready"))
+        } catch (e: IOException) {
+            prompt.onFinished(false, "Connection lost")
+            return HandshakeOutcome.Refused("io_error", e.message ?: "connection lost")
+        }
+
+        val alreadyPaired = knownPcs.any { LinkCrypto.constantTimeEquals(it.publicKey, pc.id) }
+        val keys = LinkProtocol.computePairing(Role.PHONE, identity, eph, pc, ph)
+        prompt.onChallenge(pc, keys.sas, alreadyPaired)
+
+        // The PC user types the code shown above; give them up to 120 s.
+        setReadTimeout(PAIR_PROOF_TIMEOUT_MS)
+        val third = try {
+            LinkProtocol.readHandshake(input)
+        } catch (e: Exception) {
+            val message = if (e is java.net.SocketTimeoutException) "Timed out waiting for the PC" else "Connection lost"
+            prompt.onFinished(false, message)
+            return HandshakeOutcome.Refused(if (e is java.net.SocketTimeoutException) "timeout" else "io_error", message)
+        }
+        when (third.optString("t", "")) {
             "pair_proof" -> {
                 val proof = try {
-                    LinkProtocol.b64DecodeExact(second.opt("proof"), 32, "proof")
+                    LinkProtocol.b64DecodeExact(third.opt("proof"), 32, "proof")
                 } catch (e: LinkProtocolException) {
                     trySendHandshake(output, JSONObject().put("t", "pair_reject"))
                     prompt.onFinished(false, "The PC sent an invalid confirmation")
@@ -136,8 +213,8 @@ object PhoneHandshake {
                 return HandshakeOutcome.Refused("pair_rejected", "pairing rejected on the PC")
             }
             "error" -> {
-                val code = second.optString("code", "error")
-                val message = second.optString("message", "The PC reported an error")
+                val code = third.optString("code", "error")
+                val message = third.optString("message", "The PC reported an error")
                 prompt.onFinished(false, message)
                 return HandshakeOutcome.Refused(code, message)
             }
@@ -166,13 +243,13 @@ object PhoneHandshake {
         }
 
         setReadTimeout(PAIR_FINISH_TIMEOUT_MS)
-        val third = try {
+        val fourth = try {
             LinkProtocol.readHandshake(input)
         } catch (e: Exception) {
             prompt.onFinished(false, "The PC did not finish pairing")
             return HandshakeOutcome.Refused("timeout", "no pair_finish from the PC")
         }
-        if (third.optString("t", "") != "pair_finish") {
+        if (fourth.optString("t", "") != "pair_finish") {
             prompt.onFinished(false, "Pairing was not finished by the PC")
             return HandshakeOutcome.Refused("bad_message", "expected pair_finish")
         }

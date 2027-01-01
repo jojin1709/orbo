@@ -47,7 +47,7 @@
       <div class="container page-head-inner">
         <p class="eyebrow">Roadmap</p>
         <h1>Built in dependency order.</h1>
-        <p class="lede">Each piece ships only when the one it depends on works. Everything marked shipped was built and verified on the <code>orbo-test</code> emulator, Orbo Link's LAN path has also been verified on a physical Android 13 phone over Wi-Fi, and the Installer CLI was checked with real <code>adb</code> and <code>curl</code> on the emulator and a fake <code>fastboot</code> (real flashing is still untested); full real-phone QA is still pending. Last updated 30 December 2026.</p>
+        <p class="lede">Each piece ships only when the one it depends on works. Everything marked shipped was built and verified on the <code>orbo-test</code> emulator, Orbo Link's LAN path has also been verified on a physical Android 13 phone over Wi-Fi, and the Installer CLI was checked with real <code>adb</code> and <code>curl</code> on the emulator and a fake <code>fastboot</code> (real flashing is still untested); full real-phone QA is still pending. Last updated 1 January 2027.</p>
       </div>
     </section>
 
@@ -86,8 +86,8 @@
               </tr>
               <tr>
                 <th scope="row">3</th>
-                <td><strong>Store</strong> — signed static catalog format, offline ECDSA generator/signer/verifier, and the Android client with SHA-256 verified download and installer hand-off.</td>
-                <td><span class="tag tag-coral">Client + tooling shipped</span> Emulator-verified against a local signed catalog. Production signing key, signed releases, and public hosting pending.</td>
+                <td><strong>Store</strong> — signed static catalog <strong>format v2</strong> (rising sequence, expiry, per-app signer SHA-256), offline ECDSA generator/signer/verifier, pinned catalog public key, and the Android client with SHA-256 + APK package/signer verified download and installer hand-off.</td>
+                <td><span class="tag tag-coral">Client + tooling shipped</span> Emulator-verified against a local signed catalog (v1 flow); v2 expiry/replay/signer checks are unit-tested, not yet re-run on a device. Public catalog hosting pending.</td>
               </tr>
               <tr>
                 <th scope="row">4</th>
@@ -97,17 +97,17 @@
               <tr>
                 <th scope="row">5</th>
                 <td><strong>PC Link</strong> — Orbo Link Android app plus the <code>orbo-link</code> Windows desktop CLI: USB via <code>adb forward</code>, LAN via TCP + NSD/mDNS, files and text/links only.</td>
-                <td><span class="tag tag-coral">Shipped</span> Emulator-verified over USB and TCP, and LAN-verified on a physical Android 13 phone over Wi-Fi (mDNS discovery, pairing, text push, files both ways up to 3 MB). Physical USB cable pending. Declares <code>INTERNET</code> for the local socket only.</td>
+                <td><span class="tag tag-coral">Shipped (protocol v2)</span> v1 emulator-verified over USB/TCP and LAN-verified on a physical Android 13 phone over Wi-Fi (mDNS discovery, pairing, text push, files both ways up to 3 MB). Protocol v2 commit-reveal pairing + “Pair new PC” gate are unit-tested, not yet re-run on a phone. Physical USB cable pending. Declares <code>INTERNET</code> for the local socket only.</td>
               </tr>
               <tr>
                 <th scope="row">6</th>
                 <td><strong>Installer</strong> — Rust CLI (<code>orbo-installer</code>) for Windows to verify files and signed manifests, download only what you ask for, sideload Store packages over <code>adb</code>, and flash an Orbo OS image with <code>fastboot</code> behind plain-language checks at every destructive step.</td>
-                <td><span class="tag tag-coral">CLI shipped</span> Verified with 93 Rust tests, real <code>adb</code>/<code>curl</code> on the emulator (including sideloading a real debug APK), and a fake <code>fastboot</code>. <strong>Real flashing is not tested yet</strong> — it needs an unlocked device and a Phase 7 image. Network use is optional and only happens when you pass a URL.</td>
+                <td><span class="tag tag-coral">CLI shipped</span> Verified with 96 Rust tests, real <code>adb</code>/<code>curl</code> on the emulator (earlier build; including sideloading a real debug APK), pinned catalog/OS keys, and a fake <code>fastboot</code>. <strong>Real flashing is not tested yet</strong> — it needs an unlocked device and a Phase 7 image. Network use is optional and only happens when you pass a URL.</td>
               </tr>
               <tr>
                 <th scope="row">7</th>
-                <td><strong>OS</strong> — LineageOS-based system image with Orbo preinstalled. Prebuilt-GSI validation comes first; a full source build needs a Linux builder with at least 32 GB RAM and 400 GB free disk. Stage 7a tooling — layer scripts that install the eight Orbo apps from a signed catalog and set Orbo Launcher as default Home, plus a step-by-step runbook — lives in the public <code>orbo-os</code> repo and is verified on the emulator only (59/59 checks).</td>
-                <td><span class="tag tag-quiet">Planned</span> 7a tooling ready; no GSI flashed or built yet.</td>
+                <td><strong>OS</strong> — LineageOS-based system image with Orbo preinstalled. The first LineageOS 22.2 arm64 GSI is built (Linux builder) and shipped as the <strong>v1-alpha</strong> release; the former Stage 7a <code>orbo-os</code> repo was deleted by the owner (no longer online), and the 7b kit lives in <code>os/vendor-orbo/</code>.</td>
+                <td><span class="tag tag-coral">v1-alpha built</span> Image built + cryptographically verified, <strong>not flashed or booted yet</strong>. Test devices only (<code>userdebug</code> developer build, local keys); a <code>user</code> build + flash/boot validation are still ahead.</td>
               </tr>
             </tbody>
           </table>
@@ -128,7 +128,7 @@
           <article class="card">
             <div class="app-meta"><span class="tag tag-coral">Answered</span></div>
             <h3>1 · Public channel</h3>
-            <p>A small public <code>orbo-site</code> repository holding only the published website, served by GitHub Pages with no custom domain for now. Free Pages cannot serve the private source repository.</p>
+            <p>A small public <code>orbo-site</code> repository holding only the published website, served by GitHub Pages with no custom domain for now. (Recreated 2027-01-01 after the owner deleted it; this site is published from its <code>main</code> root.)</p>
           </article>
           <article class="card">
             <div class="app-meta"><span class="tag tag-coral">Answered</span></div>
@@ -143,7 +143,7 @@
           <article class="card">
             <div class="app-meta"><span class="tag">Open</span></div>
             <h3>4 · OS target and builder</h3>
-            <p>Target device(s) and GSI variant for phase 7, plus the Linux builder with enough RAM and disk for a full source build. Stage 7a tooling (layer scripts + runbook, emulator-verified only) is ready in the <code>orbo-os</code> repo; until a spare unlockable device and GSI are chosen, only prebuilt-GSI validation is possible.</p>
+            <p>Target device(s) and GSI variant for phase 7, plus the Linux builder with enough RAM and disk for a full source build. The v1-alpha GSI is built but still needs a spare unlockable device for flash/boot validation; the former Stage 7a <code>orbo-os</code> repo (layer scripts + runbook, emulator-verified only) was deleted by the owner and is no longer online.</p>
           </article>
           <article class="card">
             <div class="app-meta"><span class="tag tag-coral">Answered</span></div>
@@ -168,11 +168,11 @@
               <li><strong>Accessibility and device variation</strong> — no TalkBack pass has been run; rotation, process death, display-size changes, and the animations-off toggle have not been exercised on a physical device.</li>
               <li><strong>Gallery video playback</strong> — no dummy-video test yet because the dev machine has no video encoder.</li>
               <li><strong>Dialer and Messages v1 gaps</strong> — default roles, in-call UI, and SMS sending are not implemented.</li>
-              <li><strong>Store</strong> — real-phone install, the production signing-key ceremony, public HTTPS catalog hosting, and installing a real signed APK. Only a dummy APK was tested; Android's installer rejected it as unparseable, which is the expected result.</li>
-              <li><strong>Website</strong> — verified locally (headless Chromium, phone and desktop widths, light and dark, JavaScript on and off) and live at <code>jojin1709.github.io/orbo-site</code>; not yet tested in Safari, Firefox, or on a physical phone, and there is no CI.</li>
-              <li><strong>PC Link</strong> — verified on the <code>orbo-test</code> emulator over USB (<code>adb forward</code>) and TCP (<code>adb forward</code> + <code>--endpoint</code>): pairing, status, text push, files both ways, NSD register/unregister, clean logcat. Also verified on a physical Android 13 phone over Wi-Fi: desktop mDNS discovery, wrong-code reject, pairing + Approve, <code>status</code>, text push, PC→phone files up to 3 MB and phone→PC 2 MB via the system picker (SHA-256 matched), duplicate naming, and listener/NSD lifecycle. Not yet verified: a physical USB cable, transfers larger than 3 MB end-to-end, IPv6 LAN, multicast-blocked networks, multiple phones at once, other Android versions, a Windows release build, and real-phone UI checks such as TalkBack or rotation.</li>
-              <li><strong>Installer</strong> — the CLI (<code>orbo-installer</code>) is built and tested: 93 Rust unit and CLI tests, real <code>adb</code> and <code>curl</code> checks on the emulator (sideloading a real debug APK both from a local file and through a SHA-256-verified download), and fake <code>fastboot</code> tests covering every flash gate. <strong>Flashing a real image is not tested yet</strong> — there is no unlocked test device and no OS image (open decision 4); fastbootd, A/B slots, real <code>fastboot getvar</code> output on hardware, and production-key manifest signing are also untested.</li>
-              <li><strong>OS</strong> — not built or flashed yet. Stage 7a tooling exists in the <code>orbo-os</code> repo: layer scripts that install the eight Orbo apps through <code>orbo-installer sideload</code> from a signed catalog and set Orbo Launcher as default Home (verified on the emulator only — 59/59 checks, including negative cases), and a step-by-step runbook for a spare unlockable device with a prebuilt LineageOS GSI; the manifest validation kit passed 51/51 checks on a test image. Never claim a GSI works without flashing it.</li>
+              <li><strong>Store</strong> — real-phone install, public HTTPS catalog hosting, and installing a real signed APK. Catalog v2, expiry/replay rejection, and APK package/signer verification are unit-tested but not yet exercised end-to-end on a device; only a dummy APK was installed-attempted before (Android's installer rejected it as unparseable, which is the expected result). The catalog keypair is generated offline with its public half pinned in the app.</li>
+              <li><strong>Website</strong> — verified locally (headless Chromium, phone and desktop widths, light and dark, JavaScript on and off) and live at <code>jojin1709.github.io/orbo-site</code>; not yet tested in Safari, Firefox, or on a physical phone. CI now runs the app/tool unit tests on push/PR (the static site itself has no build step).</li>
+              <li><strong>PC Link</strong> — protocol v1 verified on the <code>orbo-test</code> emulator over USB (<code>adb forward</code>) and TCP (<code>adb forward</code> + <code>--endpoint</code>): pairing, status, text push, files both ways, NSD register/unregister, clean logcat. Also verified on a physical Android 13 phone over Wi-Fi: desktop mDNS discovery, wrong-code reject, pairing + Approve, <code>status</code>, text push, PC→phone files up to 3 MB and phone→PC 2 MB via the system picker (SHA-256 matched), duplicate naming, and listener/NSD lifecycle. Protocol v2 (commit-reveal pairing, “Pair new PC” gate, connection cap, rate limit) is now covered by Rust/Kotlin unit tests, <strong>not yet re-run on a phone</strong>, and the shipped v1-alpha app still speaks v1. Not yet verified: a physical USB cable, transfers larger than 3 MB end-to-end, IPv6 LAN, multicast-blocked networks, multiple phones at once, other Android versions, a Windows release build, and real-phone UI checks such as TalkBack or rotation.</li>
+              <li><strong>Installer</strong> — the CLI (<code>orbo-installer</code>) is built and tested: 96 Rust unit and CLI tests, real <code>adb</code> and <code>curl</code> checks on the emulator with an earlier build (sideloading a real debug APK both from a local file and through a SHA-256-verified download), pinned release/catalog keys, and fake <code>fastboot</code> tests covering every flash gate. <strong>Flashing a real image is not tested yet</strong> — there is no unlocked test device (open decision 4); fastbootd, A/B slots, and real <code>fastboot getvar</code> output on hardware are also untested.</li>
+              <li><strong>OS</strong> — the v1-alpha LineageOS GSI is <strong>built and cryptographically verified but not flashed or booted yet</strong> (and pre-hardening: it still has the privileged/overriding launcher and v1 apps). The former Stage 7a <code>orbo-os</code> repo was deleted by the owner — its layer scripts/runbook (emulator-verified only, 59/59 checks historically) are no longer online; the manifest kit passed 51/51 checks on a test image, and the 7b kit is in <code>os/vendor-orbo/</code>. Never claim a GSI works without flashing it.</li>
             </ul>
           </div>
         </div>
@@ -183,10 +183,11 @@
       <div class="container">
         <div class="card">
           <p class="eyebrow">Downloads</p>
-          <h2 id="releases-title">No public APK downloads yet</h2>
-          <p class="lede">Nothing is published for download while the production signing key, signed releases, and public catalog hosting are still open. When they exist, they will be listed here and served by the signed catalog the Store verifies.</p>
+          <h2 id="releases-title">v1-alpha is available (test devices only)</h2>
+          <p class="lede">The first Orbo OS GSI is published as the latest GitHub release (<strong>v1-alpha</strong>): image, signed manifest, <code>orbo-installer</code>, and the 8 APKs. It is a <code>userdebug</code> developer build signed with local development keys, has <strong>not been flashed or booted on hardware</strong>, and its binaries predate the protocol/catalog hardening on <code>master</code> — rebuild from source for the fixes. Public Store catalog hosting is still ahead.</p>
           <div class="hero-actions">
-            <a class="btn btn-primary" href="apps.html">See what is built</a>
+            <a class="btn btn-primary" href="https://github.com/jojin1709/orbo/releases/tag/v1-alpha">Get v1-alpha</a>
+            <a class="btn btn-secondary" href="apps.html">See what is built</a>
             <a class="btn btn-secondary" href="privacy.html">Read the privacy rules</a>
           </div>
         </div>

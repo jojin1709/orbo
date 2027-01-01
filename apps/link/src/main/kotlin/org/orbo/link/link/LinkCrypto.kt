@@ -18,12 +18,12 @@ import javax.crypto.spec.SecretKeySpec
 class LinkCryptoException(message: String) : Exception(message)
 
 /**
- * Cryptographic primitives for Orbo Link protocol v1 (docs/PC_LINK_PROTOCOL.md):
+ * Cryptographic primitives for Orbo Link protocol v2 (docs/PC_LINK_PROTOCOL.md):
  * X25519 (RFC 7748), HKDF-SHA-256 (RFC 5869), HMAC-SHA-256 (RFC 2104/4231) and
  * ChaCha20-Poly1305 (RFC 8439). Every construction is a standard one.
  */
 object LinkCrypto {
-    const val LABEL = "orbo-link/v1"
+    const val LABEL = "orbo-link/v2"
     val LABEL_BYTES: ByteArray = LABEL.toByteArray(Charsets.UTF_8)
 
     private val secureRandom = SecureRandom()
@@ -55,10 +55,10 @@ object LinkCrypto {
         return bytes
     }
 
-    /** First 8 bytes of SHA-256("orbo-link/v1 device" ‖ public key), lowercase hex. */
+    /** First 8 bytes of SHA-256("orbo-link/v2 device" ‖ public key), lowercase hex. */
     fun deviceId(publicKey: ByteArray): String {
         val md = MessageDigest.getInstance("SHA-256")
-        md.update("orbo-link/v1 device".toByteArray(Charsets.UTF_8))
+        md.update("orbo-link/v2 device".toByteArray(Charsets.UTF_8))
         md.update(publicKey)
         return hex(md.digest().copyOfRange(0, 8))
     }

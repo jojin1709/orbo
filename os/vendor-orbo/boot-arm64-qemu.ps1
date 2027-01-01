@@ -8,7 +8,7 @@ Runs the free, software-emulated arm64 QEMU boot harness:
 
   - QEMU: -M virt -cpu cortex-a72 -accel tcg,thread=multi
   - VirtIO block: system (Orbo GSI), vendor (derived AOSP arm64), userdata, metadata
-  - VirtIO GPU, keyboard, tablet, net (hostfwd tcp::<AdbPort>-:5555)
+  - VirtIO GPU, keyboard, tablet, net (hostfwd tcp:127.0.0.1:<AdbPort>-:5555, loopback only)
   - Serial log: <VmDir>\serial.log; serial console also on 127.0.0.1:<SerialPort>
   - Verification over ADB (-s localhost:<AdbPort>): properties, HOME resolver,
     cmd overlay list and a PNG screenshot.
@@ -163,7 +163,9 @@ function Start-HarnessQemu {
         '-device', 'virtio-gpu-pci',
         '-device', 'virtio-keyboard-pci',
         '-device', 'virtio-tablet-pci',
-        '-netdev', "user,id=net0,hostfwd=tcp::$AdbPort-:5555",
+        # Bind the ADB forward on loopback only: never expose the guest's
+        # (root-capable, developer-build) ADB port to the LAN.
+        '-netdev', "user,id=net0,hostfwd=tcp:127.0.0.1:${AdbPort}-:5555",
         '-device', 'virtio-net-pci,netdev=net0',
         '-chardev', ('socket,id=ser0,host=127.0.0.1,port=' + $SerialPort + ',server=on,wait=off,logfile="' + $serialLog + '"'),
         '-serial', 'chardev:ser0',

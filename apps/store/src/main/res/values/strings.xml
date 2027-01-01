@@ -12,7 +12,9 @@
     <string name="downloading">Verifying download…</string>
     <string name="invalid_signature">Catalog signature invalid — nothing loaded</string>
     <string name="invalid_catalog">Could not read catalog</string>
+    <string name="catalog_rejected">Catalog expired or out of date — nothing loaded</string>
     <string name="hash_mismatch">APK SHA-256 mismatch — download discarded</string>
+    <string name="apk_rejected">Downloaded APK is not the signed package — download discarded</string>
     <string name="download_failed">Download failed</string>
     <string name="install_permission_needed">Allow Orbo Store to install apps in system settings</string>
     <string name="settings_action">System settings</string>

@@ -221,9 +221,26 @@ its own.
     `orbo-site` (`bd29240`) and all 29 published files + 404 behaviour
     verified byte-matched live at <https://jojin1709.github.io/orbo-site/>.
 
+12. **v1-alpha + hardening sync (2027-01-01):** `v1-alpha` is the latest
+    GitHub release (normal, not pre-release); its binaries predate the
+    `master` hardening (PC Link protocol v2 commit-reveal + “Pair new PC”
+    gate/cap/rate-limit, Store catalog v2 + APK signer checks + pinned
+    catalog/OS keys, 96 installer tests, launcher no longer privileged/
+    overriding, QEMU ADB loopback). Updated `index.html` (roadmap lede,
+    shipped card, OS card now “v1-alpha built”), `apps.html` (Store v2 +
+    signer bullets, Orbo Link v2/gate bullet + honest v1-verified/v2-
+    unit-tested note), `privacy.html` (Store v2/sequence/expiry/signer,
+    PC Link v2 gate, Installer replay-state + pinned-key + generic-manifest
+    `--product` flash wording), `roadmap.html` (phases 3/5/6/7, decisions
+    1/4, not-tested bullets, Downloads now links v1-alpha, date). The owner
+    deleted the `orbo-os` and `orbo-site` repos; `orbo-os` stays deleted
+    (references reworded as former/historical) and `orbo-site` is recreated
+    to publish this update. No layout/CSS changes.
+
 ## Out of scope (v1)
 
 CMS, blog, analytics, contact forms, newsletter, accounts, e-commerce,
-donations checkout, live catalog/Store integration, public APK downloads
-(none released yet), custom domain, i18n, production Store signing-key
-ceremony.
+donations checkout, live catalog/Store integration, public catalog hosting,
+custom domain, i18n. (Public APK/OS downloads exist as the `v1-alpha`
+GitHub release; the Store signing keypair is generated offline with its
+public half pinned — custody/rotation and hosting remain ahead.)

@@ -785,7 +785,7 @@ mod tests {
         srv.extend_from_slice(&encoded_name(&host));
         b.rrecord(&instance, RR_SRV, &srv);
         // TXT
-        b.rrecord(&instance, RR_TXT, b"\x03v=1\x13id=0123456789abcdef");
+        b.rrecord(&instance, RR_TXT, b"\x03v=2\x13id=0123456789abcdef");
         // A
         b.rrecord(&host, RR_A, &[192, 168, 1, 50]);
         b.finish()
@@ -994,7 +994,7 @@ mod tests {
         srv.rrecord(&instance, RR_SRV, &srv_data);
         assert!(c.feed(&srv.finish()));
         let mut txt = DnsBuilder::new_response();
-        txt.rrecord(&instance, RR_TXT, b"\x13id=AABBCCDDEEFF0011\x03v=1");
+        txt.rrecord(&instance, RR_TXT, b"\x13id=AABBCCDDEEFF0011\x03v=2");
         assert!(c.feed(&txt.finish()));
         let mut a = DnsBuilder::new_response();
         a.rrecord(&host, RR_A, &[192, 168, 1, 2]);

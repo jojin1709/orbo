@@ -1,4 +1,4 @@
-//! Length-prefixed framing for Orbo Link protocol v1: u32 big-endian length
+//! Length-prefixed framing for Orbo Link protocol v2: u32 big-endian length
 //! followed by that many payload bytes.
 
 use std::fmt;

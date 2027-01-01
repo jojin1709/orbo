@@ -6,10 +6,14 @@ import java.security.Signature
 import java.security.spec.X509EncodedKeySpec
 import java.util.Base64
 
-/** Test keypair public half only — private key lives offline, never in repo.
- *  Replace with the production public key before publishing an actual catalog. */
+/** Production Store catalog keypair (ECDSA P-256), public half only. The
+ *  private half is kept offline outside the repo (`E:\dev\orbo-keys\catalog-private.pem`);
+ *  it is a separate key from the OS-image release key. Tests pass the
+ *  throwaway test key explicitly instead of using this default. */
 const val CATALOG_PUBLIC_KEY_BASE64 =
-    "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAElKutHNubycg0ypTns1r165576J7oKqD8DiM6FC7Pja8FtHjRMPtIqA6svyFikfZoER9jCQTLXWbkfAJlZjsIzg=="
+    "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAExyopbkloc2GkwHZVGn0SEClRUQrrFHR45Rezh+mA2IKNsedTqKEzSXm1MxM21qC/TN054lqomnggbdWOlmQMTw=="
+const val CATALOG_PUBLIC_KEY_SHA256 =
+    "98e427aabfc1130a57c504225eef3e9e7c99d476c2f2e17bb85ad3ff6fad51bb"
 
 const val MAX_CATALOG_BYTES = 1_000_000L
 const val MAX_SIGNATURE_BYTES = 4_096L

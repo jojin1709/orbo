@@ -36,8 +36,8 @@ class LinkVectorsTest {
 
     @Test
     fun identitiesMatchDesktopVectors() {
-        assertEquals("11b4faea1ce3f8f7", pcStatic.deviceId)
-        assertEquals("bab920b09953f134", phStatic.deviceId)
+        assertEquals("7bc568f9ca814131", pcStatic.deviceId)
+        assertEquals("e03f2c0a1af61569", phStatic.deviceId)
         assertEquals("NOQtSvXvlKB6OoQgG4idTNGnQ8snsRtqEEOKj+uOWEc=", LinkCrypto.b64(pcEph.publicKey))
         assertEquals("I7e7jJGuAIcR+xKEZ4C83x4GX4Ib3+xJ9X58fc1MSCM=", LinkCrypto.b64(phEph.publicKey))
         assertEquals("AQIDBAUGBwgJCgsMDQ4PEA==", LinkCrypto.b64(pcNonce))
@@ -45,45 +45,55 @@ class LinkVectorsTest {
     }
 
     @Test
+    fun pairingCommitMatchesDesktopVectors() {
+        val commit = LinkProtocol.commit(pc().id, pc().eph, pc().nonce)
+        assertEquals("7558c1bac3e1d21ccf8c2cd29fd1103399346d3a984f2855397b32bcb8df210e", LinkCrypto.hex(commit))
+        assertEquals("dVjBusPh0hzPjCzSn9EQM5k0bTqYTyhVOXsyvLjfIQ4=", LinkCrypto.b64(commit))
+        assertEquals(true, LinkProtocol.verifyCommit(commit, pc()))
+        assertEquals(false, LinkProtocol.verifyCommit(commit, ph()))
+        assertEquals(false, LinkProtocol.verifyCommit(ByteArray(32), pc()))
+    }
+
+    @Test
     fun pairingDerivationsMatchDesktopVectors() {
         val phoneSide = LinkProtocol.computePairing(Role.PHONE, phStatic, phEph, pc(), ph())
         val pcSide = LinkProtocol.computePairing(Role.PC, pcStatic, pcEph, pc(), ph())
-        assertEquals("203 116", phoneSide.sas)
+        assertEquals("517 996", phoneSide.sas)
         assertEquals(phoneSide.sas, pcSide.sas)
-        val pairKey = "2ee24b62b3ebe6973d4ddc5c774cde1ea4d958bdccf74d8d4cae15797f5e2a42"
+        val pairKey = "0e084da80503153705173d0236d4e8a13f42b2dd55517b3c62c42b82c29fe1e3"
         assertEquals(pairKey, LinkCrypto.hex(phoneSide.pairKey))
         assertEquals(pairKey, LinkCrypto.hex(pcSide.pairKey))
-        assertEquals("4189d5761c4bd392300c59d500e0a88490cf94c3419253d8dddbce245cf6ddaa", LinkCrypto.hex(LinkProtocol.pcProof(phoneSide.pairKey)))
-        assertEquals("5b8f1a68e5383a3d43bf80fcd93364de41eb0bf51f62ecee82175a0ee544ebba", LinkCrypto.hex(LinkProtocol.phoneProof(phoneSide.pairKey)))
+        assertEquals("208cd5cc4b313364b5a7109061257247277cc6b8c6d5f36cd019fc3f255e9174", LinkCrypto.hex(LinkProtocol.pcProof(phoneSide.pairKey)))
+        assertEquals("dbcb64419cda3e5c044591fc0fb42d27dbef9f740aa780b67bcc0a2b7950b306", LinkCrypto.hex(LinkProtocol.phoneProof(phoneSide.pairKey)))
     }
 
     @Test
     fun sessionDerivationsMatchDesktopVectors() {
         val phoneKeys = LinkProtocol.computeSession(Role.PHONE, phStatic, phEph, pc(), ph())
         val pcKeys = LinkProtocol.computeSession(Role.PC, pcStatic, pcEph, pc(), ph())
-        assertEquals("a0f63855e05860006f374b5348cfcbc770a9c7dfa0feb7e4e4c13b162e55d015", LinkCrypto.hex(phoneKeys.recvKey))
-        assertEquals("469f28e7575d6772022017613bb11d1638346d8242a86625ebde60587683c080", LinkCrypto.hex(phoneKeys.sendKey))
+        assertEquals("61b90af936449e1d1e362407d7a7d5902e80e0037e4d0ec19697208e7ce5608b", LinkCrypto.hex(phoneKeys.recvKey))
+        assertEquals("2d63d000fd1f88807517b8d0a81d445dcca4c309ae383aedda622fbf3265952b", LinkCrypto.hex(phoneKeys.sendKey))
         assertEquals(LinkCrypto.hex(phoneKeys.recvKey), LinkCrypto.hex(pcKeys.sendKey))
         assertEquals(LinkCrypto.hex(phoneKeys.sendKey), LinkCrypto.hex(pcKeys.recvKey))
     }
 
     @Test
     fun phoneDecryptsTheReadyFrameProducedByTheDesktopCli() {
-        // Wire bytes produced by Rust `SecureStream::send_json(Ready{v:1})`.
-        val wire = unhex("00000024237577c72bdbdfb6ac79bf259a8e61b05b3594ba2edae90ffaa192c183763017860a7035")
+        // Wire bytes produced by Rust `SecureStream::send_json(Ready{v:2})`.
+        val wire = unhex("000000249e5f8abc8e45c1f5e0bf5e2678028f169c981a1a058e73daf523a9e7fec0aac6107b3912")
         val keys = LinkProtocol.computeSession(Role.PHONE, phStatic, phEph, pc(), ph())
         val stream = LinkSecureStream(ByteArrayInputStream(wire), ByteArrayOutputStream(), keys.sendKey, keys.recvKey)
         val frame = stream.recv()
         val obj = (frame as SecureFrame.Json).obj
         assertEquals("ready", obj.getString("t"))
-        assertEquals(1, obj.getInt("v"))
+        assertEquals(2, obj.getInt("v"))
     }
 
     @Test
     fun phoneHandshakeJsonHasTheExpectedShape() {
         val hello = ph().toHelloJson(false)
         assertEquals("hello", hello.getString("t"))
-        assertEquals(1, hello.getInt("v"))
+        assertEquals(2, hello.getInt("v"))
         assertEquals("Test Phone", hello.getString("name"))
         assertEquals("I7e7jJGuAIcR+xKEZ4C83x4GX4Ib3+xJ9X58fc1MSCM=", hello.getString("eph"))
         assertEquals("EA8ODQwLCgkIBwYFBAMCAQ==", hello.getString("nonce"))
@@ -99,7 +109,7 @@ class LinkVectorsTest {
         val keys = LinkProtocol.computeSession(Role.PHONE, phStatic, phEph, pc(), ph())
         val out = ByteArrayOutputStream()
         val tx = LinkSecureStream(ByteArrayInputStream(ByteArray(0)), out, keys.sendKey, keys.recvKey)
-        tx.sendJson(JSONObject().put("t", "ready").put("v", 1))
+        tx.sendJson(JSONObject().put("t", "ready").put("v", LinkLimits.PROTOCOL_VERSION))
         val wire = out.toByteArray()
         assertEquals(4 + 1 + 19 + 16, wire.size)
         // First 4 bytes are the big-endian frame length.

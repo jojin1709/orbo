@@ -12,6 +12,7 @@ import java.net.Socket
 import java.net.SocketTimeoutException
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+import java.util.concurrent.Semaphore
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -19,10 +20,10 @@ import java.util.concurrent.atomic.AtomicBoolean
  *
  * - **USB:** an Android abstract-namespace local socket named
  *   [LinkLimits.SOCKET_NAME]. The desktop CLI reaches it through
- *   `adb forward tcp:127.0.0.1:<port> localabstract:orbo_link_v1`.
+ *   `adb forward tcp:127.0.0.1:<port> localabstract:orbo_link_v2`.
  * - **LAN:** a TCP listener on [LinkLimits.LAN_PORT] (or an ephemeral port if
  *   that port is busy) advertised over NSD/mDNS as `_orbolink._tcp.` with TXT
- *   `v=1` and `id=<device_id>`. Only the user's own network is involved; the
+ *   `v=2` and `id=<device_id>`. Only the user's own network is involved; the
  *   Android `INTERNET` permission is declared solely for this socket.
  *
  * Both listeners exist only while this server is open (the Orbo Link screen
@@ -40,6 +41,10 @@ class LinkServer(
     // Created eagerly: a failure here fails the whole listener (reported by the engine).
     private val usbSocket = LocalServerSocket(LinkLimits.SOCKET_NAME)
     private val running = AtomicBoolean(true)
+    // At most MAX_CONNECTIONS handlers at once (any transport). A LAN peer
+    // cannot exhaust threads or queue unbounded work; excess connections are
+    // closed immediately.
+    private val connectionSlots = Semaphore(MAX_CONNECTIONS)
     private val workers: ExecutorService = Executors.newCachedThreadPool { r ->
         Thread(r, "orbo-link-conn").apply { isDaemon = true }
     }
@@ -59,15 +64,22 @@ class LinkServer(
     }
 
     private fun submit(conn: LinkConnection) {
+        if (!connectionSlots.tryAcquire()) {
+            conn.close()
+            return
+        }
         try {
             workers.execute {
                 try {
                     handler(conn)
                 } catch (_: Exception) {
                     conn.close()
+                } finally {
+                    connectionSlots.release()
                 }
             }
         } catch (_: Exception) {
+            connectionSlots.release()
             conn.close()
         }
     }
@@ -178,6 +190,7 @@ class LinkServer(
     private companion object {
         const val WAKE_JOIN_MS = 1_000L
         const val ACCEPT_POLL_MS = 500
+        const val MAX_CONNECTIONS = 4
         const val TAG = "OrboLink"
     }
 }

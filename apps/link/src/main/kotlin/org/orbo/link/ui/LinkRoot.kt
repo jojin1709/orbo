@@ -97,6 +97,9 @@ fun LinkRoot(engine: LinkEngine, modifier: Modifier = Modifier) {
                         listening = state.listening,
                         connectedName = state.connectedName,
                         lanStatus = state.lanStatus,
+                        pairingOpen = state.pairingOpen,
+                        pairingShown = state.pairing != null,
+                        onPairNew = engine::openPairing,
                         onToggle = engine::setEnabled,
                     )
                 }
@@ -204,6 +207,9 @@ private fun PcLinkCard(
     listening: Boolean,
     connectedName: String?,
     lanStatus: String?,
+    pairingOpen: Boolean,
+    pairingShown: Boolean,
+    onPairNew: () -> Unit,
     onToggle: (Boolean) -> Unit,
 ) {
     CardBox {
@@ -234,6 +240,27 @@ private fun PcLinkCard(
             }
             Spacer(Modifier.width(12.dp))
             Switch(checked = enabled, onCheckedChange = onToggle)
+        }
+        if (enabled && listening) {
+            Spacer(Modifier.height(8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = stringResource(
+                        if (pairingOpen) R.string.pairing_open_hint else R.string.pairing_help,
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
+                )
+                Spacer(Modifier.width(8.dp))
+                TextButton(
+                    onClick = onPairNew,
+                    enabled = !pairingOpen && !pairingShown,
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) {
+                    Text(stringResource(R.string.pair_new_pc))
+                }
+            }
         }
     }
 }

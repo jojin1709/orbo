@@ -6,6 +6,8 @@ import android.net.Uri
 import android.provider.DocumentsContract
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.IOException
+import java.security.MessageDigest
 
 /**
  * SAF-only file access. Everything goes through the user-picked tree URI
@@ -138,65 +140,101 @@ class FilesRepository(context: Context) {
         return if (result.isSuccess) result.getOrThrow().map { it.name }.toSet() else emptySet()
     }
 
+    private class CopiedFile(val uri: Uri, val sha256: String)
+
+    private fun sha256Hex(bytes: ByteArray): String =
+        bytes.joinToString("") { "%02x".format(it) }
+
+    /** SHA-256 of a document's current contents, or null if it can't be read. */
+    private fun sha256Of(uri: Uri): String? {
+        return runCatching {
+            val input = resolver.openInputStream(uri) ?: return null
+            input.use { stream ->
+                val digest = MessageDigest.getInstance("SHA-256")
+                val buffer = ByteArray(8192)
+                while (true) {
+                    val n = stream.read(buffer)
+                    if (n < 0) break
+                    digest.update(buffer, 0, n)
+                }
+                sha256Hex(digest.digest())
+            }
+        }.getOrNull()
+    }
+
     /**
      * Streams [source] into a NEW document in the destination folder.
      * The destination name is uniquified (never overwrites) and the
-     * copy is verified by size; on mismatch the partial copy is deleted
-     * and the source is untouched.
+     * copy is verified by size; on any failure (including a null output
+     * stream) the partial copy is deleted and the source is untouched.
      */
+    private suspend fun copyFileInternal(
+        treeUri: Uri,
+        source: FileEntry,
+        destinationTreeUri: Uri,
+        destinationFolderDocumentId: String,
+    ): CopiedFile? =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val sourceUri = documentUri(treeUri, source.documentId)
+                val sourceStream = resolver.openInputStream(sourceUri) ?: return@runCatching null
+                sourceStream.use { input ->
+                    val destParentUri = documentUri(destinationTreeUri, destinationFolderDocumentId)
+                    val destName =
+                        uniqueName(
+                            childNames(destinationTreeUri, destinationFolderDocumentId),
+                            source.name,
+                        )
+                    val newUri =
+                        DocumentsContract.createDocument(
+                            resolver,
+                            destParentUri,
+                            source.mimeType.ifEmpty { "application/octet-stream" },
+                            destName,
+                        ) ?: return@runCatching null
+                    var copied = 0L
+                    val digest = MessageDigest.getInstance("SHA-256")
+                    try {
+                        // A null output stream means the destination cannot be
+                        // written: fail the copy instead of reporting success.
+                        val output = resolver.openOutputStream(newUri)
+                            ?: throw IOException("destination cannot be opened")
+                        output.use { out ->
+                            val buffer = ByteArray(8192)
+                            while (true) {
+                                val n = input.read(buffer)
+                                if (n < 0) break
+                                out.write(buffer, 0, n)
+                                digest.update(buffer, 0, n)
+                                copied += n.toLong()
+                            }
+                            out.flush()
+                        }
+                    } catch (e: Exception) {
+                        runCatching { DocumentsContract.deleteDocument(resolver, newUri) }
+                        return@runCatching null
+                    }
+                    if (copied != source.size) {
+                        runCatching { DocumentsContract.deleteDocument(resolver, newUri) }
+                        return@runCatching null
+                    }
+                    CopiedFile(newUri, sha256Hex(digest.digest()))
+                }
+            }.getOrNull()
+        }
+
     suspend fun copyFile(
         treeUri: Uri,
         source: FileEntry,
         destinationTreeUri: Uri,
         destinationFolderDocumentId: String,
-    ): Boolean =
-        withContext(Dispatchers.IO) {
-            runCatching {
-                val sourceUri = documentUri(treeUri, source.documentId)
-                val sourceStream = resolver.openInputStream(sourceUri) ?: return@runCatching false
-                val destParentUri = documentUri(destinationTreeUri, destinationFolderDocumentId)
-                val destName =
-                    uniqueName(
-                        childNames(destinationTreeUri, destinationFolderDocumentId),
-                        source.name,
-                    )
-                val newUri =
-                    DocumentsContract.createDocument(
-                        resolver,
-                        destParentUri,
-                        source.mimeType.ifEmpty { "application/octet-stream" },
-                        destName,
-                    ) ?: return@runCatching false
-                var copied = 0L
-                try {
-                    sourceStream.use { input ->
-                        val output = resolver.openOutputStream(newUri) ?: return@use
-                        output.use { out ->
-                            val buffer = ByteArray(8192)
-                            while (true) {
-                                val n = input.read(buffer)
-                                if (n <= 0) break
-                                out.write(buffer, 0, n)
-                                copied += n.toLong()
-                            }
-                        }
-                    }
-                } catch (e: Exception) {
-                    DocumentsContract.deleteDocument(resolver, newUri)
-                    return@runCatching false
-                }
-                if (copied != source.size) {
-                    DocumentsContract.deleteDocument(resolver, newUri)
-                    false
-                } else {
-                    true
-                }
-            }.getOrDefault(false)
-        }
+    ): Boolean = copyFileInternal(treeUri, source, destinationTreeUri, destinationFolderDocumentId) != null
 
     /**
-     * Copies like [copyFile], then deletes the original ONLY after the
-     * copy is verified by size.
+     * Copies like [copyFile], then verifies the stored copy's SHA-256 against
+     * the bytes read from the source, and deletes the original ONLY when they
+     * match. If verification fails the bad copy is removed and the source
+     * stays in place.
      */
     suspend fun moveFile(
         treeUri: Uri,
@@ -204,10 +242,14 @@ class FilesRepository(context: Context) {
         destinationTreeUri: Uri,
         destinationFolderDocumentId: String,
     ): Boolean {
-        val copied = copyFile(treeUri, source, destinationTreeUri, destinationFolderDocumentId)
-        if (!copied) return false
+        val copied = copyFileInternal(treeUri, source, destinationTreeUri, destinationFolderDocumentId)
+            ?: return false
         return withContext(Dispatchers.IO) {
             runCatching {
+                if (sha256Of(copied.uri) != copied.sha256) {
+                    runCatching { DocumentsContract.deleteDocument(resolver, copied.uri) }
+                    return@runCatching false
+                }
                 DocumentsContract.deleteDocument(
                     resolver,
                     documentUri(treeUri, source.documentId),

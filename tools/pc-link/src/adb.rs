@@ -1,4 +1,4 @@
-//! USB transport: `adb forward tcp:127.0.0.1:<port> localabstract:orbo_link_v1`.
+//! USB transport: `adb forward tcp:127.0.0.1:<port> localabstract:orbo_link_v2`.
 //!
 //! The phone's listener lives in Android's abstract local socket namespace;
 //! adb bridges a loopback port on this PC to it over USB. The forward is
@@ -10,8 +10,8 @@ use std::path::PathBuf;
 use std::process::{Command, Stdio};
 
 /// Abstract socket name the Orbo Link app listens on while its screen is open.
-pub const PHONE_SOCKET: &str = "orbo_link_v1";
-pub const FORWARD_TARGET: &str = "localabstract:orbo_link_v1";
+pub const PHONE_SOCKET: &str = "orbo_link_v2";
+pub const FORWARD_TARGET: &str = "localabstract:orbo_link_v2";
 
 #[derive(Clone, Debug, Default)]
 pub struct AdbOptions {

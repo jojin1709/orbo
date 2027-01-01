@@ -337,21 +337,28 @@ fn flash_refuses_product_mismatch_and_generic_manifest_warns_but_proceeds() {
     assert_eq!(lines, vec!["devices".to_string(), "-s FB1 getvar product".to_string()]);
     let _ = fs::remove_file(&log);
 
-    // Generic manifest (products: []) on any product -> proceeds with a notice.
-    let mut args = vec![
-        "flash".to_string(),
-        "--image".into(),
-        image.clone(),
-        "--manifest".into(),
-        fixture("os-manifest-generic.json"),
-        "--sig".into(),
-        fixture("os-manifest-generic.json.sig"),
-        "--pubkey".into(),
-        fixture("test-public.der"),
-        "--fastboot".into(),
-        fastboot.clone(),
-        "--yes".into(),
-    ];
+    // Generic manifest (products: []) without --product -> refused.
+    let generic_args = |extra: &[&str]| -> Vec<String> {
+        let mut a: Vec<String> = [
+            "flash",
+            "--image",
+            &image,
+            "--manifest",
+            &fixture("os-manifest-generic.json"),
+            "--sig",
+            &fixture("os-manifest-generic.json.sig"),
+            "--pubkey",
+            &fixture("test-public.der"),
+            "--fastboot",
+            &fastboot,
+            "--yes",
+        ]
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
+        a.extend(extra.iter().map(|s| s.to_string()));
+        a
+    };
     let envs = [
         ("FAKE_FB_LOG", log.to_str().unwrap()),
         ("FAKE_FB_PRODUCT", "pixel_like"),
@@ -359,17 +366,32 @@ fn flash_refuses_product_mismatch_and_generic_manifest_warns_but_proceeds() {
         ("FAKE_FB_USERSPACE", "no"),
         ("FAKE_FB_FLASH", "ok"),
     ];
-    let o = cli(&args, &envs, None);
+    let o = cli(&generic_args(&[]), &envs, None);
+    assert_eq!(o.status.code(), Some(1), "stdout: {}", stdout(&o));
+    let err = stderr(&o);
+    assert!(err.contains("generic (products: [])"), "{err}");
+    assert!(err.contains("--product pixel_like"), "{err}");
+    assert!(!stdout(&o).contains("Flashing finished successfully"), "{}", stdout(&o));
+
+    // --product for a different device -> refused before flashing.
+    let o = cli(&generic_args(&["--product", "other_model"]), &envs, None);
+    assert_eq!(o.status.code(), Some(1), "stdout: {}", stdout(&o));
+    assert!(stderr(&o).contains("restricted to product `other_model`"), "{}", stderr(&o));
+
+    // --product matching the connected device -> proceeds, scoped to it.
+    let o = cli(&generic_args(&["--product", "pixel_like"]), &envs, None);
     assert_eq!(o.status.code(), Some(0), "stderr: {}\nstdout: {}", stderr(&o), stdout(&o));
     let out = stdout(&o);
-    assert!(out.contains("Products: any product (no restriction)"), "{out}");
-    assert!(out.contains("NOTICE: this image has no product restriction (generic image)"), "{out}");
+    assert!(out.contains("Products: pixel_like"), "{out}");
     assert!(out.contains("is-userspace: no"), "{out}");
     assert!(out.contains("adb reboot fastboot"), "{out}");
+    assert!(out.contains("fastboot -w"), "{out}");
+    assert!(out.contains("vbmeta"), "{out}");
+    assert!(out.contains("stock firmware"), "{out}");
+    assert!(out.contains("developer/testing builds"), "{out}");
     assert!(out.contains("Flashing finished successfully"), "{out}");
     assert!(log_lines(&log).iter().any(|l| l.contains(&format!("-s FB1 flash system {image}"))));
     let _ = fs::remove_dir_all(&dir);
-    let _ = &mut args;
 }
 
 #[cfg(windows)]
@@ -642,9 +664,7 @@ fn flash_usage_errors_exit_2() {
         ("missing image", s(&["flash", "--fastboot", &fastboot]), "needs --image"),
         ("no verification source", s(&["flash", "--image", &image, "--fastboot", &fastboot]), "needs --manifest"),
         ("manifest without sig", s(&["flash", "--image", &image, "--manifest", &manifest, "--pubkey", &pubkey, "--fastboot", &fastboot]), "--sig"),
-        ("manifest without pubkey", s(&["flash", "--image", &image, "--manifest", &manifest, "--sig", &sig, "--fastboot", &fastboot]), "--pubkey"),
         ("manifest plus sha256", s(&["flash", "--image", &image, "--manifest", &manifest, "--sig", &sig, "--pubkey", &pubkey, "--sha256", &"0".repeat(64), "--fastboot", &fastboot]), "cannot be combined with --manifest"),
-        ("manifest plus product", s(&["flash", "--image", &image, "--manifest", &manifest, "--sig", &sig, "--pubkey", &pubkey, "--product", "x", "--fastboot", &fastboot]), "cannot be combined with --manifest"),
         ("sig without manifest", s(&["flash", "--image", &image, "--sha256", &"0".repeat(64), "--sig", &sig, "--fastboot", &fastboot]), "only used together with --manifest"),
         ("pubkey without manifest", s(&["flash", "--image", &image, "--sha256", &"0".repeat(64), "--pubkey", &pubkey, "--fastboot", &fastboot]), "only used together with --manifest"),
         ("bad --size", s(&["flash", "--image", &image, "--sha256", &"0".repeat(64), "--size", "lots", "--fastboot", &fastboot]), "--size must be a whole number"),
@@ -655,5 +675,15 @@ fn flash_usage_errors_exit_2() {
         assert!(stderr(&o).contains(expected), "{label}: {}", stderr(&o));
         assert!(stderr(&o).contains("--help"), "{label}: {}", stderr(&o));
     }
+
+    // Without --pubkey the pinned release key is used: the fixture signed by
+    // the throwaway test key is rejected, never trusted.
+    let o = cli(
+        &s(&["flash", "--image", &image, "--manifest", &manifest, "--sig", &sig, "--fastboot", &fastboot]),
+        &[],
+        None,
+    );
+    assert_eq!(o.status.code(), Some(1), "stdout: {}", stdout(&o));
+    assert!(stderr(&o).contains("signature does not match"), "{}", stderr(&o));
     let _ = fs::remove_dir_all(&dir);
 }

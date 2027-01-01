@@ -85,8 +85,8 @@ Non-negotiables for this work:
   stock Android 16 emulator the Quick Settings panel stays stock.
 - **Blocked** on a booted v1-alpha/device pass (the first Stage 7b image was
   built on Azure) - see
-  [`PLAN.md`](PLAN.md) decisions 7-D1/7-D2 and
-  [`orbo-os`](https://github.com/jojin1709/orbo-os).
+  [`PLAN.md`](PLAN.md) decisions 7-D1/7-D2 (the former sibling `orbo-os`
+  repo was deleted by the owner and is no longer online).
 - An app-level Quick Settings tile (SU5) is the only piece that could be
   built and verified on `orbo-test` today; it would not change the panel's
   look. Decide whether that is worth doing in the meantime.

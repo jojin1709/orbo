@@ -34,7 +34,9 @@ android {
   }
 
   packaging {
-    // OrboLauncher is imported as a privileged prebuilt (presigned/preprocessed).
+    // OrboLauncher is imported as a regular (non-privileged) prebuilt
+    // (presigned/preprocessed) so the stock Launcher/Recents stays in place.
+    // Keep dex entries stored anyway in case a product later makes it privileged:
     // Soong rejects privileged APKs with compressed .dex entries, so store dex
     // uncompressed natively in Gradle builds (supported with minSdk 26 / AGP 9).
     dex {

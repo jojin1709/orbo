@@ -14,6 +14,9 @@
     <string name="pairing_confirmed_by_pc">Code confirmed by the PC. Approve to finish pairing.</string>
     <string name="approve">Approve</string>
     <string name="reject">Reject</string>
+    <string name="pair_new_pc">Pair new PC</string>
+    <string name="pairing_help">Pairing only starts after you tap Pair new PC.</string>
+    <string name="pairing_open_hint">Waiting for your PC to pair (one attempt)…</string>
     <string name="paired_pcs">Paired PCs</string>
     <string name="no_pairings">No PC paired yet. Run “orbo-link pair” on your PC while this screen is open.</string>
     <string name="forget">Forget</string>

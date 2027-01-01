@@ -33,6 +33,7 @@ struct Vectors {
     ph_eph_b64: String,
     pc_nonce_b64: String,
     ph_nonce_b64: String,
+    commit: String,
     sas: String,
     pair_key: String,
     pc_proof: String,
@@ -66,7 +67,7 @@ fn build() -> Vectors {
     // The receiver must be able to open what the sender produced.
     let mut rx = SecureStream::new(std::io::Cursor::new(wire.clone()), s_ph.clone());
     match rx.recv().unwrap() {
-        SecureFrame::Json(ControlMsg::Ready { v }) => assert_eq!(v, 1),
+        SecureFrame::Json(ControlMsg::Ready { v }) => assert_eq!(v, PROTOCOL_VERSION),
         _ => panic!("expected ready"),
     }
 
@@ -77,6 +78,7 @@ fn build() -> Vectors {
         ph_eph_b64: b64(&ph.eph),
         pc_nonce_b64: b64(&pc.nonce),
         ph_nonce_b64: b64(&ph.nonce),
+        commit: hex_lower(&commit_to(&pc.id, &pc.eph, &pc.nonce)),
         sas: k_pc.sas.clone(),
         pair_key: hex_lower(&k_pc.pair_key),
         pc_proof: hex_lower(&pc_proof(&k_pc.pair_key)),
@@ -96,6 +98,7 @@ fn print_vectors() {
     println!("ph_eph_b64={}", v.ph_eph_b64);
     println!("pc_nonce_b64={}", v.pc_nonce_b64);
     println!("ph_nonce_b64={}", v.ph_nonce_b64);
+    println!("commit={}", v.commit);
     println!("sas={}", v.sas);
     println!("pair_key={}", v.pair_key);
     println!("pc_proof={}", v.pc_proof);
@@ -111,22 +114,24 @@ fn vectors_are_stable() {
     // any accidental change to the transcript, labels, HKDF info or framing
     // breaks interoperability and fails here first.
     let v = build();
-    assert_eq!(v.pc_id, "11b4faea1ce3f8f7");
-    assert_eq!(v.ph_id, "bab920b09953f134");
+    assert_eq!(v.pc_id, "7bc568f9ca814131");
+    assert_eq!(v.ph_id, "e03f2c0a1af61569");
     assert_eq!(v.pc_eph_b64, "NOQtSvXvlKB6OoQgG4idTNGnQ8snsRtqEEOKj+uOWEc=");
     assert_eq!(v.ph_eph_b64, "I7e7jJGuAIcR+xKEZ4C83x4GX4Ib3+xJ9X58fc1MSCM=");
     assert_eq!(v.pc_nonce_b64, "AQIDBAUGBwgJCgsMDQ4PEA==");
     assert_eq!(v.ph_nonce_b64, "EA8ODQwLCgkIBwYFBAMCAQ==");
-    assert_eq!(v.sas, "203 116");
-    assert_eq!(v.pair_key, "2ee24b62b3ebe6973d4ddc5c774cde1ea4d958bdccf74d8d4cae15797f5e2a42");
-    assert_eq!(v.pc_proof, "4189d5761c4bd392300c59d500e0a88490cf94c3419253d8dddbce245cf6ddaa");
-    assert_eq!(v.phone_proof, "5b8f1a68e5383a3d43bf80fcd93364de41eb0bf51f62ecee82175a0ee544ebba");
-    assert_eq!(v.pc_to_phone, "a0f63855e05860006f374b5348cfcbc770a9c7dfa0feb7e4e4c13b162e55d015");
-    assert_eq!(v.phone_to_pc, "469f28e7575d6772022017613bb11d1638346d8242a86625ebde60587683c080");
-    // 4-byte length + 1 kind byte + 19-byte {"t":"ready","v":1} + 16-byte tag, hex encoded.
+    // SHA-256("orbo-link/v2 commit" ‖ pc.id ‖ pc.eph ‖ pc.nonce)
+    assert_eq!(v.commit, "7558c1bac3e1d21ccf8c2cd29fd1103399346d3a984f2855397b32bcb8df210e");
+    assert_eq!(v.sas, "517 996");
+    assert_eq!(v.pair_key, "0e084da80503153705173d0236d4e8a13f42b2dd55517b3c62c42b82c29fe1e3");
+    assert_eq!(v.pc_proof, "208cd5cc4b313364b5a7109061257247277cc6b8c6d5f36cd019fc3f255e9174");
+    assert_eq!(v.phone_proof, "dbcb64419cda3e5c044591fc0fb42d27dbef9f740aa780b67bcc0a2b7950b306");
+    assert_eq!(v.pc_to_phone, "61b90af936449e1d1e362407d7a7d5902e80e0037e4d0ec19697208e7ce5608b");
+    assert_eq!(v.phone_to_pc, "2d63d000fd1f88807517b8d0a81d445dcca4c309ae383aedda622fbf3265952b");
+    // 4-byte length + 1 kind byte + 19-byte {"t":"ready","v":2} + 16-byte tag, hex encoded.
     assert_eq!(
         v.ready_frame,
-        "00000024237577c72bdbdfb6ac79bf259a8e61b05b3594ba2edae90ffaa192c183763017860a7035"
+        "000000249e5f8abc8e45c1f5e0bf5e2678028f169c981a1a058e73daf523a9e7fec0aac6107b3912"
     );
     assert_eq!(v.ready_frame.len(), 2 * (4 + 1 + 19 + 16));
 }

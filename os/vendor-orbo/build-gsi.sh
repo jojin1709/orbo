@@ -225,6 +225,11 @@ validate_config() {
   [[ -n "$BRANCH" && "$BRANCH" != *[[:space:]]* ]] || usage_error "--branch must be a non-empty branch name without spaces"
   [[ -n "$TARGET" && "$TARGET" != *[[:space:]]* ]] || usage_error "--target must be one lunch combo without spaces"
   [[ "$TARGET" == *-*-* ]] || usage_error "--target must look like <product>-<release>-<variant> (for example lineage_gsi_arm64-trunk_staging-userdebug)"
+  case "$TARGET" in
+    *-userdebug|*-eng)
+      warn "TARGET $TARGET is a DEVELOPER TESTING build variant (not a user build): root over ADB is possible, and this GSI is signed with local development keys. Do not use it as a daily or security-sensitive device."
+      ;;
+  esac
   [[ "$JOBS" =~ ^[1-9][0-9]*$ ]] || usage_error "--jobs must be a positive integer (got '$JOBS')"
   [[ -n "$RELEASE_NAME" ]] || usage_error "--name must not be empty"
   [[ -n "$RELEASE_VERSION" ]] || usage_error "--version must not be empty"
@@ -608,7 +613,11 @@ package_manifest() {
   log "Size: $size bytes"
 
   mkdir -p -- "$OUT_DIR"
-  local notes="${NOTES:-Orbo OS Stage 7b build from branch $BRANCH, target $TARGET (build-gsi.sh)}"
+  local variant_note=""
+  case "$TARGET" in
+    *-userdebug|*-eng) variant_note=" [DEVELOPER TESTING BUILD: userdebug/eng variant, root over ADB possible; not a daily/secure build]" ;;
+  esac
+  local notes="${NOTES:-Orbo OS Stage 7b build from branch $BRANCH, target $TARGET (build-gsi.sh)${variant_note}}"
   local -a gen_args=(gen --image "$SYSTEM_IMG" --name "$RELEASE_NAME" --version "$RELEASE_VERSION" --out "$MANIFEST" --notes "$notes")
   local p
   for p in "${PRODUCTS[@]}"; do
@@ -653,6 +662,11 @@ print_next_steps() {
   printf '\n'
   printf '== Orbo OS build output ==\n'
   printf 'Branch/target: %s / %s\n' "$BRANCH" "$TARGET"
+  case "$TARGET" in
+    *-userdebug|*-eng)
+      printf 'Build type:    DEVELOPER TESTING BUILD (userdebug/eng: root over ADB possible; local development keys; not for daily/secure use)\n'
+      ;;
+  esac
   printf 'Tree:          %s\n' "$WORK_DIR"
   printf 'Product mk:    %s\n' "$PRODUCT_MK_RESOLVED"
   printf 'system.img:    %s\n' "$SYSTEM_IMG"

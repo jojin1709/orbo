@@ -28,9 +28,9 @@ PRODUCT_PROPERTY_OVERRIDES += \
     ro.orbo.version=$(ORBO_VERSION)
 
 # PRODUCT_ARTIFACT_PATH_REQUIREMENT_ALLOWED_LIST:
-# No entries are added on purpose. The apps are product_specific (privileged
-# OrboLauncher under product/priv-app, the rest under product/app) and RROs
-# default to the product partition, so every Orbo artifact lands under
+# No entries are added on purpose. The apps are product_specific (all eight
+# under product/app; none is privileged) and RROs default to the product
+# partition, so every Orbo artifact lands under
 # system/product/... which AOSP gsi_release.mk already allows via
 # "system/product/%" (plus "system/system_ext/%"). Re-adding those paths makes
 # modern LineageOS builds fail on redundant allowed-list entries. Only if a

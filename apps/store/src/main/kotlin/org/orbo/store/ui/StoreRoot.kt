@@ -48,6 +48,7 @@ import org.orbo.designkit.ui.OrboCircleBackground
 import org.orbo.store.R
 import org.orbo.store.data.Catalog
 import org.orbo.store.data.CatalogApp
+import org.orbo.store.data.CatalogRejectedException
 import org.orbo.store.data.StoreRepository
 
 @Composable
@@ -61,7 +62,9 @@ fun StoreRoot(modifier: Modifier = Modifier) {
     if (Build.VERSION.SDK_INT >= 26) context.packageManager.canRequestPackageInstalls() else true
   val invalidCatalogText = stringResource(R.string.invalid_catalog)
   val invalidSignatureText = stringResource(R.string.invalid_signature)
+  val catalogRejectedText = stringResource(R.string.catalog_rejected)
   val hashMismatchText = stringResource(R.string.hash_mismatch)
+  val apkRejectedText = stringResource(R.string.apk_rejected)
   val downloadFailedText = stringResource(R.string.download_failed)
   val installNeededText = stringResource(R.string.install_permission_needed)
   val loadingText = stringResource(R.string.downloading)
@@ -94,7 +97,13 @@ fun StoreRoot(modifier: Modifier = Modifier) {
       }.onFailure { error ->
         Log.e("OrboStore", "catalog load failed", error)
         catalog = null
-        show(if (error is SecurityException) invalidSignatureText else invalidCatalogText)
+        show(
+          when {
+            error is CatalogRejectedException -> catalogRejectedText
+            error is SecurityException -> invalidSignatureText
+            else -> invalidCatalogText
+          }
+        )
       }
     }
   }
@@ -122,9 +131,11 @@ fun StoreRoot(modifier: Modifier = Modifier) {
         }
       }.onFailure { error ->
         show(
-          if (error.message?.contains("SHA-256", ignoreCase = true) == true)
-            hashMismatchText
-          else downloadFailedText
+          when {
+            error is SecurityException -> apkRejectedText
+            error.message?.contains("SHA-256", ignoreCase = true) == true -> hashMismatchText
+            else -> downloadFailedText
+          }
         )
       }
     }

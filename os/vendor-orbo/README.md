@@ -1,8 +1,13 @@
 # Orbo OS Stage 7b - `vendor/orbo` integration kit
 
-**Status (2026-12-31): first real LineageOS 22.2 (`lineage_gsi_arm64`) GSI
+**Status (2026-12-31; hardening update 2027-01-01): first real LineageOS 22.2 (`lineage_gsi_arm64`) GSI
 built, cryptographically verified and published as the `v1-alpha` GitHub
-pre-release — not flashed or booted on physical hardware.** This
+release — not flashed or booted on physical hardware. The default target is
+a `userdebug` developer/testing build (root over ADB possible; local
+development keys; not for daily/secure use) — see the flash section below.
+The 2027-01-01 hardening on `master` (no privileged apps/launcher overrides,
+QEMU ADB bound to loopback, `build-gsi.sh` developer-build labeling) is
+**not** in the shipped v1-alpha binaries; rebuild before use.** This
 directory is the AOSP/LineageOS overlay layer for Stage 7b: the eight Orbo
 apps as prebuilt imports, a GSI product makefile snippet, two static theme
 RROs, a sample local manifest, a one-pass Ubuntu/Debian builder
@@ -26,9 +31,9 @@ and signed-release checks pass 29/29 with 0 warnings (see
 [Verification](#verification)).
 
 The kit lives in the main [`orbo`](https://github.com/jojin1709/orbo)
-repository at `os/vendor-orbo/`. Its sibling
-[`orbo-os`](https://github.com/jojin1709/orbo-os) repo points here for 7b while
-keeping the Stage 7a layer scripts and runbook.
+repository at `os/vendor-orbo/`. Its former sibling `orbo-os` repo (Stage 7a
+layer scripts + runbook) was deleted by the owner and is no longer online;
+the 7b kit here is the shipped source.
 
 ## Contents
 
@@ -85,13 +90,13 @@ to stage a `*-release-unsigned.apk`.
 **Result after the dex-packaging fix (2026-12-31, release, offline on
 Windows):** `pack-apks.ps1 -Variant release -Offline` rebuilt and staged all
 8 APKs and returned **29/29 checks passed, 0 failed, 0 warnings**. The
-privileged launcher's `classes.dex` and `classes2.dex` are stored
+then-privileged launcher's `classes.dex` and `classes2.dex` are stored
 uncompressed (`compressed == uncompressed length`); all 8 APKs keep the
 release certificate matching the keystore and pass `apksigner verify`.
 `pack-apks.ps1 -Variant release -CheckOnly` confirms the same summary.
 
 **Earlier debug result (2026-12-30):** 29/29 checks passed with 1 warning
-(privileged launcher had compressed `.dex` entries before the
+(the then-privileged launcher had compressed `.dex` entries before the
 `packaging.dex.useLegacyPackaging = false` fix - see
 [APK packaging caveats](#apk-packaging-caveats)). The default path was also
 run (`pack-apks.ps1 -Offline`): Gradle reported `BUILD SUCCESSFUL` (tasks
@@ -126,7 +131,9 @@ from `lineage-22.2`, target `lineage_gsi_arm64-trunk_staging-userdebug`,
 using release-signed Orbo APKs. It exposed four issues that are now fixed in
 this repo:
 
-- `OrboLauncher` (privileged prebuilt) had compressed `.dex` entries, which
+- `OrboLauncher` (then a privileged prebuilt; no longer privileged — see
+  [App replacement decisions](#app-replacement-decisions)) had compressed
+  `.dex` entries, which
   Soong rejects; `app/build.gradle.kts` now sets `packaging.dex.useLegacyPackaging = false`.
 - The four `remove-project` entries broke `lineage-22.2` Soong builds
   (missing `com_android_launcher3_flags_lib` and `Browser2` modules); they
@@ -195,10 +202,11 @@ other than Store and Link.
   dimension overrides are `8dp`.
 - `Android.bp` has 8 `android_app_import` blocks with `presigned: true`,
   `preprocessed: true`, `dex_preopt` disabled and no `certificate` override;
-  launcher is `privileged: true` and overrides `Launcher3`,
-  `Launcher3QuickStep`, `Trebuchet`; gallery overrides `Gallery2`, `Glimpse`;
+  **no app is privileged and the launcher declares no overrides** (the stock
+  Launcher/Recents stays; see [App replacement decisions](#app-replacement-decisions));
+  gallery overrides `Gallery2`, `Glimpse`;
   no Dialer, Messaging or DocumentsUI override; 2 product
-  `runtime_resource_overlay` modules.
+  `runtime_resource_overlay` modules. `pack-apks.ps1` asserts both properties.
 - `orbo_gsi.mk` lists all 8 apps + 2 overlays, sets
   `ro.orbo.os.variant=$(ORBO_OS_VARIANT)` (default `gsi`) and
   `ro.orbo.version=$(ORBO_VERSION)` (default `1.0`), and has no active
@@ -213,13 +221,13 @@ Pushing a version tag (`v*`) triggers
 [`.github/workflows/release.yml`](../../.github/workflows/release.yml), which
 checks out the tagged commit, builds a source archive and a `vendor-orbo` kit
 archive, writes their SHA-256 checksums and creates (or updates) a GitHub
-**pre-release** for the tag. The workflow can also be started manually with an
+**release** for the tag. The workflow can also be started manually with an
 existing tag (`workflow_dispatch`). It never builds or signs the huge GSI and
 never has access to the offline signing keys.
 
 The prebuilt v1-alpha files live **outside git** (GitHub's 2 GB per-asset limit
 is why the raw 2.45 GB image is not uploaded) and are attached to the
-`v1-alpha` pre-release:
+`v1-alpha` release:
 
 | Asset | Purpose |
 | :--- | :--- |
@@ -236,10 +244,18 @@ Download page: <https://github.com/jojin1709/orbo/releases/tag/v1-alpha>.
 
 ### Verify and flash v1-alpha (test devices only)
 
-These are **alpha artifacts signed with local development keys**. They have
-not been booted on physical hardware; use an unlocked spare arm64 device and
-keep a stock firmware restore path. On Windows (with the downloaded files in
-one folder):
+These are **alpha artifacts signed with local development keys**, and the
+image is a `userdebug` **developer/testing build** (root over ADB is
+possible; do not use it as a daily or security-sensitive device). They have
+not been flashed or booted on physical hardware. Before flashing: **back up
+your data and save your stock firmware**, use only an unlocked spare Treble
+arm64 test device (never your daily phone), and keep a stock restore path.
+Flashing replaces `system` and may require a data wipe (`fastboot -w` — the
+installer does not run it); bootloader/AVB (`vbmeta`) state and fastbootd
+mode vary by device, and dynamic-partition devices may need
+`adb reboot fastboot` first. On Windows (with the downloaded files in
+one folder; the new installer defaults to the pinned release key, so
+`--pubkey` below is optional/for explicitness):
 
 ```powershell
 # 1. Decompress system.img.gz with 7-Zip/gzip; system.img must be 2,454,011,904 bytes.
@@ -248,14 +264,18 @@ one folder):
     --pubkey .\orbo-os-public.pem --image .\system.img
 
 # 2. With the device unlocked and in fastboot mode, flash (typed FLASH confirmation):
+#    The v1-alpha manifest is generic (products: []), so the current installer
+#    requires an explicit --product matching `fastboot getvar product`:
 .\orbo-installer.exe flash --image .\system.img --manifest .\orbo-os.json `
-    --sig .\orbo-os.json.sig --pubkey .\orbo-os-public.pem --reboot
+    --sig .\orbo-os.json.sig --pubkey .\orbo-os-public.pem `
+    --product <device-product> --reboot
 ```
 
 `orbo-installer flash` runs an offline `fastboot flash system`; it never
 unlocks, wipes or erases, and it refuses an image whose signature/hash fails.
 A generic manifest (`products: []`) is not tied to a device model — check the
-GSI/partition compatibility of your test device first. The zip of APKs is
+GSI/partition compatibility of your test device first (and pass the matching
+`--product` as above). The zip of APKs is
 optional; the apps are already inside `system.img`.
 
 ## arm64 QEMU software-emulation harness (experimental)
@@ -266,7 +286,9 @@ v1-alpha GSI under free upstream `qemu-system-aarch64` in software TCG mode
 `-M virt -cpu cortex-a72 -accel tcg,thread=multi`, VirtIO block devices for
 `system`, derived `vendor`, `userdata` and `metadata`, a serial console
 (TCP `127.0.0.1:<SerialPort>`, default `15557`, and `serial.log`) and a user
-network host forward from host TCP `5556` to guest ADB TCP `5555`. An isolated
+network host forward bound to **loopback only** (`127.0.0.1:5556` -> guest
+ADB TCP `5555`; never exposed to the LAN — the guest is a root-capable
+developer build). An isolated
 ADB server (default port `15037`) is used so the user's normal ADB devices
 (including unrelated emulators/phones) are not touched.
 
@@ -602,13 +624,16 @@ Caveats that need a booted build to settle:
 
 ### App replacement decisions
 
-- **OrboLauncher**: `privileged: true`, `overrides: ["Launcher3",
-  "Launcher3QuickStep", "Trebuchet"]`. `Launcher3`/`Launcher3QuickStep` are
-  inert on a tree that does not define those modules; `Trebuchet` is replaced
-  by this Android.bp override rather than by a manifest `remove-project`
-  entry. Whether Orbo Launcher is automatically the resolved HOME app on
-  first boot still has to be checked on the built image; the 7a layer script
-  sets the HOME role explicitly.
+- **OrboLauncher**: a regular (non-privileged) product app with **no
+  `overrides`** (updated 2027-01-01). The stock `Launcher3`/
+  `Launcher3QuickStep`/`Trebuchet` stays in the product so Recents and
+  gesture navigation keep working; overriding `Launcher3QuickStep` would
+  remove Recents/gesture nav, which Orbo Launcher does not implement.
+  Whether Orbo Launcher is the resolved HOME app on first boot still has to
+  be checked on the built image; the (former) 7a layer script sets the HOME
+  role explicitly. Note the shipped v1-alpha APK/image predate this change
+  (it was privileged with launcher overrides then) — re-run `pack-apks.ps1`
+  and rebuild the image before use.
 - **OrboGallery**: `overrides: ["Gallery2", "Glimpse"]` as specified for 7b.
   This removes the stock gallery packages when they are part of the product;
   check image/video `VIEW` intents and any stock app that links to them on the
@@ -639,7 +664,7 @@ Caveats that need a booted build to settle:
 
 - Soong's `check_prebuilt_presigned_apk.py` (run when `preprocessed: true`)
   requires `zipalign -c -p 4` and uncompressed `lib/*.so`; it also rejected
-  the privileged `OrboLauncher` with `Contains compressed dex files and is
+  the then-privileged `OrboLauncher` with `Contains compressed dex files and is
   privileged`. `app/build.gradle.kts` now sets
   `packaging { dex { useLegacyPackaging = false } }` (minSdk 26 / AGP 9.0.1),
   so both `classes.dex` and `classes2.dex` are stored uncompressed. Rebuilt
@@ -654,8 +679,8 @@ Caveats that need a booted build to settle:
 
 ### `PRODUCT_ARTIFACT_PATH_REQUIREMENT_ALLOWED_LIST`
 
-No entries are added. All apps are `product_specific` (privileged launcher in
-`product/priv-app`, others in `product/app`) and the RROs default to the
+No entries are added. All apps are `product_specific` (all eight in
+`product/app`; none is privileged) and the RROs default to the
 product partition (`product/overlay`), which land under `system/product/...`
 in a GSI - already covered by AOSP `gsi_release.mk`'s `system/product/%`
 (alongside `system/system_ext/%`). Re-adding paths would fail modern
@@ -680,7 +705,7 @@ Stock apps are handled by `vendor/orbo/Android.bp` overrides instead.
   QEMU software-emulation boot is not yet complete.** Image size/SHA-256 and
   the detached ECDSA signature over `orbo-os.json` are verified
   (`orbo-installer verify` exit 0), and the files are downloadable from the
-  `v1-alpha` GitHub pre-release; runtime behavior on a booted device is still
+  `v1-alpha` GitHub release; runtime behavior on a booted device is still
   unverified: overlay enablement/idmap mapping, `targetName`/signature policy,
   default Home resolution, SystemUI colour and radius changes, dialogs,
   notifications, light/dark switching and app replacement have not been
@@ -695,7 +720,7 @@ Stock apps are handled by `vendor/orbo/Android.bp` overrides instead.
 - The production key ceremony (secure key custody/backup and replacing the
   committed development public key) is still pending. Release APKs and the
   v1-alpha manifest were signed with local development keys, not production
-  releases; the GitHub pre-release is an alpha download, not a production
+  releases; the GitHub release is an alpha download, not a production
   signing/HTTPS distribution ceremony.
 - The revised `build-gsi.sh` itself has not been run end-to-end on Linux: the
   v1-alpha image was built on Azure using the backported fixes, but

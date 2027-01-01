@@ -8,6 +8,7 @@ use orbo_installer::flash::{self, FlashRequest};
 use orbo_installer::manifest::{self, MAX_MANIFEST_BYTES};
 use orbo_installer::runner::ProcessRunner;
 use orbo_installer::sideload::{self, SideloadOptions};
+use orbo_installer::trust;
 use orbo_installer::verify;
 use orbo_installer::{read_file_limited, Error};
 use std::collections::{BTreeMap, BTreeSet};
@@ -30,7 +31,7 @@ fn help_text() -> String {
 COMMANDS:
     verify               Check a file's SHA-256/signature or a signed OS manifest
     fetch <url>          Download a file the user names and verify it before saving
-    catalog              Verify and list a signed Store catalog (local files or URL)
+    catalog              Verify and list a signed Store catalog v2 (local files or URL)
     devices              List adb and fastboot devices with plain-language hints
     sideload             Install a Store package on a device over adb after verifying it
     flash                Verify and flash an Orbo OS system image with fastboot
@@ -40,7 +41,8 @@ OPTIONS for verify:
     --sha256 <hex>       Expected SHA-256 (64 lowercase hex characters)
     --size <bytes>       Expected exact byte size (with --sha256 or --manifest --image)
     --sig <path>         Detached ECDSA P-256 signature file (base64 DER)
-    --pubkey <key>       Public key: a file (DER, PEM, base64, SEC1) or a base64 string
+    --pubkey <key>       Public key: a file (DER, PEM, base64, SEC1) or a base64
+                         string (default: built-in pinned release key)
     --manifest <path>    Signed OS-image manifest (orbo-os-image/v1)
     --image <path>       With --manifest: also check this image's size and SHA-256
 
@@ -50,7 +52,8 @@ OPTIONS for fetch:
     --size <bytes>       Expected exact byte size
     --sig <file>         Local detached ECDSA P-256 signature file
     --sig-url <url>      URL of the detached signature (downloaded separately)
-    --pubkey <key>       Public key (needed with --sig or --sig-url)
+    --pubkey <key>       Public key (default with --sig/--sig-url: built-in pinned
+                         release key)
     --max-bytes <n>      Download cap in bytes (default 8 GiB)
     --curl <path>        curl executable (env ORBO_CURL; default curl on PATH)
 
@@ -59,7 +62,7 @@ OPTIONS for catalog:
     --url <url>          Download catalog.json (https; loopback http allowed)
     --sig <file>         Local catalog.json.sig (needed with --catalog)
     --sig-url <url>      Signature URL for --url (default: <url>.sig)
-    --pubkey <key>       Public key (required)
+    --pubkey <key>       Public key (default: built-in pinned Store catalog key)
     --package <pkg>      Show one app in detail (default: list all apps)
     --curl <path>        curl executable (env ORBO_CURL; default curl on PATH)
 
@@ -72,7 +75,7 @@ OPTIONS for sideload:
     --sig <file>         Local catalog.json.sig (with --catalog)
     --catalog-url <url>  Download the catalog (https; loopback http allowed)
     --sig-url <url>      Signature URL for --catalog-url (default: <catalog-url>.sig)
-    --pubkey <key>       Public key (required)
+    --pubkey <key>       Public key (default: built-in pinned Store catalog key)
     --package <pkg>      Package to install (required)
     --apk <file>         Local APK to install (must match the catalog SHA-256); when omitted
                          the APK is downloaded from the catalog's apkUrl and verified
@@ -84,10 +87,11 @@ OPTIONS for flash (always fully offline; requires an unlocked bootloader):
     --image <path>       Raw system image to flash with `fastboot flash system`
     --manifest <path>    Signed OS-image manifest (orbo-os-image/v1)
     --sig <file>         Detached manifest signature (base64 DER)
-    --pubkey <key>       Public key (required with --manifest)
+    --pubkey <key>       Public key (default: built-in pinned release key)
     --sha256 <hex>       Instead of a manifest: expected SHA-256 of the image
     --size <bytes>       With --sha256: expected exact image size
-    --product <name>     With --sha256: require this fastboot product name
+    --product <name>     Require this fastboot product name. REQUIRED with a
+                         generic manifest (products: []); allowed with any manifest
     --serial <serial>    Device serial (required when several fastboot devices are connected)
     --fastboot <path>    fastboot executable (env ORBO_FASTBOOT; ANDROID_HOME; default fastboot)
     --yes                Skip the typed FLASH confirmation (only when you mean it)
@@ -101,10 +105,26 @@ Network access happens only when you pass a URL to fetch, catalog or sideload.
 Plain http:// is allowed only for loopback hosts (127.0.0.1, localhost, [::1]);
 everything else must use https://. No telemetry, no automatic downloads.
 
-flash never unlocks a bootloader, never wipes or erases anything, and never
-flashes without verifying the image (signed manifest or --sha256), a matching
-product check when the manifest/--product restricts it, an unlocked bootloader
-(`getvar unlocked` = yes), and typed confirmation unless --yes is given.
+flash never unlocks a bootloader, never wipes or erases anything, never writes
+vbmeta and never flashes without verifying the image (signed manifest or
+--sha256), a matching product check (generic manifests require --product), an
+unlocked bootloader (`getvar unlocked` = yes), and typed confirmation unless
+--yes is given.
+
+Before flashing any Orbo OS image (only flash a device you can restore):
+  - Back up your data and download the device's stock firmware/recovery first.
+    Unlocking the bootloader usually wipes userdata already.
+  - The first boot into a different OS normally needs a data wipe
+    (`fastboot -w` or Format data in the stock recovery). This tool never
+    wipes data for you.
+  - Devices with verified boot (AVB/vbmeta) may refuse to boot a modified
+    system image until vbmeta verification is disabled with the vendor's
+    fastboot instructions. This tool does not flash vbmeta.
+  - Devices with dynamic partitions (super) usually need fastbootd:
+    `adb reboot fastboot`, then retry.
+  - These v1-alpha images are developer/testing builds signed with local
+    development keys; no physical device has been validated yet. Do not flash
+    a daily-use phone.
 "
     )
 }
@@ -207,10 +227,7 @@ fn cmd_verify(args: &[String]) -> Result<(), CliError> {
             Some(s) => s,
             None => return usage("--manifest needs --sig <file.sig>"),
         };
-        let pubkey = match opts.get("pubkey") {
-            Some(k) => k,
-            None => return usage("--manifest needs --pubkey <key>"),
-        };
+        let pubkey = opts.get("pubkey").unwrap_or(trust::RELEASE_PUBLIC_KEY_BASE64);
         let raw = read_file_limited(Path::new(manifest_path), MAX_MANIFEST_BYTES, "manifest")?;
         let signature_text = verify::read_signature_file(Path::new(sig_path))?;
         let m = manifest::verify_os_manifest(&raw, &signature_text, pubkey)?;
@@ -239,19 +256,16 @@ fn cmd_verify(args: &[String]) -> Result<(), CliError> {
         None => None,
     };
     let sig_path = opts.get("sig");
-    let pubkey = opts.get("pubkey");
     if expected_sha.is_none() && sig_path.is_none() {
-        return usage("verify --file needs at least --sha256 <hex> or --sig <file.sig> --pubkey <key>");
+        return usage("verify --file needs at least --sha256 <hex> or --sig <file.sig>");
     }
     if expected_size.is_some() && expected_sha.is_none() {
         return usage("--size is only meaningful together with --sha256 or --manifest --image");
     }
-    if sig_path.is_some() && pubkey.is_none() {
-        return usage("--sig needs --pubkey <key>");
-    }
-    if pubkey.is_some() && sig_path.is_none() {
+    if opts.get("pubkey").is_some() && sig_path.is_none() {
         return usage("--pubkey is only used with --sig or --manifest");
     }
+    let pubkey = opts.get("pubkey").unwrap_or(trust::RELEASE_PUBLIC_KEY_BASE64);
 
     let path = Path::new(file_path);
     let hash = if expected_sha.is_some() || sig_path.is_some() {
@@ -270,7 +284,7 @@ fn cmd_verify(args: &[String]) -> Result<(), CliError> {
         println!("SHA-256 OK  {}  ({} bytes)  {}", h.sha256, h.size, path.display());
     }
     if let Some(sig) = sig_path {
-        verify::verify_file_signature(path, Path::new(sig), pubkey.unwrap())?;
+        verify::verify_file_signature(path, Path::new(sig), pubkey)?;
         println!("Signature OK (ECDSA P-256 / SHA-256)");
     }
     if expected_sha.is_none() {
@@ -306,6 +320,14 @@ fn cmd_fetch(args: &[String]) -> Result<(), CliError> {
     };
     let curl = fetch::resolve_curl(opts.get("curl"));
     let runner = ProcessRunner;
+    let sig_requested = opts.get("sig").is_some() || opts.get("sig-url").is_some();
+    // Default to the pinned release key only when a signature is requested;
+    // without one --pubkey stays an error, as before.
+    let pubkey = if sig_requested {
+        Some(opts.get("pubkey").unwrap_or(trust::RELEASE_PUBLIC_KEY_BASE64))
+    } else {
+        opts.get("pubkey")
+    };
     let report = fetch::fetch_verified(
         &runner,
         &FetchOptions {
@@ -315,7 +337,7 @@ fn cmd_fetch(args: &[String]) -> Result<(), CliError> {
             size,
             sig: opts.get("sig").map(Path::new),
             sig_url: opts.get("sig-url"),
-            pubkey: opts.get("pubkey"),
+            pubkey,
             max_bytes,
             curl: &curl,
         },
@@ -388,7 +410,11 @@ fn load_catalog(source: CatalogSource) -> Result<catalog::Catalog, CliError> {
             )?;
             let sig_text = String::from_utf8(sig_bytes)
                 .map_err(|_| Error::Msg("downloaded signature is not UTF-8 text".into()))?;
-            Ok(catalog::verify_catalog(&raw, &sig_text, source.pubkey)?)
+            let parsed = catalog::verify_catalog(&raw, &sig_text, source.pubkey)?;
+            // Reject a replayed older catalog from the same URL and remember
+            // this sequence for the next run.
+            catalog::accept_url_sequence(url, parsed.sequence)?;
+            Ok(parsed)
         }
     }
 }
@@ -440,10 +466,7 @@ fn cmd_sideload(args: &[String]) -> Result<(), CliError> {
     if let Some(extra) = opts.positional.first() {
         return usage(format!("unexpected argument `{extra}` for sideload"));
     }
-    let pubkey = match opts.get("pubkey") {
-        Some(k) => k,
-        None => return usage("sideload needs --pubkey <key>"),
-    };
+    let pubkey = opts.get("pubkey").unwrap_or(trust::CATALOG_PUBLIC_KEY_BASE64);
     let package = match opts.get("package") {
         Some(p) => p,
         None => return usage("sideload needs --package <package-name>"),
@@ -524,10 +547,7 @@ fn cmd_catalog(args: &[String]) -> Result<(), CliError> {
     if let Some(extra) = opts.positional.first() {
         return usage(format!("unexpected argument `{extra}` for catalog"));
     }
-    let pubkey = match opts.get("pubkey") {
-        Some(k) => k,
-        None => return usage("catalog needs --pubkey <key>"),
-    };
+    let pubkey = opts.get("pubkey").unwrap_or(trust::CATALOG_PUBLIC_KEY_BASE64);
     if opts.get("catalog").is_none() && opts.get("url").is_none() {
         return usage("catalog needs --catalog <catalog.json> --sig <file> or --url <url>");
     }
@@ -546,8 +566,10 @@ fn cmd_catalog(args: &[String]) -> Result<(), CliError> {
         format!(", updated {}", parsed.updated)
     };
     println!(
-        "Catalog signature OK (ECDSA P-256 / SHA-256): {} app(s){updated}",
-        parsed.apps.len()
+        "Catalog signature OK (ECDSA P-256 / SHA-256): {} app(s){updated}, sequence {}, expires {}",
+        parsed.apps.len(),
+        parsed.sequence,
+        parsed.expires
     );
     if let Some(package) = opts.get("package") {
         let app = parsed.find(package)?;
@@ -586,7 +608,6 @@ fn cmd_flash(args: &[String]) -> Result<(), CliError> {
         for (flag, present) in [
             ("--sha256", opts.get("sha256").is_some()),
             ("--size", opts.get("size").is_some()),
-            ("--product", opts.get("product").is_some()),
         ] {
             if present {
                 return usage(format!(
@@ -598,10 +619,7 @@ fn cmd_flash(args: &[String]) -> Result<(), CliError> {
             Some(s) => s,
             None => return usage("--manifest needs --sig <manifest.sig>"),
         };
-        let pubkey = match opts.get("pubkey") {
-            Some(k) => k,
-            None => return usage("--manifest needs --pubkey <key>"),
-        };
+        let pubkey = opts.get("pubkey").unwrap_or(trust::RELEASE_PUBLIC_KEY_BASE64);
         let m = manifest::load_signed_manifest(Path::new(manifest_path), Path::new(sig), pubkey)?;
         println!("Manifest signature OK (ECDSA P-256 / SHA-256)");
         print!("{}", m.summary());

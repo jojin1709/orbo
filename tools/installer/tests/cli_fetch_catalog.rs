@@ -26,8 +26,21 @@ fn fixture(name: &str) -> String {
         .into_owned()
 }
 
+fn state_dir() -> PathBuf {
+    let dir = std::env::temp_dir().join(format!(
+        "orbo-installer-cli-state-{}",
+        std::process::id()
+    ));
+    let _ = fs::create_dir_all(&dir);
+    dir
+}
+
 fn run(args: &[&str]) -> Output {
-    bin().args(args).output().expect("run orbo-installer")
+    bin()
+        .args(args)
+        .env("ORBO_INSTALLER_STATE_DIR", state_dir())
+        .output()
+        .expect("run orbo-installer")
 }
 
 fn stdout(o: &Output) -> String {
@@ -232,7 +245,16 @@ fn catalog_from_loopback_url_with_real_curl() {
     assert_eq!(o.status.code(), Some(0), "stderr: {}", stderr(&o));
     let out = stdout(&o);
     assert!(out.contains("Catalog signature OK"), "{out}");
+    assert!(out.contains("sequence 1, expires 2099-12-31"), "{out}");
     assert!(out.contains("org.orbo.demo"), "{out}");
+
+    // Replaying the same sequence from the same URL is refused (the state
+    // directory remembers the last accepted sequence).
+    let o = run(&["catalog", "--url", &url, "--pubkey", &fixture("test-public.pem")]);
+    assert_eq!(o.status.code(), Some(1), "stdout: {}", stdout(&o));
+    assert!(stderr(&o).contains("replay rejected"), "{}", stderr(&o));
+    assert!(stderr(&o).contains("sequence 1"), "{}", stderr(&o));
+    assert!(!stdout(&o).contains("Catalog signature OK"), "{}", stdout(&o));
 
     // Non-loopback http is refused before curl runs.
     let o = run(&[
@@ -382,7 +404,7 @@ fn fetch_usage_errors_exit_2() {
     assert!(stderr(&o).contains("--out"), "{}", stderr(&o));
     let o = run(&["catalog"]);
     assert_eq!(o.status.code(), Some(2));
-    assert!(stderr(&o).contains("--pubkey"), "{}", stderr(&o));
+    assert!(stderr(&o).contains("--catalog"), "{}", stderr(&o));
 }
 
 #[test]

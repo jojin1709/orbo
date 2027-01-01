@@ -408,9 +408,17 @@ fn sideload_usage_errors_exit_2() {
     assert_eq!(o.status.code(), Some(2));
     assert!(stderr(&o).contains("--package"), "{}", stderr(&o));
 
-    let o = cli(&["sideload", "--catalog", &catalog, "--sig", &sig, "--adb", &adb], &[]);
-    assert_eq!(o.status.code(), Some(2));
-    assert!(stderr(&o).contains("--pubkey"), "{}", stderr(&o));
+    // Without --pubkey the pinned production catalog key is used, so the
+    // fixture signed by the throwaway test key must be rejected (not trusted).
+    let o = cli(
+        &[
+            "sideload", "--catalog", &catalog, "--sig", &sig, "--package", "org.orbo.demo",
+            "--apk", &fixture("org.orbo.demo-1.0.apk"), "--adb", &adb,
+        ],
+        &[],
+    );
+    assert_eq!(o.status.code(), Some(1), "stdout: {}", stdout(&o));
+    assert!(stderr(&o).contains("signature does not match"), "{}", stderr(&o));
 
     let o = cli(
         &["sideload", "--catalog", &catalog, "--catalog-url", "https://example.invalid/c.json", "--pubkey", &pubkey, "--package", "p", "--adb", &adb],

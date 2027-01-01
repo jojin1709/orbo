@@ -172,14 +172,41 @@ pub fn prepare_flash(runner: &dyn Runner, req: &FlashRequest) -> Result<FlashPla
     let mut products = Vec::new();
     if let Some(manifest) = req.manifest {
         manifest.validate()?;
-        if !manifest.allows_product(&product) {
-            return fail(format!(
-                "this image is only for product(s) {} — the connected device reports product `{product}`. Refusing to flash. Nothing was changed on the device.",
-                manifest.products.join(", ")
-            ));
+        if manifest.products.is_empty() {
+            // A generic manifest names no device model. Require the user to
+            // state it explicitly with --product so a wrong device is a
+            // deliberate choice, never an accident.
+            let expected = match req.expected_product.map(|p| p.trim()).filter(|p| !p.is_empty()) {
+                Some(p) => p,
+                None => {
+                    return fail(format!(
+                        "this manifest is generic (products: []) and does not name a device model — the connected device reports product `{product}`. Pass --product {product} to confirm you mean this device. Refusing to flash. Nothing was changed on the device."
+                    ));
+                }
+            };
+            if !product.eq_ignore_ascii_case(expected) {
+                return fail(format!(
+                    "this flash was restricted to product `{expected}` (--product) — the connected device reports product `{product}`. Refusing to flash. Nothing was changed on the device."
+                ));
+            }
+            products = vec![expected.to_string()];
+        } else {
+            if !manifest.allows_product(&product) {
+                return fail(format!(
+                    "this image is only for product(s) {} — the connected device reports product `{product}`. Refusing to flash. Nothing was changed on the device.",
+                    manifest.products.join(", ")
+                ));
+            }
+            if let Some(expected) = req.expected_product.map(|p| p.trim()).filter(|p| !p.is_empty()) {
+                if !product.eq_ignore_ascii_case(expected) {
+                    return fail(format!(
+                        "this flash was restricted to product `{expected}` (--product) — the connected device reports product `{product}`. Refusing to flash. Nothing was changed on the device."
+                    ));
+                }
+            }
+            products = manifest.products.clone();
         }
         release = Some(format!("{} {}", manifest.name, manifest.version));
-        products = manifest.products.clone();
     } else if let Some(expected) = req.expected_product {
         if !product.eq_ignore_ascii_case(expected.trim()) {
             return fail(format!(
@@ -302,7 +329,10 @@ pub fn flash_plan_text(fastboot: &str, plan: &FlashPlan, reboot: bool) -> String
         ));
     }
     out.push_str(
-        "No backup is made. Replacing the OS image can make the device unbootable or require a reinstall afterwards; make sure the image came from a source you trust.\n",
+        "No backup is made and this tool only writes the system partition. Replacing the OS image can make the device unbootable or require a reinstall afterwards; make sure the image came from a source you trust.\n",
+    );
+    out.push_str(
+        "Before you continue:\n  - Back up your data and have the device's stock firmware and recovery restore steps ready. Unlocking the bootloader usually wipes userdata.\n  - The first boot into a different OS usually needs a data wipe (`fastboot -w` or Format data in the stock recovery). This tool never wipes data.\n  - Devices with verified boot (AVB/vbmeta) may refuse to boot a changed system image until vbmeta verification is disabled using the vendor's fastboot instructions. This tool never flashes vbmeta.\n  - These images are developer/testing builds; no physical device has been validated. Never use a daily-use phone.\n",
     );
     if plan.is_userspace_no() {
         out.push_str("NOTICE: the device is in the bootloader (is-userspace: no), not fastbootd. Devices with dynamic partitions (super partition) may refuse to flash system from here: if the flash fails, run `adb reboot fastboot` to enter fastbootd and try again.\n");
@@ -310,7 +340,7 @@ pub fn flash_plan_text(fastboot: &str, plan: &FlashPlan, reboot: bool) -> String
         out.push_str("The device is in fastbootd (userspace fastboot): suitable for dynamic-partition devices.\n");
     }
     if plan.products.is_empty() {
-        out.push_str("NOTICE: this image has no product restriction (generic image). Make sure it is meant for this device model.\n");
+        out.push_str("NOTICE: this flash has no product restriction (--product was not given and no manifest allowlist applies). Make sure the image is meant for this device model.\n");
     }
     if plan.release.is_none() {
         out.push_str("NOTICE: no signed manifest was checked. Only the SHA-256 you supplied on the command line is verified.\n");
@@ -587,27 +617,46 @@ mod tests {
     }
 
     #[test]
-    fn generic_manifest_allows_any_product_and_warns() {
+    fn generic_manifest_requires_explicit_product_and_warns() {
         let m = generic_manifest();
         let image = fixture_image();
+        // Without --product a generic manifest (products: []) is refused.
         let runner = MockRunner::new(mock_fastboot(
             "SER123\tfastboot\n",
             Some("whatever_model"),
             Some("yes"),
             Some("no"),
             None,
-            || out(0, FLASH_OK, ""),
+            || panic!("flash must not run without --product on a generic manifest") as RunOutput,
         ));
-        let plan = prepare_flash(&runner, &request(Some(&m), &image)).unwrap();
-        assert!(plan.products.is_empty());
-        assert_eq!(plan.products_text(), "any product (no restriction)");
+        let e = prepare_flash(&runner, &request(Some(&m), &image)).unwrap_err().to_string();
+        assert!(e.contains("generic (products: [])"), "{e}");
+        assert!(e.contains("--product whatever_model"), "{e}");
+        assert!(e.contains("Refusing to flash"), "{e}");
+
+        // A mismatching --product is refused too.
+        let mut req = request(Some(&m), &image);
+        req.expected_product = Some("other_model");
+        let e = prepare_flash(&runner, &req).unwrap_err().to_string();
+        assert!(e.contains("restricted to product `other_model`"), "{e}");
+
+        // With the matching --product the generic image is allowed and the plan
+        // is restricted to that product.
+        req.expected_product = Some("whatever_model");
+        let plan = prepare_flash(&runner, &req).unwrap();
+        assert_eq!(plan.products, vec!["whatever_model"]);
+        assert_eq!(plan.products_text(), "whatever_model");
         assert!(plan.is_userspace_no());
         assert_eq!(plan.is_userspace.as_deref(), Some("no"));
         let text = flash_plan_text("fastboot", &plan, false);
-        assert!(text.contains("no product restriction (generic image)"), "{text}");
+        assert!(text.contains("Products: whatever_model"), "{text}");
         assert!(text.contains("is-userspace: no"), "{text}");
         assert!(text.contains("adb reboot fastboot"), "{text}");
         assert!(text.contains("fastbootd"), "{text}");
+        assert!(text.contains("vbmeta"), "{text}");
+        assert!(text.contains("fastboot -w"), "{text}");
+        assert!(text.contains("stock firmware"), "{text}");
+        assert!(text.contains("developer/testing builds"), "{text}");
         assert!(!text.contains("--reboot"), "{text}");
     }
 

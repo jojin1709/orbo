@@ -1,11 +1,12 @@
 # Orbo Ecosystem
 
-Status: **proposal + live status (updated 2026-12-31).** Shipped so far:
+Status: **proposal + live status (updated 2027-01-01).** Shipped so far:
 Launcher v1, `:design-kit`, **all five core apps** — **Notes**, **Files**,
 **Gallery**, **Dialer**, **Messages** — the **Store client + catalog
 signing tool** (`apps/store`, `tools/catalog`), the **static website**
 (`website/`, published at <https://jojin1709.github.io/orbo-site/> from the
-public `orbo-site` Pages repo), and **PC Link** (USB + LAN) — the **Orbo
+public `orbo-site` Pages repo, recreated 2027-01-01 after owner deletion),
+and **PC Link** (USB + LAN, protocol v2) — the **Orbo
 Link** phone app (`apps/link`, declares only `INTERNET` for the local
 socket) plus the **`orbo-link`** desktop CLI (`tools/pc-link`, Rust). All
 apps emulator-verified; PC Link's LAN path was also verified end-to-end on
@@ -21,7 +22,7 @@ still a proposal below, in dependency order; [`os/PLAN.md`](os/PLAN.md) and
 the manifest validation kit (`os/OrboOsManifest.java`, tested against
 `orbo-installer` on the test image) exist, and the Stage 7a toolkit (Orbo
 layer scripts + 7a runbook, verified on the emulator only) lives in the
-sibling public [`orbo-os`](https://github.com/jojin1709/orbo-os) repo. The
+sibling public `orbo-os` repo (deleted by the owner 2027-01-01; no longer online). The
 first v1-alpha LineageOS 22.2 GSI `system.img` is built and cryptographically
 verified (`orbo-installer verify` exit 0), but **not flashed or booted yet**.
 Licences decided: GPL-3.0 for source
@@ -91,7 +92,7 @@ flowchart TD
 | 4 | Store | Android client + static signed catalog | **Yes — declared below** | ✅ Yes (client + catalog tooling) |
 | 5 | Website | Static HTML/CSS (GitHub Pages) | **Yes — it is a website** | ✅ Yes (trivial) |
 | 6 | Installer | Rust CLI for Windows (built: `tools/installer`, `orbo-installer`; library portable) | **Optional, user-initiated only** | ✅ Yes — built; verify/download/sideload verified (real `curl` loopback + emulator `adb`); `flash` verified with fake `fastboot` only, real flashing untested |
-| 7 | OS (LineageOS GSI) | AOSP/LineageOS tree, Linux build | No (build sync needs internet) | ✅ First v1-alpha LineageOS 22.2 `system.img` built on Azure and cryptographically verified (`orbo-installer verify` exit 0), **not flashed or booted**; PLAN + manifest kit + Stage 7b kit in `os/`; Stage 7a layer scripts + runbook in [`orbo-os`](https://github.com/jojin1709/orbo-os) (emulator-verified only); device validation gated on decision #4 |
+| 7 | OS (LineageOS GSI) | AOSP/LineageOS tree, Linux build | No (build sync needs internet) | ✅ First v1-alpha LineageOS 22.2 `system.img` built on Azure and cryptographically verified (`orbo-installer verify` exit 0), **not flashed or booted**; PLAN + manifest kit + Stage 7b kit in `os/`; Stage 7a layer scripts + runbook formerly in `orbo-os` (deleted by owner; emulator-verified only, historically); device validation gated on decision #4 |
 | 8 | PC Link | Android app (`apps/link`) + Rust CLI (`tools/pc-link`) | **No external internet** (`INTERNET` declared solely for the local LAN socket) | ✅ Yes - emulator-verified end-to-end over `adb forward` and TCP; LAN path (mDNS discovery, pairing, transfers) verified on a physical Android 13 phone over Wi-Fi; physical USB cable pending |
 
 **Build order:** Design Kit extraction → Launcher v1 finish (Steps D–H) →
@@ -295,11 +296,15 @@ of need with a working denied-state.
 - **Purpose:** distributes and updates Orbo core apps (and later, curated
   third-party FOSS apps) without Google Play.
 - **Tech:** Android client (Kotlin + Compose, Design Kit) over a **static
-  signed catalog**: one JSON (or successor format) listing packages, versions,
-  SHA-256 hashes, permission notes, and download URLs, plus the APK/AAB
-  artifacts themselves. No accounts, no server database, no recommendation
-  engine in v1. A small signed-catalog *generator* (repo tooling/CI step)
-  produces the catalog from release artifacts; the signing key stays offline.
+  signed catalog, format v2**: one JSON listing `version: 2`, a required
+  rising `sequence` (>= 1), `updated`, a UTC `expires` date (inclusive; expired
+  catalogs are rejected), and per-app `package`, `name`, `versionName`,
+  `apkUrl`, `sha256`, required `signerSha256` (APK signing-certificate
+  SHA-256), `permissions` and `notes`. Package names must be valid Android
+  package ids before they are used in file names. No accounts, no server
+  database, no recommendation engine in v1. A small signed-catalog
+  *generator* (repo tooling) produces the catalog from release artifacts; the
+  signing key stays offline and is separate from the OS release key.
 - **Dependencies:** signed releases of §1/§3 (and §7 images), catalog format
   spec, hosting (Website/releases). Build order: **after** the Launcher and
   at least the first core apps have signed releases; catalog format is
@@ -310,19 +315,27 @@ of need with a working denied-state.
   only when the user taps update/install, no analytics/beacons, no account,
   hash + signature verified before the system installer is invoked, and the
   catalog itself is signed so a compromised mirror can't push malware.
-- **Buildable here:** ✅ shipped as `apps/store` (`org.orbo.store`,
-  2026-12-28) + `tools/catalog/CatalogTool.java`: v1 signed static catalog
-  format (ECDSA P-256 / SHA256withECDSA over raw catalog bytes), offline
-  generator/signer/verifier/local server, and a Compose client with
-  user-configurable catalog URL, signature verification, bounded download,
-  streaming SHA-256 check, and system-installer hand-off via FileProvider.
-  Declares `INTERNET` (+ `REQUEST_INSTALL_PACKAGES`); the other Orbo app
-  with `INTERNET` is Orbo Link, solely for its local LAN socket (§8).
-  `allowBackup=false`; release network config requires HTTPS (debug-only
-  cleartext for `10.0.2.2` local testing). Test public key is committed for
-  the ephemeral test key; production signing key ceremony and public hosting
-  remain open decisions. Emulator-verified against a local signed catalog;
-  real-phone and production-key tests pending.
+- **Buildable here:** ✅ shipped as `apps/store` (`org.orbo.store`) +
+  `tools/catalog/CatalogTool.java`: **catalog v2** (ECDSA P-256 /
+  SHA256withECDSA over raw catalog bytes), offline generator/signer/verifier
+  with APK v2/v3 signing-block certificate extraction (auto-fills
+  `signerSha256` when not supplied in `apps.tsv`) and sequence/expiry defaults,
+  and a Compose client with user-configurable catalog URL, signature
+  verification against the **embedded production catalog public key** (SPKI
+  DER SHA-256 `98e427aabfc1130a57c504225eef3e9e7c99d476c2f2e17bb85ad3ff6fad51bb`,
+  separate from the OS release key; tests override with a throwaway fixture
+  key), expiry + per-URL rising-sequence replay rejection persisted in
+  SharedPreferences, bounded download, streaming SHA-256 check, APK package
+  name + signing-certificate SHA-256 verification via
+  `PackageManager.getPackageArchiveInfo` before the system-installer hand-off
+  via FileProvider. Declares `INTERNET` (+ `REQUEST_INSTALL_PACKAGES`); the
+  other Orbo app with `INTERNET` is Orbo Link, solely for its local LAN socket
+  (§8). `allowBackup=false`; release network config requires HTTPS (debug-only
+  cleartext for `10.0.2.2` local testing). The catalog private key was
+  generated offline and stays outside the repo; a public catalog host is
+  still pending. Emulator-verified against a local signed catalog (v1 flow);
+  catalog v2, replay/expiry and APK signer checks are unit-tested, not yet
+  re-run on an emulator or real phone.
 
 ## 5. Website
 
@@ -369,7 +382,11 @@ of need with a working denied-state.
   “not tested yet” list), re-verified with the same 22-job matrix (min
   contrast 6.57:1, no console errors) and 29/29 published files + 404
   verified live (`orbo-site` `6421d87`). **Firefox, Safari, and
-  physical-phone checks of this website are not done; no CI.**
+  physical-phone checks of this website are not done.** CI
+  (`.github/workflows/ci.yml`) now runs the app/tool unit tests; the static
+  site itself has no build step. Updated again 2027-01-01 for v1-alpha +
+  the protocol/catalog hardening (see `website/PLAN.md` item 12); the
+  `orbo-site` repo was recreated after owner deletion to publish it.
 
 ## 6. Installer
 
@@ -397,26 +414,43 @@ of need with a working denied-state.
   hash- and/or signature-verified before the file appears, never overwrite,
   and temp files are deleted on failure. Verifying, `devices`, sideloading a
   local APK and flashing a local file are fully offline; no telemetry, no
-  update checks, no background or automatic network access, no state files.
+  update checks, no background or automatic network access. The only state is
+  the catalog replay high-water mark: `catalog --url` records the last
+  accepted sequence per URL in `catalog-sequence.json` under
+  `ORBO_INSTALLER_STATE_DIR` (or `%LOCALAPPDATA%\orbo-installer`,
+  `$XDG_STATE_HOME/orbo-installer`, `~/.local/state/orbo-installer`), advanced
+  only after signature + v2 structure + expiry + sequence checks pass.
 - **Buildable here:** ✅ shipped as `tools/installer` (`orbo-installer`
   1.0.0; dependencies `p256`, `sha2`, `serde`, `serde_json`, `base64`,
   `hex`). Flashing can only be tested with a device + unlocked bootloader,
   and is never claimed without that.
-- **Status (2026-12-29):** **v1 CLI shipped; verified with unit/CLI tests,
-  real `adb`/`curl` on the emulator, and a fake `fastboot`; real flashing is
-  NOT verified.**
+- **Status (2027-01-01):** **CLI shipped; verified with unit/CLI tests,
+  real `adb`/`curl` on the emulator (earlier build) and a fake `fastboot`;
+  real flashing is NOT verified.** **Pinned keys:** the binary embeds the OS
+  release public key (SPKI DER SHA-256
+  `aa426cf08eab971275f095eaf8ab4f0c8aa3a2a965bfe72725c6ecad14e1e55e`) as the
+  default for `verify --manifest`/`--sig`, `fetch` with a signature, and
+  `flash --manifest`; and the Store catalog public key (SHA-256
+  `98e427aabfc1130a57c504225eef3e9e7c99d476c2f2e17bb85ad3ff6fad51bb`) for
+  `catalog`, downloaded catalogs and `sideload`. `--pubkey` overrides either.
+  The private halves stay offline outside the repo; fixtures use a throwaway
+  test key and the pinned defaults reject them.
   - `verify` — streaming SHA-256 + exact-size checks and detached ECDSA
     P-256 signatures over any file; signed `orbo-os-image/v1` manifest
     (`format`, `name`, `version`, `imageName` plain file name, `sha256`,
-    `size`, optional `products` fastboot-product allowlist where empty means
-    any product, `imageUrl`, `notes`; unknown fields rejected, size caps
-    enforced); `--image` checks an image against the manifest.
+    `size`, optional `products` fastboot-product allowlist, `imageUrl`,
+    `notes`; unknown fields rejected, size caps enforced); `--image` checks an
+    image against the manifest.
   - `fetch` — explicit download verified by `--sha256` and/or a detached
-    signature (`--sig` local or `--sig-url`), `--size`/`--max-bytes` caps,
-    temp file + verify + rename, refuses to overwrite an existing file.
-  - `catalog` — verifies and lists a Store catalog v1 (same format and
-    strict rules as `apps/store` + `tools/catalog`), from local files or a
-    URL (`--url`; signature from `--sig-url` or `<url>.sig`).
+    signature (`--sig` local or `--sig-url`; pinned release key by default),
+    `--size`/`--max-bytes` caps, temp file + verify + rename, refuses to
+    overwrite an existing file.
+  - `catalog` — verifies and lists a Store catalog **v2** (same format and
+    strict rules as `apps/store` + `tools/catalog`: required `sequence`,
+    `expires`, valid package names and `signerSha256`), from local files or a
+    URL (`--url`; signature from `--sig-url` or `<url>.sig`; rejects expired
+    catalogs and a sequence not greater than the last accepted one for that
+    URL, storing the high-water mark only after all checks pass).
   - `devices` — lists `adb` and `fastboot` devices with plain-language state
     and next-step hints (e.g. `unauthorized` → accept the USB debugging
     prompt). Tools resolve from `--adb`/`--fastboot`, `ORBO_ADB`/
@@ -432,35 +466,43 @@ of need with a working denied-state.
   - `flash` — verifies the image (signed manifest, or explicit `--sha256`
     with optional `--size`/`--product`) **before any device command**;
     requires exactly one fastboot device (`--serial`); `getvar product` must
-    be readable and match the manifest's `products` allowlist (empty = any
-    product, warned) or `--product`; `getvar unlocked` must be `yes` (the
-    installer never unlocks, wipes, or bypasses a locked bootloader); shows a
-    plain-language plan (release, image, hash, products, device,
-    fastbootd/bootloader mode, slot when reported, exact commands, and a
-    fastbootd notice when `is-userspace: no`) and requires typing `FLASH`
-    unless `--yes` is given; runs only
+    be readable and match the manifest's `products` allowlist or `--product`
+    — a **generic manifest (`products: []`) requires `--product <product>`**
+    and `--product` is accepted with any manifest only if it matches the
+    device; `getvar unlocked` must be `yes` (the installer never unlocks,
+    wipes, or bypasses a locked bootloader); shows a plain-language plan
+    (release, image, hash, products, device, fastbootd/bootloader mode, slot
+    when reported, exact commands, backup/stock-firmware guidance, the
+    possibility of a data wipe with `fastboot -w` (not run by the installer),
+    the AVB/`vbmeta` caveat, developer/testing-build and no-hardware-validation
+    warnings, and a fastbootd notice when `is-userspace: no`) and requires
+    typing `FLASH` unless `--yes` is given; runs only
     `fastboot -s <serial> flash system <image>`, accepts success only on
     exit 0 + a `Writing ... system ... OKAY` line + no `FAILED`, and runs
     `fastboot -s <serial> reboot` only with `--reboot` and only after
     success. Never erases, wipes, changes slots, or runs
     `flashing unlock`/`oem unlock`.
-  - **Verified:** `cargo test --offline` — 63 library unit tests + 30 CLI
-    integration tests (see `tools/installer/PLAN.md` for the breakdown):
-    SHA-256 vectors; ECDSA P-256 accept/tamper/wrong-key/malformed; key
-    inputs as SPKI DER, PEM, base64 and raw SEC1; strict manifest and catalog
-    parsing; URL rules; curl TLS flags and size caps; download cleanup on
+  - **Verified:** `cargo test --offline` — 67 unit tests (66 library + 1
+    main) + 29 CLI integration tests = 96 (see `tools/installer/PLAN.md` for
+    the breakdown): SHA-256 vectors; ECDSA P-256 accept/tamper/wrong-key/
+    malformed; key inputs as SPKI DER, PEM, base64 and raw SEC1; strict
+    manifest and catalog v2 parsing (required sequence/expires/signerSha256,
+    package-name rules, expiry/replay rejection, per-URL state map); URL
+    rules; curl TLS flags and size caps; download cleanup on
     hash/size/signature/cap failure; real `curl` against a loopback HTTP
-    server for `catalog --url` and `fetch` (success, 404, mismatch,
-    `--max-bytes`, overwrite refusal); adb/fastboot/getvar parsing including
-    a real wireless serial that contains spaces; device selection; sideload
-    with a mocked runner and with fake `adb` `.cmd` tools; every `flash` gate
-    and failure path with a fake `fastboot` `.cmd` tool recording exact
-    arguments (typed `FLASH` vs cancel/EOF, `--yes`, `--reboot`, locked
-    bootloader, product mismatch, generic manifest notice, tampered image,
-    failed flash, exit 0 without write confirmation, failed reboot, usage
-    errors). Cross-language fixtures are signed with
-    `tools/catalog/CatalogTool.java`; only the throwaway test public key is
-    in the repo (private half stayed outside git). Release build:
+    server for `catalog --url` (first accept then replay rejection with an
+    isolated state dir) and `fetch` (success, 404, mismatch, `--max-bytes`,
+    overwrite refusal); pinned-key defaults rejecting fixtures signed by the
+    throwaway test key; adb/fastboot/getvar parsing including a real wireless
+    serial that contains spaces; device selection; sideload with a mocked
+    runner and with fake `adb` `.cmd` tools; every `flash` gate and failure
+    path with a fake `fastboot` `.cmd` tool recording exact arguments (typed
+    `FLASH` vs cancel/EOF, `--yes`, `--reboot`, locked bootloader, product
+    mismatch, generic manifest refused without `--product` then proceeding
+    with matching `--product`, tampered image, failed flash, exit 0 without
+    write confirmation, failed reboot, usage errors). Cross-language fixtures
+    are signed with `tools/catalog/CatalogTool.java` and the throwaway test
+    key (private half stayed outside git). Release build:
     `orbo-installer.exe` 0.54 MB, runs standalone.
   - **Real-tool checks (2026-12-29):** `orbo-installer devices` against the
     real `adb`/`fastboot` listed the physical phone over wireless debugging
@@ -481,11 +523,12 @@ of need with a working denied-state.
     output on a physical device (parsing is tested against documented
     fastboot output and the fake tool), bootloader unlock procedures,
     hardware other than the emulator and the real phone over wireless adb,
-    production-key manifest signing/pinning (fixtures use the throwaway test
-    key; `--pubkey` is explicit and no production key is pinned yet), public
+    key custody/rotation or a real-device flow with the pinned keys (the
+    embedded keys are tested against fixtures; `--pubkey` overrides), public
     HTTPS hosting of a real catalog/manifest, and any non-Windows build/run
     (the library is portable Rust but only Windows was built and executed).
-    Full step log: [`tools/installer/PLAN.md`](tools/installer/PLAN.md).
+    The earlier real-tool checks above (2026-12-29) ran before the v2/pinned-key
+    changes. Full step log: [`tools/installer/PLAN.md`](tools/installer/PLAN.md).
 
 ## 7. OS — LineageOS GSI
 
@@ -534,10 +577,11 @@ of need with a working denied-state.
   signs the generated manifest, `orbo-installer` verifies it and the dummy
   test image (`Manifest signature OK`, `Image OK`, `Pre-flight OK`), and the
   product/name/tamper/usage gates behave (51/51 checks; see the plan).
-- **Stage 7a toolkit — [`orbo-os`](https://github.com/jojin1709/orbo-os)
-  (public sibling repo):** `layer/New-OrboLayerCatalog.ps1` prepares a
+- **Stage 7a toolkit — `orbo-os` (former public sibling repo, deleted by the
+  owner 2027-01-01; no longer online):** `layer/New-OrboLayerCatalog.ps1` prepares a
   validation layer package from this repo's debug APKs (8 APKs +
-  `apps.tsv` + signed Store v1 catalog via `CatalogTool`), and
+  `apps.tsv` + signed Store catalog via `CatalogTool`; these sibling scripts
+  predate catalog v2 and the separate catalog key), and
   `layer/Install-OrboLayer.ps1` installs the eight packages through
   `orbo-installer sideload` in order (catalog signature + APK SHA-256
   verified; local folder or catalog URL), then grants and verifies Orbo
@@ -551,8 +595,10 @@ of need with a working denied-state.
   **No device flash or boot yet; 7a is blocked on open decision #4.**
 - **Stage 7b source-tree kit — `os/vendor-orbo/` (real-build fixes backported):**
   `Android.bp` imports the eight prebuilt APKs (`presigned: true`,
-  `preprocessed: true`, launcher privileged and overriding stock launchers,
-  gallery overriding Gallery2/Glimpse, no Dialer/Messaging/DocumentsUI
+  `preprocessed: true`; **no privileged apps and no launcher overrides** —
+  the stock Launcher3/Launcher3QuickStep/Trebuchet stays so Recents and
+  gesture navigation work, and Orbo Launcher is a normal Home option;
+  gallery overrides Gallery2/Glimpse; no Dialer/Messaging/DocumentsUI
   overrides), plus `orbo_gsi.mk` (`PRODUCT_PACKAGES`, `ro.orbo.os.variant`,
   `ro.orbo.version`), two cooperating static RROs (`OrboThemeOverlay` for
   `android`, `OrboSystemUiOverlay` for `com.android.systemui`: `#F5F3EE` /
@@ -561,12 +607,19 @@ of need with a working denied-state.
   old four broke lineage-22.2 Soong builds) and `pack-apks.ps1`
   (build/stage + `aapt2` permission policy: `INTERNET` only on Store and Link,
   plus static/overlay checks: 29/29, 0 warnings after storing launcher dex
-  uncompressed). `build-gsi.sh` defaults to
-  `lineage_gsi_arm64-trunk_staging-userdebug` / `lineage_gsi_arm64.mk`, requires
-  `git-lfs`, and lowers the disk gate to 200 GiB with `--skip-sync`.
-  **The v1-alpha `system.img` is built and cryptographically verified; it has
-  not been booted, so runtime overlays/default Home are unverified; no Quick
-  Settings theming yet.** See [`os/vendor-orbo/README.md`](os/vendor-orbo/README.md).
+  uncompressed; the Android.bp checks now assert no privileged app and no
+  launcher override). `build-gsi.sh` defaults to
+  `lineage_gsi_arm64-trunk_staging-userdebug` / `lineage_gsi_arm64.mk`,
+  explicitly warns/labels `userdebug`/`eng` targets as **developer/testing
+  builds** (root over ADB possible, local development keys, not for daily or
+  secure use), and the QEMU harness binds its ADB host forward to `127.0.0.1`
+  only. `build-gsi.sh` requires `git-lfs`, and lowers the disk gate to 200
+  GiB with `--skip-sync`. **The v1-alpha `system.img` is built and
+  cryptographically verified; it has not been booted, so runtime overlays/
+  default Home are unverified; no Quick Settings theming yet. The v1-alpha
+  binaries predate the launcher-override/privileged removal, and no `user`
+  build with its own release keys has been produced yet.** See
+  [`os/vendor-orbo/README.md`](os/vendor-orbo/README.md).
 
 ## 8. PC Link (local-only)
 
@@ -577,16 +630,21 @@ of need with a working denied-state.
   Compose on `:design-kit`) + desktop CLI (`tools/pc-link`, Rust — same
   toolchain as the Installer; tray GUI is out of v1). Two transports for
   the same encrypted byte stream: **USB** via the user's own `adb forward`
-  to the phone's abstract local socket (`orbo_link_v1`), and **LAN** via a
+  to the phone's abstract local socket (`orbo_link_v2`), and **LAN** via a
   TCP listener on port 47821 advertised with Android NSD as
-  `_orbolink._tcp.` (TXT `v=1`, `id=<device_id>`) and found from the PC
+  `_orbolink._tcp.` (TXT `v=2`, `id=<device_id>`) and found from the PC
   with a small built-in mDNS query (`orbo-link discover`, `--lan`) or
-  dialled directly with `--endpoint host:port`. Pairing uses X25519 ECDH
-  (ephemeral + static) → HKDF-SHA256 → ChaCha20-Poly1305, a 6-digit short
-  authentication code shown on both sides with the PC user typing the
-  phone's code and the phone user tapping Approve; each device keeps a
-  local X25519 identity and a pairing record stores only the peer's public
-  key, name, and date. Protocol v1:
+  dialled directly with `--endpoint host:port`. Pairing (protocol **v2**)
+  uses X25519 ECDH (ephemeral + static) → HKDF-SHA256 → ChaCha20-Poly1305
+  with a commit-reveal hello: the PC's pairing hello carries only the
+  SHA-256 commit; the phone replies `pair_challenge`, verifies the PC's
+  `reveal`, and only then sends `pair_ready`/shows the 6-digit code; the PC
+  user types the phone's code and the phone user taps Approve. The phone
+  only accepts pairing after the user taps “Pair new PC” (single-use window,
+  one prompt at a time, max 5 attempts/minute), and caps connections at 4.
+  Each device keeps a local X25519 identity and a pairing record stores only
+  the peer's public key, name, and date. Protocol v1 peers are rejected
+  (`unsupported_version`). Spec:
   [`docs/PC_LINK_PROTOCOL.md`](docs/PC_LINK_PROTOCOL.md) (§8 LAN details).
 - **Dependencies:** Design Kit for the phone UI; a versioned, documented
   local protocol shared by both sides. Build order: after core apps; USB
@@ -627,10 +685,12 @@ of need with a working denied-state.
     dir `--state-dir`/`ORBO_LINK_STATE`. Scope v1: files (≤ 200 MiB) and
     text/links (≤ 64 KiB); notification mirroring and clipboard sync are out
     (open decision #2: no notification-listener permission).
-  - **Verified on the emulator and in tests:** Rust `cargo test` — 29 lib
-    (incl. 9 mDNS packet/parser/interface tests) + 5 handshake + 13 ops + 2
-    protocol-vector tests; Kotlin JVM tests — 7 crypto + 6 cross-language
-    vector + 12 phone flow + 5 LAN label/status tests; emulator `orbo-test`
+  - **Verified on the emulator and in tests:** Rust `cargo test` — 30 lib
+    (incl. 9 mDNS packet/parser/interface tests) + 6 handshake + 13 ops + 2
+    protocol-vector tests (v2 commit-reveal, gate refusals and v1 rejection
+    added); Kotlin JVM tests — crypto + cross-language vector + phone flow +
+    LAN label/status tests (plus the v2 pairing-gate unit tests);
+    emulator `orbo-test` (v1 build, before protocol v2)
     end-to-end against the real CLI over `adb forward` (USB) and over TCP
     (`adb forward tcp:47821 tcp:47821` + `--endpoint 127.0.0.1:47821`):
     wrong-code reject, pair + Approve over both transports, `status`, `push`
@@ -659,8 +719,11 @@ of need with a working denied-state.
     and re-registered NSD and closed/reopened TCP 47821 (discovery and
     `status --lan` failed while off/hidden and worked again after); fresh
     install showed PC Link off with an empty inbox; no crash observed.
-  - **Not verified:** a physical USB cable (emulator `adb forward` only),
-    transfers larger than 3 MB PC→phone / 2 MB phone→PC end-to-end (the
+  - **Not verified:** protocol v2 commit-reveal, the “Pair new PC” gate,
+    connection cap and pairing rate limit on a physical phone or emulator
+    (v2 is covered by Rust/Kotlin unit tests only; the v1-alpha APK speaks v1
+    and is rejected by a v2 CLI), a physical USB cable (emulator `adb forward`
+    only), transfers larger than 3 MB PC→phone / 2 MB phone→PC end-to-end (the
     200 MiB limit, hash/size mismatch and busy/reject paths are unit-tested),
     a network that blocks multicast or where UDP 5353 cannot be shared (the
     ephemeral-port fallback is code-reviewed; `--endpoint host:port` bypasses
@@ -696,19 +759,20 @@ must not touch the network.
 | 0 | Design Kit extraction from Launcher | Launcher tokens (Step B) |
 | 1 | Launcher v1 (Steps D–H) | Phase 0 |
 | 2 | Core apps: Notes + Files + Gallery + Dialer + Messages (all done) | Phase 0 (+ device for role apps) |
-| 3 | Store: catalog format → generator → client (done); signed releases + public hosting pending | Signed releases from phases 1–2 |
+| 3 | Store: catalog format **v2** → generator → client (done; pinned catalog key, expiry/sequence/replay checks, APK signer verification); public catalog hosting pending | Signed releases from phases 1–2 |
 | 4 | Website — built locally, published to `main`/root of the public `orbo-site` Pages repo (https://jojin1709.github.io/orbo-site/) | Release artifacts from phase 3 |
-| 5 | PC Link: USB + LAN (shipped: `apps/link` + `tools/pc-link`; emulator-verified USB/TCP, LAN verified on a real Android 13 phone over Wi-Fi; physical USB cable pending) | Phase 0 (phone UI), protocol spec |
-| 6 | Installer: `tools/installer` v1 CLI shipped (verify, fetch, catalog, devices, sideload, flash with safety gates); verified with tests + real `adb`/`curl` on emulator + fake `fastboot`; **real flashing pending** an unlocked device + a Phase 7 image | Phase 3 artifacts, phase 7 images |
-| 7 | OS: PLAN + manifest validation kit (`os/`, tested with `orbo-installer` on the test image); Stage 7a layer scripts + runbook in [`orbo-os`](https://github.com/jojin1709/orbo-os) (emulator-verified only, 59/59 checks); Stage 7b kit has real-build fixes backported (29/29, 0 warnings); **first v1-alpha LineageOS 22.2 `system.img` built on Azure and cryptographically verified, not flashed or booted**; Stage 7a device validation blocked on an unlockable spare device (decision #4); production keys/hosting pending | Phases 0–3 stable; §7 hardware gate |
+| 5 | PC Link: USB + LAN, **protocol v2** commit-reveal pairing + “Pair new PC” gate/rate limit (shipped: `apps/link` + `tools/pc-link`; v1 emulator-verified USB/TCP and LAN on a real Android 13 phone over Wi-Fi, v2 unit-tested; physical USB cable pending) | Phase 0 (phone UI), protocol spec |
+| 6 | Installer: `tools/installer` CLI shipped (verify, fetch, catalog v2, devices, sideload, flash with safety gates; pinned release/catalog keys, replay state, generic-manifest `--product` gate, backup/wipe/AVB/fastbootd guidance); verified with 96 tests + real `adb`/`curl` on emulator (earlier build) + fake `fastboot`; **real flashing pending** an unlocked device + a Phase 7 image | Phase 3 artifacts, phase 7 images |
+| 7 | OS: PLAN + manifest validation kit (`os/`, tested with `orbo-installer` on the test image); Stage 7a layer scripts + runbook formerly in `orbo-os` (deleted by owner; emulator-verified only, 59/59 checks historically; predate catalog v2); Stage 7b kit has real-build fixes backported (29/29, 0 warnings; launcher now non-privileged with no launcher overrides, `userdebug` labeled developer/testing build, QEMU ADB loopback-only); **first v1-alpha LineageOS 22.2 `system.img` built on Azure and cryptographically verified, not flashed or booted**; Stage 7a device validation blocked on an unlockable spare device (decision #4); a `user` build with release keys, key custody/rotation and hosting pending | Phases 0–3 stable; §7 hardware gate |
 
 ## Open decisions (gate each before building that component)
 
 1. ~~Store/Website public channel~~ **Answered (2026-12-28):** separate
    public `orbo-site` Pages repo (website-only copy, `main` root, no custom
    domain) — the site is now live at <https://jojin1709.github.io/orbo-site/>.
-   Public hosting of signed release artifacts/catalogs is still pending
-   (production Store key ceremony + hosting).
+   Public hosting of signed release artifacts/catalogs is still pending;
+   the Store catalog keypair was generated offline and its public half is
+   pinned in Store + installer (key custody/rotation and hosting pending).
 2. ~~PC Link notification scope and pairing crypto choice~~ **Answered
    (2026-12-29):** v1 is **files + text/links only** (notification mirroring
    deferred; no notification-listener permission); pairing uses **X25519
@@ -716,13 +780,16 @@ must not touch the network.
    6-digit short authentication code shown on the phone and typed on the
    PC, per-device X25519 identity keys, and pairing records storing only the
    peer's public key, name, and date. Recorded in `apps/link/PLAN.md` and
-   `docs/PC_LINK_PROTOCOL.md`; USB + LAN phases shipped, emulator-verified.
+   `docs/PC_LINK_PROTOCOL.md`. Protocol v2 adds commit-reveal pairing, a
+   user-opened “Pair new PC” pairing gate, a 4-connection cap and pairing
+   rate limiting; USB + LAN phases shipped (v1 emulator- and real-phone-
+   verified; v2 unit-tested only so far).
 3. Dialer/Messages role obligations review (default-app responsibilities)
    before those apps are declared default-capable. — **Open**
 4. GSI target device(s), variant, and builder machine (≥32 GB RAM, ≥400 GB
    disk, Linux) for phase 7; until then, prebuilt-GSI validation only. Stage
    7a tooling (layer scripts + runbook) is ready in
-   [`orbo-os`](https://github.com/jojin1709/orbo-os) — emulator-verified only —
+   `orbo-os` (deleted by owner; emulator-verified only historically) —
    and the Stage 7b kit is in `os/vendor-orbo/`; the v1-alpha image was built
    on a temporary Azure VM and cryptographically verified, but still open:
    the spare unlockable device for flash/boot validation, the GSI variant,

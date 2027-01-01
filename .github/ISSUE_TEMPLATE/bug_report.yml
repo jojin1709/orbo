@@ -1,0 +1,46 @@
+name: Bug report
+description: Report something that doesn't work as documented
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Please do **not** include private data (messages, files, keys, personal paths beyond drive letters).
+        For security issues, do not file here — see SECURITY.md.
+  - type: dropdown
+    id: component
+    attributes:
+      label: Component
+      options:
+        - Launcher (app)
+        - Notes / Files / Gallery / Dialer / Messages
+        - Store (apps/store, tools/catalog)
+        - Orbo Link / PC Link (apps/link, tools/pc-link)
+        - Orbo Installer (tools/installer)
+        - Orbo OS / GSI kit (os/)
+        - Website (website/)
+        - Other / docs
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: Steps to reproduce, expected vs actual behaviour.
+    validations:
+      required: true
+  - type: textarea
+    id: env
+    attributes:
+      label: Environment
+      description: "Android version/device/emulator, app/tool version or commit, Windows/Linux/macOS as applicable. E.g. `adb shell getprop ro.build.version.release`, `orbo-installer --version`."
+    validations:
+      required: false
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs / output (redacted)
+      description: Relevant logcat / terminal output with personal data removed.
+    validations:
+      required: false

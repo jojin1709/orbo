@@ -8,7 +8,7 @@ the Store/Installer path.
 **Status (2026-12-31):** first real LineageOS 22.2 (`lineage_gsi_arm64`)
 GSI build completed on the temporary Azure Ubuntu 24.04 builder (steps 1–6
 plus the first 7b image build): the v1-alpha `system.img` is **built,
-cryptographically verified and published as a GitHub pre-release**
+cryptographically verified and published as a GitHub release**
 (`v1-alpha`), **not flashed or booted on real hardware**. `system.img` is
 `2,454,011,904` bytes with SHA-256
 `9f3d0a9872aea65f64ef4790ea8a66115ef8c881990e07661609c7d70c0025e8`;
@@ -77,12 +77,15 @@ These numbers are for **7b only**. Stage 7a needs a spare phone, a PC,
 
 ## 7a — prebuilt-GSI validation
 
-The 7a layer tooling and full step-by-step procedure live in the sibling
-public repo [`orbo-os`](https://github.com/jojin1709/orbo-os):
+The 7a layer tooling and full step-by-step procedure formerly lived in the
+sibling public repo `orbo-os`, which the owner deleted (2027-01-01): it is no
+longer online, and those scripts/runbook are not available from GitHub. For
+the record they were:
 
 - `layer/New-OrboLayerCatalog.ps1` — builds a validation layer package from
   this repo's debug APKs (8 APKs as `<package>.apk` + `apps.tsv`) and a signed
-  Store v1 catalog via `tools/catalog/CatalogTool.java`.
+  Store catalog via `tools/catalog/CatalogTool.java` (the scripts predate
+  catalog v2; a rerun would need a v2/pinned-key update).
 - `layer/Install-OrboLayer.ps1` — installs each package through
   `orbo-installer sideload` (catalog signature + APK SHA-256 verified, local
   `-ApkDir` or catalog URL), stops at the first failure, grants Orbo Launcher
@@ -174,7 +177,7 @@ device still has to run the runbook.
   no `INTERNET`.
 - **Rollback:** restoring stock firmware is verified.
 
-## 7b - full source build (first build done, v1-alpha pre-release published; hardware flash/boot pending)
+## 7b - full source build (first build done, v1-alpha release published; hardware flash/boot pending)
 
 - **Builder:** Linux (Ubuntu 22.04/24.04), ≥32 GB RAM, ≥400 GB free disk,
   JDK 17 + `repo` + `git-lfs` + the device/GSI branch. WSL2 on this laptop is
@@ -197,7 +200,7 @@ device still has to run the runbook.
 the offline-signed `orbo-os.json` manifest passed `orbo-installer verify`
 (exit 0). **Not flashed or booted on physical hardware**; the experimental
 upstream QEMU TCG harness has not completed boot (see Verified / not verified).
-Published as GitHub pre-release `v1-alpha` with downloadable image/manifest/
+Published as GitHub release `v1-alpha` with downloadable image/manifest/
 signature/public key/installer/APK zip assets. Local development signing key,
 not production.
 
@@ -206,7 +209,7 @@ not production.
 **Source-tree integration kit with real-build fixes backported; the first
 LineageOS 22.2 GSI build completed on Azure and its image/manifest passed
 cryptographic verification and was published as the `v1-alpha` GitHub
-pre-release — not flashed or booted on physical hardware.** The kit lives in
+release — not flashed or booted on physical hardware.** The kit lives in
 the main repo (not yet a standalone git project) and is documented in
 [`vendor-orbo/README.md`](vendor-orbo/README.md).
 
@@ -214,9 +217,12 @@ the main repo (not yet a standalone git project) and is documented in
   `OrboNotes`, `OrboFiles`, `OrboGallery`, `OrboDialer`, `OrboMessages`,
   `OrboStore`, `OrboLink`) with `presigned: true`, `preprocessed: true` and
   `dex_preopt` disabled so Soong keeps the APK manifests/signatures untouched
-  (targetSdk 36 needs `preprocessed: true` with `presigned`). Launcher is
-  `privileged: true` and overrides `Launcher3`, `Launcher3QuickStep`,
-  `Trebuchet`; Gallery overrides `Gallery2`, `Glimpse`. No Dialer/Messaging
+  (targetSdk 36 needs `preprocessed: true` with `presigned`). **No app is
+  privileged and Orbo Launcher declares no overrides** (updated 2027-01-01):
+  the stock `Launcher3`/`Launcher3QuickStep`/`Trebuchet` stays in the product
+  so Recents and gesture navigation keep working, and Orbo Launcher is a
+  normal Home option the user (or the 7a layer step) selects. Gallery
+  overrides `Gallery2`, `Glimpse`. No Dialer/Messaging
   override (v1 non-default-role apps, decision 7-D6) and no DocumentsUI
   override (Orbo Files is a SAF client and every picker depends on it). Two
   product `runtime_resource_overlay` modules: `OrboThemeOverlay` (target
@@ -308,8 +314,8 @@ the main repo (not yet a standalone git project) and is documented in
   pipe; ADB policy route (`ip rule ... lookup main`) is also still to add.
 - GitHub release packaging — `.github/workflows/release.yml` runs on `v*` tag
   push (or `workflow_dispatch` for an existing tag), builds source/kit archives
-  plus SHA-256 sums and creates a GitHub pre-release. The `v1-alpha`
-  pre-release has `system.img.gz`, `orbo-os.json`, `orbo-os.json.sig`,
+  plus SHA-256 sums and creates a GitHub release. The `v1-alpha`
+  release has `system.img.gz`, `orbo-os.json`, `orbo-os.json.sig`,
   `orbo-os-public.pem`, `orbo-installer.exe` (Windows x64 1.0.0), the 8-APK
   zip and checksums uploaded separately; no image/signing keys in git.
 - `README.md` — integration steps for the Linux builder (including
@@ -428,7 +434,7 @@ with the production key.
 8. 7b: first LineageOS 22.2 (`lineage_gsi_arm64`) build done on a temporary
    Azure Ubuntu 24.04 VM — release-signed APKs staged, `system.img` built,
    manifest signed with the offline development key and verified with
-   `orbo-installer` (exit 0); published as the `v1-alpha` GitHub pre-release
+   `orbo-installer` (exit 0); published as the `v1-alpha` GitHub release
    through `.github/workflows/release.yml` (source/kit bundles) plus separately
    uploaded image/manifest/signature/public key/installer/APK assets.
    **Remaining:** complete the experimental QEMU composer3 HWC + ADB policy
@@ -443,7 +449,7 @@ with the production key.
 
 - Custom kernel or vendor modifications, device trees, an OTA update system,
   MicroG/GMS, production key ceremony (pending), production HTTPS image
-  hosting (the alpha `v1-alpha` GitHub pre-release uses local development keys
+  hosting (the alpha `v1-alpha` GitHub release uses local development keys
   and is not the final hosting ceremony), non-arm64 targets.
 
 ## Verified / not verified
@@ -462,7 +468,7 @@ offline P-256 key produced `orbo-os.json.sig` (96 bytes); `orbo-installer
 verify --manifest ... --sig ... --pubkey os/vendor-orbo/keys/orbo-os-public.pem
 --image .../system.img` exited 0 with `Manifest signature OK (ECDSA P-256 /
 SHA-256)` and `Image OK`. Built with release-signed APKs staged by the
-packaging fix below. **Published as the `v1-alpha` GitHub pre-release** with
+packaging fix below. **Published as the `v1-alpha` GitHub release** with
 `system.img.gz`, manifest, signature, public key, Windows `orbo-installer.exe`
 1.0.0, the 8-APK zip and checksums attached outside git; `.github/workflows/
 release.yml` publishes source/kit archives on `v*` tags. **Not flashed or
@@ -531,7 +537,7 @@ slots, Orbo apps running on a GSI/LineageOS, RRO enablement/idmap mapping or
 default Home/app overrides at runtime, production signing key ceremony/custody,
 production HTTPS hosting, AVB signing. The v1-alpha image and its manifest are
 cryptographically verified and downloadable from the `v1-alpha` GitHub
-pre-release (local development keys); runtime behavior on a booted image is
+release (local development keys); runtime behavior on a booted image is
 still unverified. The QEMU harness reaches ANGLE/SwiftShader RenderEngine
 startup, but SurfaceFlinger aborts on the stock ranchu composer3 HAL's missing
 goldfish pipe and no Home/overlay/screenshot checks have passed. No Quick

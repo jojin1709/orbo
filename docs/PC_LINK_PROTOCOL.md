@@ -1,4 +1,4 @@
-# Orbo Link protocol — v1
+# Orbo Link protocol — v2
 
 Shared by the **Orbo Link** Android app (`apps/link`, package `org.orbo.link`)
 and the **orbo-link** desktop CLI (`tools/pc-link`). One direct byte-stream
@@ -6,9 +6,13 @@ connection between the user's PC (initiator, "PC") and the user's phone
 (responder, "phone"). No server, relay, cloud, analytics or accounts exist
 anywhere in this protocol.
 
+Protocol version 2 replaces the v1 pairing handshake with a
+commit-then-reveal exchange (section 3.3). Version 1 is rejected with
+`unsupported_version`; the two versions do not interoperate.
+
 - USB transport (phase 5a): phone listens on the Android abstract local
-  socket `orbo_link_v1`; PC runs
-  `adb forward tcp:127.0.0.1:<port> localabstract:orbo_link_v1` and connects
+  socket `orbo_link_v2`; PC runs
+  `adb forward tcp:127.0.0.1:<port> localabstract:orbo_link_v2` and connects
   to that loopback port.
 - LAN transport (phase 5b): the same byte stream over TCP on the user's own
   network (section 8). Nothing in the protocol below depends on the
@@ -27,7 +31,7 @@ Every frame is `u32` big-endian length `L` followed by `L` bytes.
 
 After the handshake every frame is ChaCha20-Poly1305 ciphertext
 (RFC 8439): key = direction key (32 bytes), nonce = 4 zero bytes ‖ 8-byte
-big-endian per-direction counter starting at 0, AAD = ASCII `orbo-link/v1`.
+big-endian per-direction counter starting at 0, AAD = ASCII `orbo-link/v2`.
 A direction's counter increments once per frame and must never repeat or
 wrap (a connection is closed long before 2^64 frames).
 
@@ -43,9 +47,9 @@ The decrypted plaintext starts with a 1-byte kind:
   keypair, generated locally on first use. A connection adds **ephemeral**
   keypairs generated fresh for that connection.
 - Public keys and nonces travel as standard Base64 (with padding); proof
-  values as standard Base64.
+  values and commitments as standard Base64.
 - `device_id` = lowercase hex of the first 8 bytes of
-  `SHA-256("orbo-link/v1 device" ‖ identity_public)` (16 hex chars).
+  `SHA-256("orbo-link/v2 device" ‖ identity_public)` (16 hex chars).
   It is only a display/lookup label; keys are compared, not ids.
 - Shared secrets are rejected if X25519 returns the all-zero value
   (low-order peer key).
@@ -60,92 +64,138 @@ transcript = label ‖ pc_identity_pub(32) ‖ phone_identity_pub(32)
              ‖ pc_nonce(16) ‖ phone_nonce(16)
 ```
 
-- Pairing label: `"orbo-link/v1 pair"`
-- Session label: `"orbo-link/v1 session"`
+- Pairing label: `"orbo-link/v2 pair"`
+- Session label: `"orbo-link/v2 session"`
 
 HKDF is HKDF-SHA-256 (RFC 5869) with `salt = transcript` and
 `IKM = E ‖ S` (64 bytes). HMAC is HMAC-SHA-256. All comparisons of proof
-values are constant-time.
+values and commitments are constant-time.
+
+Pairing commitment:
+
+```
+commit = SHA-256("orbo-link/v2 commit" ‖ pc_identity_pub(32)
+                 ‖ pc_ephemeral_pub(32) ‖ pc_nonce(16))
+```
 
 ## 3. Handshake
 
 All handshake frames are plaintext JSON objects with a `"t"` type field.
-`v` is the protocol version (`1`); anything else is rejected.
+`v` is the protocol version (`2`); anything else (including `1`) is
+rejected with `{"t":"error","code":"unsupported_version",...}`.
 
 Device names: 1..=64 characters after trimming; control characters are
 stripped before sending and on receipt (for display only).
 
 ### 3.1 `hello` (PC → phone)
 
+Session hello (`pair` absent or `false`):
+
 ```json
-{"t":"hello","v":1,"name":"<pc name>","id":"<b64 identity_pub>","eph":"<b64 ephemeral_pub>","nonce":"<b64 16 bytes>","pair":false}
+{"t":"hello","v":2,"name":"<pc name>","id":"<b64 identity_pub>","eph":"<b64 ephemeral_pub>","nonce":"<b64 16 bytes>","pair":false}
 ```
 
-`pair` is `true` only for the `orbo-link pair` command.
+Pairing hello (`pair` is `true`): it carries **only** the commitment; the
+PC's `id`, `eph` and `nonce` are not sent until `reveal`:
+
+```json
+{"t":"hello","v":2,"name":"<pc name>","commit":"<b64 32-byte commit>","pair":true}
+```
+
+A pairing hello with missing, malformed or extra revealed fields is handled
+as a bad message; the phone only accepts the `commit` field from it.
 
 ### 3.2 Response when `pair` is `false`
 
 - If the PC identity is in the phone's pairings, the phone replies with its
-  own `hello` (same fields, `pair` absent/false; phone's `id`, fresh `eph`,
-  `nonce`) and both sides enter a **session**:
+  own `hello` (same fields as the session hello above, `pair` false; phone's
+  `id`, fresh `eph`, `nonce`) and both sides enter a **session**:
   - Each side computes `E`, `S`, the session transcript and derives
-    - `k_pc_to_phone = HKDF-Expand(PRK, "orbo-link/v1 key pc->phone", 32)`
-    - `k_phone_to_pc = HKDF-Expand(PRK, "orbo-link/v1 key phone->pc", 32)`
+    - `k_pc_to_phone = HKDF-Expand(PRK, "orbo-link/v2 key pc->phone", 32)`
+    - `k_phone_to_pc = HKDF-Expand(PRK, "orbo-link/v2 key phone->pc", 32)`
   - The PC verifies the phone's `id` equals the paired phone key and uses
     the stored phone identity key for `S`; the phone uses the stored PC
     identity key for `S`.
   - Both sides immediately send one encrypted frame
-    `{"t":"ready","v":1}` and require the peer's first encrypted frame to be
+    `{"t":"ready","v":2}` and require the peer's first encrypted frame to be
     exactly that. Any other first frame, or a decryption failure, closes the
     connection.
 - Otherwise the phone replies `{"t":"error","code":"not_paired","message":"Run orbo-link pair on the PC."}`
   and closes. (An unpaired PC never triggers a pairing prompt on the phone.)
 
-### 3.3 Pairing when `pair` is `true`
+### 3.3 Pairing when `pair` is `true` — commit then reveal
 
-1. Phone sends `pair_challenge`:
+1. PC sends the pairing `hello` above: version `2`, its display name, and
+   `commit = SHA-256("orbo-link/v2 commit" ‖ id ‖ eph ‖ nonce)`. It does not
+   reveal `id`, `eph` or `nonce` yet.
+2. Phone sends `pair_challenge` with fresh fields:
 
    ```json
-   {"t":"pair_challenge","v":1,"name":"<phone name>","id":"<b64 identity_pub>","eph":"<b64 ephemeral_pub>","nonce":"<b64 16 bytes>"}
+   {"t":"pair_challenge","v":2,"name":"<phone name>","id":"<b64 identity_pub>","eph":"<b64 ephemeral_pub>","nonce":"<b64 16 bytes>"}
    ```
 
    If the PC identity is already paired on the phone, the phone starts the
    same flow again (re-pairing replaces the existing record after approval).
+3. PC sends `reveal` with the fields it committed to:
 
-2. Both sides compute (independently, from the same transcript):
+   ```json
+   {"t":"reveal","id":"<b64 identity_pub>","eph":"<b64 ephemeral_pub>","nonce":"<b64 16 bytes>"}
+   ```
+
+4. Phone decodes the fields, checks
+   `commit == SHA-256("orbo-link/v2 commit" ‖ reveal.id ‖ reveal.eph ‖ reveal.nonce)`
+   in constant time, and builds the PC's `HelloInfo` from the hello's name
+   and the revealed fields.
+   - On mismatch the phone sends
+     `{"t":"error","code":"bad_commit","message":"pairing commit did not match"}`
+     and closes without sending `pair_ready` or showing any code.
+   - On match the phone sends `{"t":"pair_ready"}`.
+5. Both sides now compute (independently, from the same transcript):
 
    - `prk = HKDF-Extract(salt = pairing transcript, IKM = E ‖ S)`
-   - `pair_key = HKDF-Expand(prk, "orbo-link/v1 pair-key", 32)`
+   - `pair_key = HKDF-Expand(prk, "orbo-link/v2 pair-key", 32)`
    - 6-digit short authentication code:
-     `n = u32_be(SHA-256("orbo-link/v1 sas" ‖ transcript)[0..4]) mod 1_000_000`,
+     `n = u32_be(SHA-256("orbo-link/v2 sas" ‖ transcript)[0..4]) mod 1_000_000`,
      shown zero-padded as `XXX XXX` (digits `XXXXXX`).
    - `pc_proof = HMAC-SHA-256(pair_key, "pc-confirm")`
    - `phone_proof = HMAC-SHA-256(pair_key, "phone-approve")`
 
-3. The phone screen shows "Pairing request from <pc name>", the code
-   `XXX XXX`, and Approve / Reject. The PC prints its own computed code and
-   asks the user to type the code shown on the phone.
+   The phone screen shows "Pairing request from <pc name>", the code
+   `XXX XXX`, and Approve / Reject only after it has sent `pair_ready`. The
+   PC prints its own computed code and asks the user to type the code shown
+   on the phone.
 
-4. PC user types a code. Spaces are ignored. If it does not equal the PC's
-   own computed code the PC sends `{"t":"pair_reject"}` and closes (this is
-   what stops a machine-in-the-middle, whose two transcripts would produce
-   different codes).
-
-5. PC sends `{"t":"pair_proof","proof":"<b64 pc_proof>"}`.
-
-6. Phone verifies `pc_proof` (constant-time). On mismatch, or if the user
+6. PC user types a code. Spaces are ignored. If it does not equal the PC's
+   own computed code the PC sends `{"t":"pair_reject"}` and closes.
+7. PC sends `{"t":"pair_proof","proof":"<b64 pc_proof>"}`.
+8. Phone verifies `pc_proof` (constant-time). On mismatch, or if the user
    tapped Reject, the phone sends `{"t":"pair_reject"}` (or `error`) and
    closes without storing anything. On ok, and once the user has tapped
    Approve, the phone sends `{"t":"pair_confirm","proof":"<b64 phone_proof>"}`
    and waits up to 10 s for `pair_finish`.
-
-7. PC verifies `phone_proof`. On mismatch it closes and stores nothing. On
+9. PC verifies `phone_proof`. On mismatch it closes and stores nothing. On
    ok it stores the phone pairing (phone identity public key, name, date),
    sends `{"t":"pair_finish"}`, closes, and reports success.
+10. Phone stores the PC pairing (PC identity public key, name, date) only
+    after receiving `pair_finish`. Timeouts: the reveal must arrive within
+    15 s of `pair_challenge`; the phone waits up to 130 s for `pair_proof`
+    and cancels the prompt after 120 s without user action; `pair_finish`
+    must arrive within 10 s; a closed connection cancels the prompt.
 
-8. Phone stores the PC pairing (PC identity public key, name, date) only
-   after receiving `pair_finish`. Timeouts: pairing prompt is cancelled
-   after 120 s without user action; a closed connection cancels it.
+**Why commit then reveal:** in v1 the PC revealed its identity key,
+ephemeral key and nonce in the first message, so an active
+machine-in-the-middle could grind its own handshake fields (about 2^20 tries
+for the 6-digit code) until the code shown on the phone matched the code the
+PC computed, then pair both sides under its own keys. In v2 the PC's fields
+are fixed by `commit` before the phone chooses its fresh `pair_challenge`, and
+the phone reveals its fields before the PC reveals. Neither side (nor a
+man-in-the-middle) can choose or grind fields after seeing the other side's
+fresh contribution; if the bytes on the two legs differ, the two 6-digit
+codes differ except with negligible probability, and the PC's typed-code
+check or the phone user's comparison rejects the pairing. The `pair_ready`
+step guarantees the phone has accepted the commitment before the PC asks its
+user for a code. `bad_commit` also rejects a PC that tries to reveal
+different fields than it committed to.
 
 A pairing record stores only: peer identity public key (32 bytes), peer
 display name, and the date added. The static Diffie-Hellman secret `S` is
@@ -154,7 +204,7 @@ is stored.
 
 Errors during the handshake use `{"t":"error","code":"...","message":"..."}`
 with codes such as `bad_message`, `unsupported_version`, `not_paired`,
-`unknown_peer`, `pair_rejected`, `bad_proof`, `timeout`.
+`unknown_peer`, `pair_rejected`, `bad_proof`, `bad_commit`, `timeout`.
 
 ## 4. Control messages (after `ready`)
 
@@ -225,17 +275,23 @@ sender                                              receiver
 - A connection is one session; there is no rekey or resume. Closing the
   transport (or sending `bye`) ends it. Each CLI command opens a fresh
   connection and handshake.
-- Handshake timeout 15 s per read (pairing prompt up to 120 s on the phone).
+- Handshake timeout 15 s per read (pairing reveal 15 s and `pair_finish`
+  10 s on the phone; pairing proof/prompt up to 120 s).
 - Suggested receive idle timeout: 1800 s (CLI `--timeout`).
 - Phone: listener exists only while the Orbo Link screen is open and the
   PC Link switch is on. PC: state is kept only under its state directory.
+  Incoming connections are capped and pairing requests are rate-limited; a
+  new pairing prompt replaces (cancels) an older pending one.
 
 ## 7. Test vectors
 
 Known-answer tests live next to the code (RFC 7748, RFC 5869, RFC 8439, and
-SHA-256 vectors in `tools/pc-link/src/crypto.rs`; cross-language framing and
-transcript checks in `apps/link` JVM tests). The two implementations must
-agree on every vector.
+SHA-256 vectors in `tools/pc-link/src/crypto.rs`; cross-language framing,
+commitment, transcript, proof and `ready` frame checks in
+`tools/pc-link/tests/vectors.rs` and
+`apps/link/src/test/kotlin/org/orbo/link/link/LinkVectorsTest.kt`). The two
+implementations must agree on every vector (including the v2 `commit` and
+`ready` frame).
 
 ## 8. LAN transport (phase 5b)
 
@@ -249,9 +305,9 @@ listening or the network path drops.
   phone falls back to an ephemeral port and advertises the real one. The
   listener has no TLS and no application data before the handshake; every
   byte after the handshake is ChaCha20-Poly1305 encrypted and both sides
-  authenticate each other (pairing) or prove possession of the paired keys
-  (session), so an on-path attacker can only drop connections, not read or
-  alter them.
+  authenticate each other (pairing with the commit-reveal code check) or
+  prove possession of the paired keys (session), so an on-path attacker can
+  only drop connections, not read or alter them.
 - **Discovery.** The phone registers an Android NSD (DNS-SD / mDNS) service
   while the TCP listener is up, and unregisters it when the listener stops:
   - service type `_orbolink._tcp.` (domain `local.`)
@@ -259,7 +315,7 @@ listening or the network path drops.
     and capped at 63 UTF-8 bytes (one DNS label, never splitting a code
     point)
   - port: the actual TCP listener port
-  - TXT: `v=1` (protocol version) and `id=<device_id>` (the phone's
+  - TXT: `v=2` (protocol version) and `id=<device_id>` (the phone's
     16-hex-character device id, so a PC can recognise a phone it paired
     over USB)
   - The host target and A/AAAA records are whatever Android NSD emits.

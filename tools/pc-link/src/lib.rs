@@ -1,4 +1,4 @@
-//! orbo-link library: protocol v1 for the Orbo Link phone app and desktop CLI.
+//! orbo-link library: protocol v2 for the Orbo Link phone app and desktop CLI.
 
 pub mod adb;
 pub mod crypto;

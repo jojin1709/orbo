@@ -5,7 +5,7 @@
          socket, including a LAN-only listener. It is used solely for the direct
          link to the paired PC on the user's own network: LAN/USB peer link only;
          no external endpoints, no relay, no analytics. USB (adb forward) uses
-         LocalServerSocket orbo_link_v1; LAN uses a TCP listener + NSD (mDNS)
+         LocalServerSocket orbo_link_v2; LAN uses a TCP listener + NSD (mDNS)
          service _orbolink._tcp. No storage, contacts, SMS or notification access.
          Both listeners exist only while this app's screen is open (or its file
          picker is up) and PC Link is on. -->

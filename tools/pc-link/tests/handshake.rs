@@ -22,6 +22,7 @@ struct PhoneOpts {
     reject_pair: bool,
     bad_confirm_proof: bool,
     not_paired: bool,
+    bad_commit: bool,
 }
 
 fn mock_phone(
@@ -37,11 +38,13 @@ fn mock_phone(
         let (mut stream, _) = listener.accept().expect("accept");
         stream.set_read_timeout(Some(Duration::from_secs(10))).expect("timeout");
         let hello = match recv_handshake(&mut stream) {
-            Ok(HandshakeMsg::Hello { v, name, id, eph, nonce, pair }) => (v, name, id, eph, nonce, pair),
+            Ok(HandshakeMsg::Hello { v, name, id, eph, nonce, commit, pair }) => (v, name, id, eph, nonce, commit, pair),
             _ => return result,
         };
-        let (v, name, id, eph, nonce, pair) = hello;
-        let pc = HelloInfo::from_fields(v, &name, &id, &eph, &nonce).expect("valid pc hello");
+        let (v, name, id, eph, nonce, commit, pair) = hello;
+        if v != PROTOCOL_VERSION {
+            return result;
+        }
         let ph_eph = Identity::generate();
         let ph = HelloInfo {
             name: "Phone".into(),
@@ -50,7 +53,34 @@ fn mock_phone(
             nonce: random_bytes::<16>(),
         };
         if pair {
+            // Protocol v2: the pairing hello carries only a commitment; the
+            // phone sends its challenge first, then the PC reveals.
+            if id.is_some() || eph.is_some() || nonce.is_some() {
+                result.saw_pair_reject = true;
+                return result;
+            }
+            let commit = unb64_exact::<32>(commit.as_deref().expect("pair hello has commit"), "commit").expect("commit b64");
             send_handshake(&mut stream, &ph.to_challenge()).expect("send challenge");
+            let (rid, reph, rnonce) = match recv_handshake(&mut stream) {
+                Ok(HandshakeMsg::Reveal { id, eph, nonce }) => (id, eph, nonce),
+                Ok(HandshakeMsg::PairReject) => {
+                    result.saw_pair_reject = true;
+                    return result;
+                }
+                _ => return result,
+            };
+            let pc_id = unb64_exact::<32>(&rid, "identity key").expect("id b64");
+            let pc_eph = unb64_exact::<32>(&reph, "ephemeral key").expect("eph b64");
+            let pc_nonce = unb64_exact::<16>(&rnonce, "nonce").expect("nonce b64");
+            if opts.bad_commit || !verify_commit(&commit, &pc_id, &pc_eph, &pc_nonce) {
+                let _ = send_handshake(
+                    &mut stream,
+                    &HandshakeMsg::Error { code: "bad_commit".into(), message: "pairing commit did not match".into() },
+                );
+                return result;
+            }
+            let pc = HelloInfo { name: sanitize_name(&name), id: pc_id, eph: pc_eph, nonce: pc_nonce };
+            send_handshake(&mut stream, &HandshakeMsg::PairReady).expect("send pair_ready");
             let keys = compute_pairing(Role::Phone, &identity, &ph_eph, &pc, &ph).expect("pair keys");
             tx.send(keys.sas.clone()).ok();
             match recv_handshake(&mut stream) {
@@ -81,6 +111,18 @@ fn mock_phone(
                 _ => result,
             }
         } else {
+            let pc = match HelloInfo::from_session_hello(
+                v,
+                &name,
+                id.as_deref(),
+                eph.as_deref(),
+                nonce.as_deref(),
+                commit.as_deref(),
+                pair,
+            ) {
+                Ok(pc) => pc,
+                Err(_) => return result,
+            };
             if opts.not_paired || !paired.iter().any(|p| constant_time_eq(p, &pc.id)) {
                 let _ = send_handshake(
                     &mut stream,
@@ -88,14 +130,14 @@ fn mock_phone(
                 );
                 return result;
             }
-            send_handshake(&mut stream, &ph.to_hello(false)).expect("send hello");
+            send_handshake(&mut stream, &ph.to_session_hello()).expect("send hello");
             let keys = compute_session(Role::Phone, &identity, &ph_eph, &pc, &ph).expect("session keys");
             let mut s = SecureStream::new(stream, keys);
-            if s.send_json(&ControlMsg::Ready { v: 1 }).is_err() {
+            if s.send_json(&ControlMsg::Ready { v: PROTOCOL_VERSION }).is_err() {
                 return result;
             }
             match s.recv() {
-                Ok(SecureFrame::Json(ControlMsg::Ready { v: 1 })) => {}
+                Ok(SecureFrame::Json(ControlMsg::Ready { v })) if v == PROTOCOL_VERSION => {}
                 _ => return result,
             }
             loop {
@@ -231,6 +273,28 @@ fn pairing_phone_decline_and_bad_proof_never_pair() {
     })
     .unwrap_err();
     assert!(matches!(err, ProtoError::BadProof), "got {err:?}");
+}
+
+#[test]
+fn pairing_commit_mismatch_is_reported_before_any_code() {
+    let pc_id = Identity::generate();
+    let phone_id = Identity::generate();
+    let l = listener();
+    let (handle, _rx) = mock_phone(&l, phone_id, vec![], PhoneOpts { bad_commit: true, ..Default::default() });
+    let mut stream = client(&l);
+    let mut asked = false;
+    let err = pc_pair(&mut stream, &pc_id, "Test PC", |_, _| {
+        asked = true;
+        Ok(String::new())
+    })
+    .unwrap_err();
+    match err {
+        ProtoError::Remote { code, .. } => assert_eq!(code, "bad_commit"),
+        other => panic!("got {other:?}"),
+    }
+    assert!(!asked, "the code must not be requested before pair_ready");
+    let result = handle.join().expect("phone thread");
+    assert_eq!(result.paired_with, None);
 }
 
 #[test]

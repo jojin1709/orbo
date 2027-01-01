@@ -217,9 +217,10 @@
             <p>One of two Orbo apps that declare the internet permission — and it downloads only when you tap. Point it at a catalog URL you trust and it loads a signed static catalog, then verifies every APK before the Android installer ever sees it.</p>
             <ul>
               <li>User-configurable catalog URL, saved locally on the device.</li>
-              <li>ECDSA P-256 catalog signature checked before any entry is trusted; a tampered catalog shows an error and loads nothing.</li>
+              <li>Catalog <strong>format v2</strong>: ECDSA P-256 signature checked (pinned catalog key) before any entry is trusted; a tampered catalog shows an error and loads nothing.</li>
+              <li>Freshness enforced — a required rising <code>sequence</code> and UTC <code>expires</code> date; expired or replayed catalogs for the same URL are rejected.</li>
               <li>Downloads happen only on your tap, are capped at 100 MB, and are never redirected automatically.</li>
-              <li>Streaming SHA-256 verification against the catalog; a mismatch deletes the download and is never installed.</li>
+              <li>Streaming SHA-256 verification, then the APK's <strong>package name and signing-certificate SHA-256</strong> are checked against the catalog (<code>signerSha256</code>); any mismatch deletes the download and is never installed.</li>
               <li>Hands verified APKs to the system installer with <code>REQUEST_INSTALL_PACKAGES</code>; if that permission is off, it explains and opens the settings screen.</li>
             </ul>
             <p class="note"><strong>Package:</strong> <code>org.orbo.store</code><br><strong>Permissions:</strong> <code>INTERNET</code>, <code>REQUEST_INSTALL_PACKAGES</code>. The offline catalog tooling lives in <code>tools/catalog/CatalogTool.java</code>.</p>
@@ -242,11 +243,11 @@
             </div>
             <p>The phone side of PC Link: move files and push text or links between your phone and your own PC with no cloud in the middle. Works over USB through your own <code>adb</code>, or directly over your local Wi-Fi network; the <code>orbo-link</code> desktop CLI (Rust) lives in the same project.</p>
             <ul>
-              <li><strong>Pair once with a 6-digit code</strong> — X25519 key exchange, HKDF-SHA256, and ChaCha20-Poly1305 encryption. The PC user types the phone's code and the phone user taps Approve; records store only the peer's public key, name, and date.</li>
+              <li><strong>Pair once with a 6-digit code (protocol v2)</strong> — X25519 key exchange, HKDF-SHA256, and ChaCha20-Poly1305 encryption, with commit-reveal pairing so a man-in-the-middle cannot force both codes to match. Nothing pairs until you tap <strong>Pair new PC</strong> on the phone (one attempt; one prompt at a time); the PC user types the phone's code and the phone user taps Approve; records store only the peer's public key, name, and date.</li>
               <li><strong>Files and text/links only</strong> — one file at a time up to 200 MiB (SHA-256 verified, never overwritten) and text or links up to 64 KiB into the phone's private inbox. No notification or clipboard access in v1.</li>
               <li><strong>USB or LAN</strong> — an abstract local socket reached through <code>adb forward</code>, and a TCP listener on port 47821 advertised as <code>_orbolink._tcp</code> over Android NSD (mDNS). The screen shows the LAN address while it is listening.</li>
               <li><strong>Only while you are looking</strong> — both listeners and the NSD advert exist only while the Orbo Link screen is open and the PC Link switch is on. No background service, no boot receiver.</li>
-              <li><strong>Verified phone↔PC on real Wi-Fi</strong> — mDNS discovery from the desktop, pairing, status, text push, and files both ways (up to 3 MB tested, SHA-256 matched) were run against a physical Android 13 phone on the same LAN. USB is emulator-verified through <code>adb forward</code>; a physical USB cable is still untested.</li>
+              <li><strong>Verified phone↔PC on real Wi-Fi (protocol v1)</strong> — mDNS discovery from the desktop, pairing, status, text push, and files both ways (up to 3 MB tested, SHA-256 matched) were run against a physical Android 13 phone on the same LAN. Protocol v2 (commit-reveal + pairing gate) is covered by Rust/Kotlin unit tests but has not been re-run on a phone yet; the shipped v1-alpha app still speaks v1 and is rejected by a v2 CLI. USB is emulator-verified through <code>adb forward</code>; a physical USB cable is still untested.</li>
             </ul>
             <p class="note"><strong>Package:</strong> <code>org.orbo.link</code><br><strong>Permissions:</strong> <code>INTERNET</code> only — Android requires it for the LAN socket, and it is used solely for the direct link to your paired PC on your own network (no external endpoints, relay, cloud, or analytics). No storage permission; file sends use the system picker.</p>
             <div class="app-meta"><span class="tag tag-coral">Shipped</span><span class="tag tag-quiet">USB + LAN</span><span class="tag tag-quiet">INTERNET: local socket only</span></div>

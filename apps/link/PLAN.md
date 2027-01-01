@@ -7,12 +7,13 @@ binary `orbo-link`, the same toolchain as the future Installer). Shared
 protocol: [`docs/PC_LINK_PROTOCOL.md`](../../docs/PC_LINK_PROTOCOL.md).
 Small steps; each builds, tests, commits and pushes.
 
-**Status (2026-12-29): Steps 1-9 done — USB + LAN phases shipped; emulator-verified over USB and TCP, and the LAN path verified end-to-end on a physical Android 13 phone over Wi-Fi. Physical USB cable and broader real-phone QA pending.**
+**Status (2027-01-01): Steps 1-9 done — USB + LAN phases shipped; protocol v2 (commit-reveal pairing) + pairing gate/rate-limit + connection cap implemented. The v1 build was emulator-verified over USB/TCP and the LAN path verified end-to-end on a physical Android 13 phone over Wi-Fi; protocol v2/gating are unit-tested (Rust + Kotlin) but not yet re-run on an emulator or phone, and the shipped v1-alpha app still speaks v1 (rejected by a v2 CLI with `unsupported_version`). Physical USB cable and broader real-phone QA pending.**
 
-- Rust `cargo test`: 49 tests green (29 lib incl. 9 mDNS
-  query/parser/interface tests, 5 handshake, 13 ops, 2 cross-language
-  protocol vectors). Kotlin JVM tests: 30 green (7 crypto, 6 vectors,
-  12 phone handshake/session flow tests, 5 LAN label/status tests).
+- Rust `cargo test`: 51 tests green (30 lib incl. 9 mDNS query/parser/
+  interface tests, 6 handshake, 13 ops, 2 cross-language protocol vectors).
+  Kotlin JVM tests: 35 green (7 crypto, 7 vectors, 16 phone handshake/
+  session flow tests incl. the pairing-gate refusal test, 5 LAN label/status
+  tests).
 - `:link:assembleDebug` builds `link-debug.apk`. Merged manifest and
   `aapt2 dump permissions`: only `android.permission.INTERNET` (inline
   justification “LAN/USB peer link only; no external endpoints, no relay,
@@ -22,7 +23,7 @@ Small steps; each builds, tests, commits and pushes.
 - **Step 8 (LAN phase) built:**
   - Phone: TCP listener on port 47821 (ephemeral fallback) alongside the
     USB abstract socket; `LanAdvertiser` registers Android NSD
-    `_orbolink._tcp.` with TXT `v=1` and `id=<device_id>` while the
+    `_orbolink._tcp.` with TXT `v=2` and `id=<device_id>` while the
     listener is up and unregisters when it stops (failure only logged; TCP
     and USB keep working). UI shows `LAN: <ip>:<port>` under the PC Link
     status; footer explains the single `INTERNET` declaration. `LinkServer`
@@ -38,8 +39,9 @@ Small steps; each builds, tests, commits and pushes.
     reused a single Java stream after `count()`, so `sanitizeName` threw on
     any device name longer than 64 code points; now uses one `toArray()`
     pass, covered by `LanLabelTest`.
-- **Emulator `orbo-test` (API 36) end-to-end, USB phase** (`adb forward`
-  to `localabstract:orbo_link_v1`): pairing wrong-code reject (PC exit 1,
+- **Emulator `orbo-test` (API 36) end-to-end, USB phase** (protocol v1,
+  `adb forward` to `localabstract:orbo_link_v1`; v2 uses `orbo_link_v2`
+  and the commit-reveal pairing below): pairing wrong-code reject (PC exit 1,
   nothing stored), pairing + Approve (phone stores only after `pair_finish`),
   `status`, `push` text and link into the inbox, `send` 30 B and 150 KB
   PC→phone (SHA-256 matched, inbox private files), phone→PC 140 KB through
@@ -149,11 +151,11 @@ Small steps; each builds, tests, commits and pushes.
   pages were updated and `orbo-site` republished. No external endpoints, no
   relay, no cloud.
 - **USB (5a):** an Android `LocalServerSocket` in the abstract namespace
-  (`orbo_link_v1`), reached from the desktop CLI through the user's own
-  `adb`: `adb forward tcp:127.0.0.1:<port> localabstract:orbo_link_v1`.
+  (`orbo_link_v2`), reached from the desktop CLI through the user's own
+  `adb`: `adb forward tcp:127.0.0.1:<port> localabstract:orbo_link_v2`.
   (By itself USB needs no permission at all.)
 - **LAN (5b):** a TCP listener on port 47821 (ephemeral fallback; IPv4 +
-  IPv6) + Android NSD (`_orbolink._tcp.`, TXT `v=1`, `id=<device_id>`,
+  IPv6) + Android NSD (`_orbolink._tcp.`, TXT `v=2`, `id=<device_id>`,
   instance `Orbo Link <phone name>` capped at 63 UTF-8 bytes). Desktop
   finds it with `discover` / `--lan` (mDNS browser bound to UDP 5353 with
   address reuse, joined to `224.0.0.251` on every active IPv4 interface,
@@ -171,28 +173,46 @@ Small steps; each builds, tests, commits and pushes.
   the FileProvider used to open/share received files is not exported.
 - Limits: text ≤ 64 KiB UTF-8; file ≤ 200 MiB; frame ≤ 128 KiB (64 KiB
   chunks); handshake frame ≤ 8 KiB; pairing approval times out after 120 s.
+  At most **4 concurrent connections** on the phone (`LinkServer` semaphore;
+  excess connections are closed immediately). Pairing is **user-gated**:
+  the phone only accepts a pairing handshake after the user taps
+  “Pair new PC” (`LinkEngine.openPairing`, a single-use window consumed by
+  the first pairing attempt); one prompt at a time (`pairing_busy`, an
+  in-progress prompt is never displaced), max 5 attempts/minute
+  (`rate_limited`), otherwise `pairing_not_open` — all refused before any
+  challenge/code is sent or shown.
 
 ## Protocol summary (full spec in `docs/PC_LINK_PROTOCOL.md`)
 
+- **Protocol v2 (commit-reveal pairing):** v1 is rejected with
+  `unsupported_version` (the old app/CLI and v2 do not interoperate; both
+  sides must be updated and paired again). All labels, AAD, device id,
+  socket name and TXT version were bumped from v1 to v2.
 - Framing: 4-byte big-endian length + payload. Handshake frames are JSON;
   after the handshake every frame is ChaCha20-Poly1305 ciphertext
-  (AAD = `orbo-link/v1`, separate keys per direction, 12-byte nonce =
+  (AAD = `orbo-link/v2`, separate keys per direction, 12-byte nonce =
   4 zero bytes + 8-byte per-direction counter). Plaintext frame starts with
   a 1-byte kind: `0x01` JSON control message, `0x02` file chunk.
 - Identity: per-device X25519 keypair; device id = first 8 bytes of
-  SHA-256(`orbo-link/v1 device` ‖ public key), hex.
-- Pairing: `hello` (PC identity, ephemeral key, nonce, name) →
-  `pair_challenge` (phone identity, ephemeral key, nonce, name) → both derive
-  the 6-digit code from the transcript hash and a pairing key from
-  HKDF(ephemeral ‖ static shared secrets, salt = transcript). The user types
-  the phone's code on the PC; the PC sends `pair_proof`
-  (HMAC(pair_key, `pc-confirm`)); the phone verifies and, after the user
-  taps Approve, sends `pair_confirm` (HMAC(pair_key, `phone-approve`)); the
-  PC stores the phone and replies `pair_finish`; the phone stores the PC.
-  Wrong code, rejection, or a mismatched transcript ends the connection.
+  SHA-256(`orbo-link/v2 device` ‖ public key), hex.
+- Pairing (v2): `hello` with `pair:true` carries only
+  `commit = SHA-256("orbo-link/v2 commit" ‖ pc id ‖ pc ephemeral ‖ pc nonce)`
+  and the PC name; the phone answers `pair_challenge` (phone identity,
+  ephemeral key, nonce, name); the PC sends `reveal`; the phone verifies the
+  commitment in constant time and answers `pair_ready` (or `error`
+  `bad_commit`), and only then are codes shown. Both derive the 6-digit code
+  from the transcript hash and a pairing key from HKDF(ephemeral ‖ static
+  shared secrets, salt = transcript). The user types the phone's code on
+  the PC; the PC sends `pair_proof` (HMAC(pair_key, `pc-confirm`)); the phone
+  verifies and, after the user taps Approve, sends `pair_confirm`
+  (HMAC(pair_key, `phone-approve`)); the PC stores the phone and replies
+  `pair_finish`; the phone stores the PC. Wrong code, rejection, a bad
+  commitment, or a mismatched transcript ends the connection. The commit
+  stops an active MITM from grinding handshake fields after seeing the
+  other side's fresh challenge to force both codes to match.
 - Session (already paired): both send `hello`; both derive session keys
   from HKDF(ephemeral ‖ static shared secrets, salt = transcript). First
-  encrypted frame each way must be `{"t":"ready","v":1}`.
+  encrypted frame each way must be `{"t":"ready","v":2}`.
 - Messages: `ping`/`pong`, `info`/`info_ok`, `text`/`text_ok` (PC → phone
   inbox), `file_offer` → `file_accept`/`file_reject` → binary chunks →
   `file_end` → `file_done`/`file_error` (receiver verifies size and SHA-256
@@ -205,8 +225,10 @@ Phone (`apps/link`):
 - **PC Link switch** (off by default, remembered in app-private prefs).
   On → USB + LAN listeners and NSD registration running, status “On —
   waiting for your PC” and `LAN: <ip>:<port>` while the LAN socket is up.
-- **Pairing card:** PC name, 6-digit code, Approve / Reject. Paired PCs
-  list with Forget.
+- **Pair new PC button** (in the PC Link card, only while listening): opens
+  the single-use pairing window; without tapping it, pairing handshakes are
+  refused (`pairing_not_open`) and no code is ever shown. **Pairing card:**
+  PC name, 6-digit code, Approve / Reject. Paired PCs list with Forget.
 - **Connected state:** PC name; “Send a file to PC” (SAF `OpenDocument`
   picker; name/size read, SHA-256 computed by streaming, offered, read
   again when the PC accepts, no copy kept); incoming files

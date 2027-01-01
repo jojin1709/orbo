@@ -1,4 +1,4 @@
-//! Cryptographic primitives for Orbo Link protocol v1.
+//! Cryptographic primitives for Orbo Link protocol v2.
 //!
 //! X25519 (RFC 7748) + HKDF-SHA-256 (RFC 5869) + ChaCha20-Poly1305
 //! (RFC 8439) + HMAC-SHA-256. No custom cryptography is invented here:
@@ -16,7 +16,7 @@ use sha2::{Digest, Sha256};
 use std::fmt;
 use x25519_dalek::{PublicKey, StaticSecret};
 
-pub const LABEL: &[u8] = b"orbo-link/v1";
+pub const LABEL: &[u8] = b"orbo-link/v2";
 pub const AEAD_AAD: &[u8] = LABEL;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -66,10 +66,10 @@ pub fn hex_lower(bytes: &[u8]) -> String {
     hex::encode(bytes)
 }
 
-/// Display/lookup id: first 8 bytes of SHA-256("orbo-link/v1 device" ‖ public key).
+/// Display/lookup id: first 8 bytes of SHA-256("orbo-link/v2 device" ‖ public key).
 pub fn device_id(public: &[u8; 32]) -> String {
     let mut h = Sha256::new();
-    h.update(b"orbo-link/v1 device");
+    h.update(b"orbo-link/v2 device");
     h.update(public);
     let d = h.finalize();
     hex::encode(&d[..8])

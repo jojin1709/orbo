@@ -12,6 +12,7 @@ pub mod flash;
 pub mod manifest;
 pub mod runner;
 pub mod sideload;
+pub mod trust;
 pub mod urlcheck;
 pub mod verify;
 

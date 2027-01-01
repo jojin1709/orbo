@@ -18,9 +18,10 @@
         the expected policy; package names match.
       * zipalign -c -p 4 and apksigner verify; JNI .so entries stored
         uncompressed (Soong preprocessed presigned APK rules).
-      * Android.bp structure: 8 presigned/preprocessed imports, privileged
-        launcher + overrides, gallery overrides, no Dialer/Messaging/
-        DocumentsUI overrides, two product RRO modules.
+      * Android.bp structure: 8 presigned/preprocessed imports, no privileged
+        apps, no launcher overrides (stock Recents/gesture nav stays), gallery
+        overrides, no Dialer/Messaging/DocumentsUI overrides, two product RRO
+        modules.
       * orbo_gsi.mk packages, ro.orbo.* properties and no active redundant
         PRODUCT_ARTIFACT_PATH_REQUIREMENT_ALLOWED_LIST entries.
       * Overlay manifests/resources parse and compile+link with aapt2
@@ -76,7 +77,7 @@ $AndroidNs = 'http://schemas.android.com/apk/res/android'
 $Apps = @(
     [pscustomobject]@{
         Module = ':app'; GradleDir = 'app'; OutputBase = 'app'; ModuleName = 'OrboLauncher'; ApkName = 'OrboLauncher.apk';
-        Package = 'org.orbo.launcher'; Privileged = $true;
+        Package = 'org.orbo.launcher'; Privileged = $false;
         AndroidPermissions = @()
     },
     [pscustomobject]@{
@@ -598,22 +599,21 @@ try {
         Add-Check 'Android.bp: 8 presigned/preprocessed app imports' ($problems.Count -eq 0) $(if ($problems.Count -eq 0) { 'presigned, preprocessed, dex_preopt disabled, no certificate overrides' } else { $problems -join '; ' })
 
         $problems = @()
-        if ($byName.ContainsKey('OrboLauncher')) {
-            $lt = $byName['OrboLauncher'].Text
-            if ($lt -notmatch 'privileged:\s*true') { $problems += 'launcher not privileged' }
-            if ($lt -notmatch '(?s)overrides:\s*\[\s*"Launcher3",\s*"Launcher3QuickStep",\s*"Trebuchet"\s*\]') { $problems += 'launcher overrides mismatch' }
-        } else { $problems += 'OrboLauncher missing' }
-        if ($byName.ContainsKey('OrboGallery')) {
-            if ($byName['OrboGallery'].Text -notmatch '(?s)overrides:\s*\[\s*"Gallery2",\s*"Glimpse"\s*\]') { $problems += 'gallery overrides mismatch' }
-        } else { $problems += 'OrboGallery missing' }
-        foreach ($n in @('OrboNotes', 'OrboFiles', 'OrboDialer', 'OrboMessages', 'OrboStore', 'OrboLink')) {
+        # The stock launcher provides Recents and gesture navigation, so Orbo
+        # Launcher must stay a normal, non-privileged app with no overrides.
+        foreach ($n in @('OrboLauncher', 'OrboNotes', 'OrboFiles', 'OrboDialer', 'OrboMessages', 'OrboStore', 'OrboLink')) {
             if (-not $byName.ContainsKey($n)) { $problems += "$n missing"; continue }
             if ($byName[$n].Text -match 'overrides\s*:') { $problems += "$n must not override" }
             if ($byName[$n].Text -match 'privileged\s*:\s*true') { $problems += "$n must not be privileged" }
         }
+        if ($byName.ContainsKey('OrboGallery')) {
+            if ($byName['OrboGallery'].Text -notmatch '(?s)overrides:\s*\[\s*"Gallery2",\s*"Glimpse"\s*\]') { $problems += 'gallery overrides mismatch' }
+            if ($byName['OrboGallery'].Text -match 'privileged\s*:\s*true') { $problems += 'OrboGallery must not be privileged' }
+        } else { $problems += 'OrboGallery missing' }
         $allBp = [System.IO.File]::ReadAllText($bpPath, [System.Text.Encoding]::UTF8)
-        if ($allBp -match '(?s)overrides\s*:\s*\[[^\]]*"(Dialer|Messaging|DocumentsUI)"') { $problems += 'forbidden override (Dialer/Messaging/DocumentsUI)' }
-        Add-Check 'Android.bp: overrides (launcher privileged; gallery; no Dialer/Messaging/DocumentsUI)' ($problems.Count -eq 0) $(if ($problems.Count -eq 0) { 'Launcher -> Launcher3, Launcher3QuickStep, Trebuchet; Gallery -> Gallery2, Glimpse; Dialer/Messages/Files not replaced' } else { $problems -join '; ' })
+        if ($allBp -match '(?s)overrides\s*:\s*\[[^\]]*"(Launcher3|Launcher3QuickStep|Trebuchet|Dialer|Messaging|DocumentsUI)"') { $problems += 'forbidden override (launcher/Dialer/Messaging/DocumentsUI)' }
+        if ($allBp -match 'privileged\s*:\s*true') { $problems += 'no Orbo app may be privileged' }
+        Add-Check 'Android.bp: no privileged apps, no launcher overrides, gallery overrides only' ($problems.Count -eq 0) $(if ($problems.Count -eq 0) { 'OrboLauncher is a normal app (stock Launcher/Recents kept); Gallery -> Gallery2, Glimpse; Dialer/Messages/Files/launcher not replaced' } else { $problems -join '; ' })
 
         $problems = @()
         if ($rros.Count -ne 2) { $problems += "expected 2 runtime_resource_overlay blocks, found $($rros.Count)" }
